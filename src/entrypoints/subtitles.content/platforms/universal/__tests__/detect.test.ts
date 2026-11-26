@@ -74,9 +74,20 @@ describe("findTrackVideo", () => {
     const first = addVideo('<track kind="subtitles" src="en.vtt">')
     giveBox(first)
     const playing = addVideo('<track kind="subtitles" src="en.vtt">')
+    giveBox(playing)
     play(playing)
 
     expect(findTrackVideo(document)).toBe(playing)
+  })
+
+  it("does not let a playing video with no rendered box beat a visible paused one", () => {
+    // A 0×0 autoplaying ad or preview must not win over the player the reader can see.
+    const visible = addVideo('<track kind="subtitles" src="en.vtt">')
+    giveBox(visible)
+    const hiddenPlaying = addVideo('<track kind="subtitles" src="en.vtt">')
+    play(hiddenPlaying)
+
+    expect(findTrackVideo(document)).toBe(visible)
   })
 
   it("skips an earlier video with no rendered box for a later one with a box", () => {

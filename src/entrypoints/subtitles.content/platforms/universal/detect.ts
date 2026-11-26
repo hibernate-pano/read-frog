@@ -31,10 +31,11 @@ function isPlaying(video: HTMLVideoElement): boolean {
 }
 
 /**
- * The video the fallback should take over: one that is playing, else the first with a rendered
- * box, else the first that carries a subtitle track. A listing page can put a 0×0 preview with
- * its own track before the real player, and taking the preview would mount the UI in an
- * invisible box while the player the reader is watching never gets subtitles.
+ * The video the fallback should take over: one that is playing with a rendered box, else the
+ * first with a rendered box, else the first that carries a subtitle track. A listing page can
+ * put a 0×0 preview with its own track before the real player, and taking the preview would
+ * mount the UI in an invisible box while the player the reader is watching never gets subtitles;
+ * an autoplaying ad or preview with no box is no better than a paused one.
  */
 export function findTrackVideo(doc: Document = document): HTMLVideoElement | null {
   let firstVisible: HTMLVideoElement | null = null
@@ -42,7 +43,7 @@ export function findTrackVideo(doc: Document = document): HTMLVideoElement | nul
 
   for (const video of doc.querySelectorAll("video")) {
     if (!hasSubtitleTrack(video)) continue
-    if (isPlaying(video)) return video
+    if (isPlaying(video) && hasRenderedBox(video)) return video
     if (!firstVisible && hasRenderedBox(video)) firstVisible = video
     firstWithTrack ??= video
   }

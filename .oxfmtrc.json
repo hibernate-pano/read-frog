@@ -21,6 +21,7 @@
     ".cursor/**",
     "pnpm-lock.yaml",
     "CHANGELOG.md",
+    "docs/**",
     "**/*.svg"
   ],
   "sortTailwindcss": {

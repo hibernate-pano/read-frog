@@ -39,7 +39,13 @@ coverage/
 
 tsconfig.local.json
 
-docs/
+# The upstream site docs (docs/ is reserved for the docs site) stay ignored,
+# but this fork's own records under docs/review/ and docs/superpowers/ are
+# tracked on purpose: they are the PR review gates and the design spec, and
+# every worktree needs to see them.
+docs/*
+!docs/review/
+!docs/superpowers/
 
 /repos
 

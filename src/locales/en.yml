@@ -1830,6 +1830,7 @@ languageDetection:
   llmFailed: LLM language detection failed, fell back to basic detection
 translation:
   sameLanguage: Source and target languages must be different
+  noProviderConfigured: No translation provider is configured. Add or enable one on the options page first.
   autoModeSameLanguage: Detected language '$1' is the same as target language
   extensionContextInvalidated: The extension was updated. Refresh this page and try again.
   inputTranslationFailed: "Input translation failed"

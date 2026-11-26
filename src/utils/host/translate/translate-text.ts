@@ -338,6 +338,14 @@ export function validateTranslationConfigAndToast(
     translateConfig.providerId,
   )
   if (!provider) {
+    // A missing provider must be reported, not swallowed: returning false
+    // silently is indistinguishable from a translation that did nothing.
+    // Resolution never falls back to another provider (ADR-005), so this is
+    // the only place the user can learn why nothing happened.
+    toastManager.add({ type: "error", title: i18n.t("translation.noProviderConfigured") })
+    log.info("Page translation not started: the configured provider cannot translate", {
+      providerId: translateConfig.providerId,
+    })
     return false
   }
 

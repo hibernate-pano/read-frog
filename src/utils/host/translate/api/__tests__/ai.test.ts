@@ -27,12 +27,13 @@ vi.mock("@/utils/providers/options", () => ({
 }))
 
 const providerConfig: LLMProviderConfig = {
-  id: "openai-default",
-  name: "OpenAI",
-  provider: "openai",
+  id: "openai-compatible-default",
+  name: "OpenAI compatible",
+  provider: "openai-compatible",
   enabled: true,
   apiKey: "sk-test",
-  model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+  baseURL: "https://api.example.com/v1",
+  model: { model: "use-custom-model", isCustomModel: true, customModel: "gpt-5-mini" },
 }
 
 const promptResolver = vi.fn<(...args: any[]) => any>().mockResolvedValue({

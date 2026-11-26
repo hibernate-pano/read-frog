@@ -26,7 +26,7 @@ vi.mock("@/utils/providers/provider-ref", async () => {
   return { ...actual, serializeProviderRef: serializeProviderRefMock }
 })
 
-const GOOGLE = DEFAULT_PROVIDER_CONFIG["google-translate"]
+const PROVIDER = DEFAULT_PROVIDER_CONFIG["openai-compatible"]
 
 function configWithProvider(provider: { id: string }) {
   return {
@@ -47,29 +47,24 @@ describe("subtitles task requirements", () => {
     }))
   })
 
-  it("resolves a translate-only provider for line translation but not for generation tasks", async () => {
+  it("resolves the configured provider for every subtitle task", async () => {
     const { resolveSubtitlesProvider } = await import("../translator")
-    const config = configWithProvider(GOOGLE) as never
+    const config = configWithProvider(PROVIDER) as never
 
-    // The picker legally admits Google for videoSubtitles…
-    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
-      status: "ok",
-      ref: { kind: "local", config: GOOGLE },
-    })
-    // …but a summary or a recut is a generation, and the resolution reports
-    // that as its own state — with no ref a caller could misuse.
-    await expect(resolveSubtitlesProvider(config, "summary")).resolves.toEqual({
-      status: "notPromptable",
-    })
-    await expect(resolveSubtitlesProvider(config, "segmentation")).resolves.toEqual({
-      status: "notPromptable",
-    })
+    for (const task of ["lineTranslation", "summary", "segmentation"] as const) {
+      // Every provider this build has can be prompted, so one ref serves the
+      // line translation and the generation tasks alike.
+      await expect(resolveSubtitlesProvider(config, task)).resolves.toEqual({
+        status: "ok",
+        ref: { kind: "local", config: PROVIDER },
+      })
+    }
   })
 
-  it("keeps notPromptable distinct from having no provider at all", async () => {
+  it("reports a provider id the config does not have as none", async () => {
     const { resolveSubtitlesProvider } = await import("../translator")
     const config = {
-      ...configWithProvider(GOOGLE),
+      ...configWithProvider(PROVIDER),
       videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, providerId: "does-not-exist" },
     } as never
 
@@ -78,25 +73,13 @@ describe("subtitles task requirements", () => {
     })
   })
 
-  it("degrades a generation task silently — no toast, no message", async () => {
-    const { resolveSubtitlesProviderRef } = await import("../translator")
-    const config = configWithProvider(GOOGLE) as never
-
-    await expect(resolveSubtitlesProviderRef(config, "segmentation")).resolves.toBeNull()
-    // Unlike a hosted denial (something the user was refused), an unpromptable
-    // provider is a configuration state the pre-flight UI explains; the run
-    // itself falls back without announcing.
-    expect(toastAddMock).not.toHaveBeenCalled()
-    expect(sendMessageMock).not.toHaveBeenCalled()
-  })
-
   it("uses a passed-through session ref for the summary instead of re-resolving", async () => {
     const { fetchSubtitlesSummary } = await import("../translator")
     const config = {
-      ...configWithProvider(GOOGLE),
+      ...configWithProvider(PROVIDER),
       pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, enableAIContentAware: true },
     } as never
-    const sessionRef = { kind: "local" as const, config: DEFAULT_PROVIDER_CONFIG.openai }
+    const sessionRef = { kind: "local" as const, config: PROVIDER }
     sendMessageMock.mockResolvedValue("a summary")
 
     const summary = await fetchSubtitlesSummary(
@@ -118,7 +101,7 @@ describe("subtitles task requirements", () => {
   it("skips the summary outright when the session narrowed its ref to null", async () => {
     const { fetchSubtitlesSummary } = await import("../translator")
     const config = {
-      ...configWithProvider(GOOGLE),
+      ...configWithProvider(PROVIDER),
       pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, enableAIContentAware: true },
     } as never
 
@@ -128,5 +111,6 @@ describe("subtitles task requirements", () => {
 
     expect(serializeProviderRefMock).not.toHaveBeenCalled()
     expect(sendMessageMock).not.toHaveBeenCalled()
+    expect(toastAddMock).not.toHaveBeenCalled()
   })
 })

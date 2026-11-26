@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import {
-  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-  getBuiltInAiProviderId,
-} from "@/utils/constants/provider-ids"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
-import { TRANSLATION_BATCH_SIZE } from "@/utils/constants/subtitles"
 import { getSubtitlesPassLimits } from "../translator"
 
 const AI_LIMITS = { maxItemsPerBatch: 1, maxCharactersPerBatch: 200 }
@@ -19,25 +14,29 @@ function configWithProvider(providerId: string, providersConfig = DEFAULT_CONFIG
 }
 
 describe("subtitles pass limits", () => {
-  it("uses the AI batch limits for an LLM provider", () => {
-    const openai = DEFAULT_PROVIDER_CONFIG.openai
-    expect(getSubtitlesPassLimits(configWithProvider(openai.id, [openai]))).toEqual(AI_LIMITS)
+  it("uses the reader's batch limits for their provider", () => {
+    const provider = DEFAULT_PROVIDER_CONFIG["openai-compatible"]
+    expect(getSubtitlesPassLimits(configWithProvider(provider.id, [provider]))).toEqual(AI_LIMITS)
   })
 
-  it("uses the AI batch limits for Built-in AI, whichever model is picked", () => {
-    for (const providerId of [
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-      getBuiltInAiProviderId("claude-sonnet-5-5"),
-    ]) {
-      expect(getSubtitlesPassLimits(configWithProvider(providerId, []))).toEqual(AI_LIMITS)
+  it("uses the same limits whichever provider is selected", () => {
+    // Every provider in this build is an LLM taking a whole group in one
+    // request; there is no per-cue service left with a group size of its own.
+    const providerIds = [
+      DEFAULT_PROVIDER_CONFIG["openai-compatible"].id,
+      DEFAULT_PROVIDER_CONFIG.anthropic.id,
+      DEFAULT_PROVIDER_CONFIG.google.id,
+      DEFAULT_PROVIDER_CONFIG.ollama.id,
+    ]
+
+    for (const providerId of providerIds) {
+      expect(getSubtitlesPassLimits(configWithProvider(providerId))).toEqual(AI_LIMITS)
     }
   })
 
-  it("keeps the fixed group size for a provider that sends one request per cue", () => {
-    const google = DEFAULT_PROVIDER_CONFIG["google-translate"]
-    expect(getSubtitlesPassLimits(configWithProvider(google.id, [google]))).toEqual({
-      maxItemsPerBatch: TRANSLATION_BATCH_SIZE,
-      maxCharactersPerBatch: Number.POSITIVE_INFINITY,
-    })
+  it("returns the configured limits as they are, including a one-cue group", () => {
+    expect(getSubtitlesPassLimits(DEFAULT_CONFIG)).toEqual(
+      DEFAULT_CONFIG.videoSubtitles.batchQueueConfig,
+    )
   })
 })

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { NO_TRANSLATION_SENTINEL } from "@/utils/constants/prompt"
+import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { sendMessage } from "@/utils/message"
 import { TranslationCancelledError } from "@/utils/request/cancellation"
 import {
@@ -15,18 +16,13 @@ vi.mock("@/utils/message", () => ({
   sendMessage: vi.fn<(...args: any[]) => any>(),
 }))
 
-// Non-LLM provider so hash building stays prompt-free and the pipeline needs
-// no config storage; the memory tier itself is provider-agnostic.
-const googleProviderConfig = {
+// The memory tier is provider-agnostic; a local provider ref is what every
+// page request carries in this build.
+const openAICompatibleProviderConfig = {
   kind: "local" as const,
-  id: "google-translate-default",
-  name: "Google Translate",
-  config: {
-    id: "google-translate-default",
-    enabled: true,
-    name: "Google Translate",
-    provider: "google-translate" as const,
-  },
+  id: DEFAULT_PROVIDER_CONFIG["openai-compatible"].id,
+  name: DEFAULT_PROVIDER_CONFIG["openai-compatible"].name,
+  config: DEFAULT_PROVIDER_CONFIG["openai-compatible"],
 } as never
 
 const langConfig = {
@@ -48,8 +44,7 @@ function setup() {
     translateTextCore({
       text,
       langConfig,
-      providerConfig: googleProviderConfig,
-      hostedFeature: "pageTranslation",
+      providerConfig: openAICompatibleProviderConfig,
       sessionId,
       ...overrides,
     })

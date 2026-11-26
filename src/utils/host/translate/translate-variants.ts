@@ -1,6 +1,5 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { ParagraphDiagnosis } from "./paragraph-diagnosis"
-import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config, InputTranslationLang } from "@/types/config/config"
 import type { TranslateProviderConfig } from "@/types/config/provider"
 import type { TranslationTextFormat } from "@/types/config/translate"
@@ -9,8 +8,8 @@ import { getDetectedCodeFromStorage, getFinalSourceCode } from "@/utils/config/l
 import { createLogger } from "@/utils/logging/logger"
 import {
   canResolvedProviderRefGenerateText,
-  HostedAiProviderUnavailableError,
   resolvePageTranslationProvider,
+  serializeProviderRef,
 } from "@/utils/providers/provider-ref"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { getLocalConfig } from "../../config/storage"
@@ -18,7 +17,6 @@ import { shouldSkipAsTargetLanguage } from "./target-language-skip"
 import { prepareTranslationText } from "./text-preparation"
 import {
   MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION,
-  resolvePageProviderRef,
   shouldSkipByLanguage,
   translateTextCore,
 } from "./translate-text"
@@ -40,12 +38,11 @@ async function getWebPagePromptContext(
   providerConfig: ResolvedProviderRef<TranslateProviderConfig>,
   enableAIContentAware: boolean,
   includeSummary: boolean,
-  hostedFeature: HostedAiTextStreamRoute,
 ): Promise<
   { webTitle: string; webDescription?: string; webContent: string; webSummary?: string } | undefined
 > {
-  // Pure translate providers (Google, Microsoft, DeepLX) take no prompt
-  // context. Built-in AI does, and generates its summary hosted.
+  // Only a provider that can be prompted takes prompt context, and only such a
+  // provider can write the summary.
   if (!canResolvedProviderRefGenerateText(providerConfig)) {
     return undefined
   }
@@ -55,28 +52,19 @@ async function getWebPagePromptContext(
     return undefined
   }
 
-  // Reuse the page run's provider-ref resolution so a hosted summary and the
-  // paragraphs that follow it share one hostedAi.status fetch. Resolve only
-  // when a summary will actually be requested — with smart context off, a
-  // hosted ref must not cost a status round trip just to be discarded.
   let webSummary: string | null | undefined
   if (includeSummary && enableAIContentAware) {
+    // The summary is optional context: failing to write one must not fail the
+    // translation that asked for it. The error is logged and the run goes on
+    // with the raw page context.
     try {
       webSummary = await getOrGenerateWebPageSummary(
         webPageContext,
-        await resolvePageProviderRef(providerConfig, undefined, hostedFeature),
+        { kind: "local", config: serializeProviderRef(providerConfig).config },
         enableAIContentAware,
-        hostedFeature,
       )
     } catch (error) {
-      // The summary is optional context, so a hosted denial must not abort the
-      // run from inside it. Routes with no page-translation session (input
-      // translation) always resolve here first, so rethrowing would kill the
-      // request before the translation itself — which resolves the same ref —
-      // could surface the error against the feature the user actually invoked.
-      if (!(error instanceof HostedAiProviderUnavailableError)) {
-        throw error
-      }
+      log.debug("Page summary failed; translating with raw context", { error })
       webSummary = undefined
     }
   }
@@ -140,7 +128,6 @@ async function translateTextUsingPageConfig(
     text: preparedText,
     langConfig: config.language,
     providerConfig,
-    hostedFeature: "pageTranslation",
     enableAIContentAware: config.pageTranslation.enableAIContentAware,
     glossaryEnabled: config.glossary.enabled,
     extraHashTags: options.extraHashTags,
@@ -180,7 +167,6 @@ export async function translateTextForPage(
     providerConfig,
     config.pageTranslation.enableAIContentAware,
     true,
-    "pageTranslation",
   )
 
   return translateTextUsingPageConfig(config, text, {
@@ -202,7 +188,7 @@ export async function translateTextForPageTitle(text: string): Promise<string> {
   const config = await getConfigOrThrow()
   const providerConfig = resolvePageTranslationProvider(config)
   const webPageContext = config.pageTranslation.enableAIContentAware
-    ? await getWebPagePromptContext(providerConfig, true, false, "pageTranslation")
+    ? await getWebPagePromptContext(providerConfig, true, false)
     : undefined
 
   return translateTextUsingPageConfig(config, text, {
@@ -238,7 +224,6 @@ export async function translateTextForInput(
   text: string,
   fromLang: InputTranslationLang,
   toLang: InputTranslationLang,
-  onTargetLanguageResolved?: (targetLanguage: LanguageTag) => void,
 ): Promise<string> {
   const config = await getConfigOrThrow()
   // Capability-based, not resolveProviderConfig: that helper looks the id up in
@@ -255,7 +240,6 @@ export async function translateTextForInput(
 
   const resolvedFromLang = await resolveInputLang(fromLang, config.language)
   const resolvedToLang = await resolveInputLang(toLang, config.language)
-  onTargetLanguageResolved?.(resolvedToLang)
 
   if (resolvedFromLang === resolvedToLang) {
     return ""
@@ -265,7 +249,6 @@ export async function translateTextForInput(
     resolved,
     config.pageTranslation.enableAIContentAware,
     true,
-    "inputTranslation",
   )
 
   return translateTextCore({
@@ -277,7 +260,6 @@ export async function translateTextForInput(
     },
     extraHashTags: [`inputTranslation:${fromLang}->${toLang}`],
     providerConfig: resolved,
-    hostedFeature: "inputTranslation",
     enableAIContentAware: config.pageTranslation.enableAIContentAware,
     glossaryEnabled: config.glossary.enabled,
     webPageContext,

@@ -43,15 +43,11 @@ export async function generateArticleSummary(
       preparedText,
     )
 
-    const payload: BackgroundGenerateTextPayload =
-      routing.hostedFeature === undefined
-        ? { providerRef: routing.providerRef, instructions: systemPrompt, prompt }
-        : {
-            providerRef: routing.providerRef,
-            hostedFeature: routing.hostedFeature,
-            instructions: systemPrompt,
-            prompt,
-          }
+    const payload: BackgroundGenerateTextPayload = {
+      providerRef: routing.providerRef,
+      instructions: systemPrompt,
+      prompt,
+    }
     const summary = await options.generate(payload, { signal: options.signal })
 
     const cleanedSummary = summary.trim()

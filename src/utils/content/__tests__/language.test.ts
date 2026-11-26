@@ -1,3 +1,4 @@
+import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { franc } from "franc"
 import { data as francData } from "franc/data.js"
 import { expressions as francScripts } from "franc/expressions.js"
@@ -7,14 +8,11 @@ vi.mock("franc", () => ({
   franc: vi.fn<(...args: any[]) => any>(),
 }))
 
-const { getLocalConfigMock, sendMessageMock, serializeProviderRefMock, toastAddMock } = vi.hoisted(
-  () => ({
-    toastAddMock: vi.fn<(...args: any[]) => any>(),
-    getLocalConfigMock: vi.fn<(...args: any[]) => any>(),
-    sendMessageMock: vi.fn<(...args: any[]) => any>(),
-    serializeProviderRefMock: vi.fn<(...args: any[]) => any>(),
-  }),
-)
+const { getLocalConfigMock, sendMessageMock, toastAddMock } = vi.hoisted(() => ({
+  toastAddMock: vi.fn<(...args: any[]) => any>(),
+  getLocalConfigMock: vi.fn<(...args: any[]) => any>(),
+  sendMessageMock: vi.fn<(...args: any[]) => any>(),
+}))
 
 vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: {
@@ -31,24 +29,20 @@ vi.mock("@/utils/config/storage", () => ({
   getLocalConfig: getLocalConfigMock,
 }))
 
-// Only the network-touching resolve is replaced; the error class stays real,
-// since recognizing it is what the assertions are about.
-vi.mock("@/utils/providers/provider-ref", async () => {
-  const actual = await vi.importActual<any>("@/utils/providers/provider-ref")
-  return { ...actual, serializeProviderRef: serializeProviderRefMock }
-})
-
-const { HostedAiProviderUnavailableError } = await import("@/utils/providers/provider-ref")
-const { logInAction, logInUrl } = await import("@/utils/error-action")
 const { detectLanguageWithSource } = await import("../language")
 
 const mockFranc = vi.mocked(franc)
 
-const BUILT_IN_PROVIDER = {
-  kind: "system" as const,
-  id: "read-frog-ai:gpt-6-luna" as const,
-  name: "GPT-6 Luna",
-  model: "gpt-6-luna",
+const LOCAL_REF: PromptableProviderRef = {
+  kind: "local",
+  config: {
+    id: "openai-compatible-default",
+    name: "OpenAI compatible",
+    enabled: true,
+    provider: "openai-compatible",
+    baseURL: "https://api.example.com/v1",
+    model: { model: "use-custom-model", isCustomModel: true, customModel: "my-model" },
+  },
 }
 
 describe("detectLanguageWithSource", () => {
@@ -113,122 +107,41 @@ describe("detectLanguageWithSource", () => {
     await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot("./__snapshots__/franc-languages.txt")
   })
 
-  describe("when LLM detection is enabled but the account cannot run it", () => {
+  describe("when LLM detection is enabled", () => {
     beforeEach(() => {
       toastAddMock.mockReset()
       sendMessageMock.mockReset()
-      serializeProviderRefMock.mockReset()
-      getLocalConfigMock.mockResolvedValue({
-        languageDetection: { mode: "llm", providerId: "read-frog-ai:gpt-6-luna" },
-        providersConfig: [],
+    })
+
+    it("takes the model's answer when it parses", async () => {
+      sendMessageMock.mockResolvedValue({
+        text: JSON.stringify({ reason: "Japanese particles", code: "ja" }),
       })
-    })
-
-    it("says so instead of quietly resolving with franc", async () => {
-      serializeProviderRefMock.mockRejectedValue(
-        new HostedAiProviderUnavailableError(BUILT_IN_PROVIDER, "Ultra plan required"),
-      )
-      mockFranc.mockReturnValue("eng")
-
-      // franc still answers — the degrade is deliberate. What changed is that
-      // the user is now told why, instead of a denial being folded into the
-      // same null that means "no LLM detection is configured".
-      await expect(
-        detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true }),
-      ).resolves.toEqual({ code: "en", source: "franc" })
-
-      expect(toastAddMock).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "warning", title: "Ultra plan required" }),
-      )
-    })
-
-    it("explains the fallback for speaking without presenting it as a login gate", async () => {
-      serializeProviderRefMock.mockRejectedValue(
-        new HostedAiProviderUnavailableError(BUILT_IN_PROVIDER, "Log in to use this provider"),
-      )
       mockFranc.mockReturnValue("eng")
 
       await expect(
         detectLanguageWithSource("This is enough text to detect language.", {
           enableLLM: true,
-          llmFallbackToastContext: "speak",
+          providerRef: LOCAL_REF,
+        }),
+      ).resolves.toEqual({ code: "ja", source: "llm" })
+
+      expect(mockFranc).not.toHaveBeenCalled()
+    })
+
+    it("re-asks when the answer does not parse, then answers with franc", async () => {
+      sendMessageMock.mockResolvedValue({ text: "not json" })
+      mockFranc.mockReturnValue("eng")
+
+      await expect(
+        detectLanguageWithSource("This is enough text to detect language.", {
+          enableLLM: true,
+          providerRef: LOCAL_REF,
         }),
       ).resolves.toEqual({ code: "en", source: "franc" })
 
-      expect(toastAddMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "warning",
-          title: "speak.languageDetectionFallback",
-          description: "speak.languageDetectionSettingsHint",
-        }),
-      )
-    })
-
-    describe("for a guest on a Built-in model", () => {
-      // What the status pre-flight throws for a guest: the reason says sign in.
-      const guestRefusal = () =>
-        new HostedAiProviderUnavailableError(
-          BUILT_IN_PROVIDER,
-          "Log in to use this provider",
-          logInAction(),
-          "authentication_required",
-        )
-
-      it("offers to log in with the fallback warning", async () => {
-        serializeProviderRefMock.mockRejectedValue(guestRefusal())
-        mockFranc.mockReturnValue("eng")
-
-        await expect(
-          detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true }),
-        ).resolves.toEqual({ code: "en", source: "franc" })
-
-        const toast = toastAddMock.mock.calls[0]?.[0]
-        expect(toast).toMatchObject({
-          type: "warning",
-          title: "Log in to use this provider",
-          actionProps: { children: logInAction().label },
-        })
-
-        // The button opens the log-in page through the background; it never navigates by itself.
-        expect(sendMessageMock).not.toHaveBeenCalled()
-        toast.actionProps.onClick()
-        expect(sendMessageMock).toHaveBeenCalledWith("openPage", { url: logInUrl(), active: true })
-      })
-
-      it("asks a guest who is speaking to log in rather than to pick another LLM", async () => {
-        serializeProviderRefMock.mockRejectedValue(guestRefusal())
-        mockFranc.mockReturnValue("eng")
-
-        await detectLanguageWithSource("This is enough text to detect language.", {
-          enableLLM: true,
-          llmFallbackToastContext: "speak",
-        })
-
-        // Settings already lists the model as available, so its hint would not help.
-        expect(toastAddMock).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: "speak.languageDetectionFallback",
-            description: "hostedAi.builtInAiPrompt.logInTitle",
-            actionProps: expect.objectContaining({ children: logInAction().label }),
-          }),
-        )
-      })
-    })
-
-    it("offers no button for a refusal logging in would not fix", async () => {
-      serializeProviderRefMock.mockRejectedValue(
-        new HostedAiProviderUnavailableError(
-          BUILT_IN_PROVIDER,
-          "Ultra plan required",
-          undefined,
-          "ultra_required",
-        ),
-      )
-      mockFranc.mockReturnValue("eng")
-
-      await detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true })
-
-      expect(toastAddMock.mock.calls[0]?.[0]).not.toHaveProperty("actionProps")
+      // An unparseable answer must be re-asked, not read back from a cache.
+      expect(sendMessageMock).toHaveBeenCalledTimes(3)
     })
 
     it("stays silent when no provider is configured at all", async () => {
@@ -238,12 +151,13 @@ describe("detectLanguageWithSource", () => {
       })
       mockFranc.mockReturnValue("eng")
 
-      // Not the same condition: nothing was denied, so there is nothing to
-      // report. This is the meaning the denial used to collapse into.
+      // Not the same condition as a failed call: nothing is configured, so
+      // there is nothing to report — the fallback resolves quietly.
       await expect(
         detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true }),
       ).resolves.toEqual({ code: "en", source: "franc" })
 
+      expect(sendMessageMock).not.toHaveBeenCalled()
       expect(toastAddMock).not.toHaveBeenCalled()
     })
   })

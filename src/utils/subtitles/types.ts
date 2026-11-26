@@ -9,8 +9,6 @@ export interface StateData {
    * must not disappear while it is. The coordinator takes it down itself.
    */
   persistent?: boolean
-  /** A failed Built-in AI call's id, for the user to quote in a report. */
-  requestId?: string
 }
 
 export interface SubtitlesFragment {
@@ -18,10 +16,4 @@ export interface SubtitlesFragment {
   start: number
   end: number
   translation?: string
-  /**
-   * Set when `translation` stands in for the subtitles provider's own: a
-   * machine translation shown until the AI one arrives. Unset, it is the
-   * provider's own.
-   */
-  placeholder?: "machine"
 }

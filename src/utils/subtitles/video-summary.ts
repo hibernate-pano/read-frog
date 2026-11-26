@@ -1,13 +1,11 @@
 import type { SubtitlesFragment } from "./types"
 import type { BackgroundStreamTextSerializablePayload } from "@/types/background-stream"
-import type { BuiltInAiConfig } from "@/types/config/built-in-ai"
 import type { Config } from "@/types/config/config"
 import type { ProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { getLocalConfig } from "@/utils/config/storage"
 import { VIDEO_SUMMARY_TRANSCRIPT_CHAR_BUDGET } from "@/utils/constants/subtitles"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
-import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { sendMessage } from "@/utils/message"
 import { getVideoSummaryPrompt } from "@/utils/prompts/summary"
 import { resolveSubtitlesProvider, resolveSubtitlesProviderRef } from "./processor/translator"
@@ -47,29 +45,15 @@ export type VideoSummaryProviderRef = ProviderRefForCapability<"videoSubtitles">
 export const VIDEO_SUMMARY_QUERY_SCOPE = ["subtitles", "video-summary"] as const
 
 /**
- * The summary on screen for a video, language and provider. A local provider
- * keys on its whole config, so an edit under the same id asks again. A
- * Built-in AI model keys on its id and the reasoning level picked for it,
- * which every request sends: picking another level asks again too. A pick
- * that ends at the same level is served from the background's cache, which
- * keys on the level the request runs at.
+ * The summary on screen for a video, language and provider. It keys on the
+ * provider's whole config, so an edit under the same id asks again.
  */
 export function videoSummaryQueryKey(
   videoId: string | null,
   targetCode: string,
   resolved: VideoSummaryProviderRef,
-  builtInAi: BuiltInAiConfig,
 ) {
-  const providerIdentity = !resolved
-    ? null
-    : resolved.kind === "local"
-      ? resolved.config
-      : {
-          providerId: resolved.id,
-          reasoning: builtInAi.models[resolved.model]?.reasoning ?? null,
-        }
-
-  return [...VIDEO_SUMMARY_QUERY_SCOPE, videoId, targetCode, providerIdentity] as const
+  return [...VIDEO_SUMMARY_QUERY_SCOPE, videoId, targetCode, resolved?.config ?? null] as const
 }
 
 const ZERO_WIDTH_CHARS_RE = /[\u200B-\u200D\uFEFF]/g
@@ -104,17 +88,12 @@ export function stripLeadingHeading(summary: string): string {
     .trim()
 }
 
-export type VideoSummaryAvailability =
-  | { status: "ok" }
-  | { status: "needsModel" }
-  | { status: "hostedUnavailable"; message: string }
+export type VideoSummaryAvailability = { status: "ok" } | { status: "needsModel" }
 
 /**
- * The subtitles provider list is gated on the wider translate capability, so
- * the default Microsoft provider is a legal choice there and then cannot be
- * prompted. Checked before the panel opens rather than after a request fails.
- *
- * A plan/quota refusal stays itself: the user did pick a model.
+ * The subtitles provider list is gated on the wider translate capability, so a
+ * provider that cannot be prompted is a legal choice there. Checked before the
+ * panel opens rather than after a request fails.
  */
 export async function checkVideoSummaryAvailability(): Promise<VideoSummaryAvailability> {
   const config = await getLocalConfig()
@@ -122,9 +101,6 @@ export async function checkVideoSummaryAvailability(): Promise<VideoSummaryAvail
     return { status: "needsModel" }
   }
   const resolution = await resolveSubtitlesProvider(config, "summary")
-  if (resolution.status === "hostedUnavailable") {
-    return { status: "hostedUnavailable", message: resolution.message }
-  }
   if (resolution.status !== "ok") {
     // "none" and "notPromptable" both land here: nothing the panel can run.
     return { status: "needsModel" }
@@ -170,24 +146,12 @@ export async function requestVideoSummary(
     targetLanguage,
     sampleTranscript(transcript, VIDEO_SUMMARY_TRANSCRIPT_CHAR_BUDGET),
   )
-  const payload: BackgroundStreamTextSerializablePayload =
-    providerRef.kind === "system"
-      ? {
-          providerKind: "system",
-          providerId: providerRef.providerId,
-          builtInAiReasoning: providerRef.reasoning,
-          requestId: getRandomUUID(),
-          hostedFeature: "videoSubtitles" as const,
-          instructions: systemPrompt,
-          prompt,
-        }
-      : {
-          providerKind: "local",
-          providerId: providerRef.config.id,
-          providerConfig: providerRef.config,
-          instructions: systemPrompt,
-          prompt,
-        }
+  const payload: BackgroundStreamTextSerializablePayload = {
+    providerId: providerRef.config.id,
+    providerConfig: providerRef.config,
+    instructions: systemPrompt,
+    prompt,
+  }
 
   const snapshot = await streamBackgroundText(payload, {
     signal,

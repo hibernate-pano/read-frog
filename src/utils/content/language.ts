@@ -4,10 +4,6 @@ import { resolveLanguage } from "@read-frog/definitions"
 import { franc } from "franc"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig } from "@/utils/config/storage"
-import { getRandomUUID } from "@/utils/crypto-polyfill"
-import { logInAction } from "@/utils/error-action"
-import { getErrorActionToastProps } from "@/utils/error-action-toast"
-import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
@@ -15,10 +11,7 @@ import {
   getLanguageDetectionSystemPrompt,
   parseDetectedLanguageCode,
 } from "@/utils/prompts/language-detection"
-import {
-  HostedAiProviderUnavailableError,
-  serializeProviderRef,
-} from "@/utils/providers/provider-ref"
+import { serializeProviderRef } from "@/utils/providers/provider-ref"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { cleanText } from "./utils"
 
@@ -78,26 +71,13 @@ export async function detectLanguageWithSource(
     } catch (error) {
       log.warn("LLM detection failed, falling back to franc", { error })
       const isSpeaking = options.llmFallbackToastContext === "speak"
-      // A guest may pick a Built-in model for detection, and the run then asks
-      // them to log in, as every other feature does. Settings lists that model
-      // as available, so pointing there would not help.
-      const logIn = getBuiltInAiRefusalKind(error) === "logIn" ? logInAction() : undefined
       toastManager.add({
         type: "warning",
         title: isSpeaking
           ? i18n.t("speak.languageDetectionFallback")
-          : error instanceof HostedAiProviderUnavailableError
-            ? error.message
-            : i18n.t("languageDetection.llmFailed"),
-        description: isSpeaking
-          ? i18n.t(
-              logIn ? "hostedAi.builtInAiPrompt.logInTitle" : "speak.languageDetectionSettingsHint",
-            )
-          : undefined,
+          : i18n.t("languageDetection.llmFailed"),
+        description: isSpeaking ? i18n.t("speak.languageDetectionSettingsHint") : undefined,
         id: LLM_DETECTION_FALLBACK_TOAST_ID,
-        ...(logIn && {
-          actionProps: getErrorActionToastProps(logIn, LLM_DETECTION_FALLBACK_TOAST_ID),
-        }),
       })
     }
   }
@@ -175,17 +155,11 @@ export async function detectLanguageWithLLM(
         log.info("Provider cannot run language detection", { providerId: ldProviderId })
         return null
       }
-      ref = await serializeProviderRef(resolved, "languageDetection")
+      ref = serializeProviderRef(resolved)
     } catch (error) {
       // Everything above returns null for "no LLM detection is configured",
       // which the caller reads as a legal state and quietly resolves with
-      // franc. A plan or quota denial is not that state — collapsing it into
-      // the same null is what made the caller's `languageDetection.llmFailed`
-      // toast unreachable, so a user who turned LLM detection on and can never
-      // run it was told nothing at all.
-      if (error instanceof HostedAiProviderUnavailableError) {
-        throw error
-      }
+      // franc.
       log.error("Failed to resolve the language detection provider", { error })
       return null
     }
@@ -194,15 +168,12 @@ export async function detectLanguageWithLLM(
   try {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        // A fresh request id per attempt: an unparseable answer means the call
-        // must actually be re-run, and reusing the hosted idempotency key
-        // would replay the same bad response instead.
+        // A fresh attempt each time: an unparseable answer means the call must
+        // actually be re-run, not read back from a cache.
         const response = await sendMessage("backgroundGenerateText", {
           providerRef: ref,
-          hostedFeature: "languageDetection",
           instructions: getLanguageDetectionSystemPrompt(),
           prompt: text,
-          requestId: getRandomUUID(),
           maxRetries: 0,
         })
         const detectedCode = parseDetectedLanguageCode(response.text)

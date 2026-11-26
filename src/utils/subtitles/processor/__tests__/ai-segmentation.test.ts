@@ -1,4 +1,5 @@
 import type { SubtitlesFragment } from "../../types"
+import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -7,15 +8,17 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
 
-const HOSTED_REF = {
-  kind: "system" as const,
-  providerId: "read-frog-ai:gpt-6.2-sol" as const,
-  model: "gpt-6.2-sol",
-  modelTier: "advance" as const,
-  modelRevision: "advance-r1",
-  reasoning: null,
+const LOCAL_REF: PromptableProviderRef = {
+  kind: "local",
+  config: {
+    id: "openai-compatible-default",
+    name: "OpenAI compatible",
+    enabled: true,
+    provider: "openai-compatible",
+    baseURL: "https://api.example.com/v1",
+    model: { model: "use-custom-model", isCustomModel: true, customModel: "my-model" },
+  },
 }
-const LOCAL_REF = { kind: "local" as const, config: { id: "openai-default" } as never }
 
 /** `chars` characters of text per fragment, one second apart. */
 function makeFragments(count: number, chars: number): SubtitlesFragment[] {
@@ -32,7 +35,7 @@ function vttEchoingInput(jsonContent: string): string {
   return `WEBVTT\n\n${cues.map((c) => `${c.s} --> ${c.e}\n${c.t}`).join("\n\n")}`
 }
 
-describe("aiSegmentBlock oversize handling", () => {
+describe("aiSegmentBlock", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.sendMessage.mockImplementation(async (_name: string, data: { jsonContent: string }) =>
@@ -40,43 +43,35 @@ describe("aiSegmentBlock oversize handling", () => {
     )
   })
 
-  it("splits an oversized hosted request instead of truncating it", async () => {
+  it("sends one request for the whole block and returns the recut cues", async () => {
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    // Comfortably past the 28000-char hosted prompt bound.
     const fragments = makeFragments(40, 2000)
-    const result = await aiSegmentBlock(fragments, HOSTED_REF)
+    const result = await aiSegmentBlock(fragments, LOCAL_REF)
 
-    expect(mocks.sendMessage.mock.calls.length).toBeGreaterThan(1)
-    for (const [, data] of mocks.sendMessage.mock.calls) {
-      expect(data.jsonContent.length).toBeLessThanOrEqual(28000)
-    }
-    // Splitting must not drop cues — that is the whole reason it is a split and
-    // not a truncation.
+    // One provider call per block: the block is the unit the pipeline asks for.
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(1)
+    expect(mocks.sendMessage).toHaveBeenCalledWith(
+      "aiSegmentSubtitles",
+      expect.objectContaining({ providerRef: LOCAL_REF }),
+    )
+    // Recutting must not drop cues — the transcript is the whole video's text.
     expect(result).toHaveLength(fragments.length)
   })
 
-  it("sends an in-budget hosted request as a single call", async () => {
+  it("sends nothing for an empty block", async () => {
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    await aiSegmentBlock(makeFragments(5, 50), HOSTED_REF)
-
-    expect(mocks.sendMessage).toHaveBeenCalledTimes(1)
+    await expect(aiSegmentBlock([], LOCAL_REF)).resolves.toEqual([])
+    expect(mocks.sendMessage).not.toHaveBeenCalled()
   })
 
-  it("never splits a local provider, which has no prompt cap", async () => {
+  it("throws rather than returning nothing when the model answers no cues", async () => {
+    mocks.sendMessage.mockResolvedValue("")
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    await aiSegmentBlock(makeFragments(40, 2000), LOCAL_REF)
-
-    expect(mocks.sendMessage).toHaveBeenCalledTimes(1)
-  })
-
-  it("throws rather than truncating when one fragment alone exceeds the cap", async () => {
-    const { aiSegmentBlock } = await import("../ai-segmentation")
-
-    await expect(aiSegmentBlock(makeFragments(1, 40000), HOSTED_REF)).rejects.toThrow(
-      /exceeds the hosted segmentation limit/,
+    await expect(aiSegmentBlock(makeFragments(2, 10), LOCAL_REF)).rejects.toThrow(
+      /returned empty result/,
     )
   })
 })

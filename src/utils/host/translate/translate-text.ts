@@ -1,23 +1,18 @@
 import type { LanguageTag, LangLevel } from "@read-frog/definitions"
 import type { ParagraphDiagnosis } from "./paragraph-diagnosis"
-import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
 import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { WebPagePromptContext } from "@/types/content"
 import type { MatchedTerm } from "@/utils/glossary/types"
-import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
-import type { ResolvedProviderRef, SystemProviderRef } from "@/utils/providers/provider-registry"
+import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { isSameLanguage, LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { isAPIProviderConfig, isLLMProviderConfig } from "@/types/config/provider"
-import { classifyResolvedProvider } from "@/utils/analytics-provider"
+import { isAPIProviderConfig } from "@/types/config/provider"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
 import { detectLanguage } from "@/utils/content/language"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
-import { trackGlossaryUsed } from "@/utils/glossary/analytics"
-import { readHostedAiReasoningChoice } from "@/utils/hosted-ai/models"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
@@ -28,11 +23,7 @@ import { Sha256Hex } from "../../hash"
 import { sendMessage } from "../../message"
 import { getInMemoryTranslation, storeInMemoryTranslation } from "./in-memory-translation-cache"
 import { prepareTranslationText } from "./text-preparation"
-import {
-  getPageTranslationSessionId,
-  getPageTranslationSessionProviderRef,
-  setPageTranslationSessionProviderRef,
-} from "./translation-session"
+import { getPageTranslationSessionId } from "./translation-session"
 
 const log = createLogger("host/translate/translate-text")
 
@@ -110,36 +101,20 @@ async function buildWebPageHashComponents(
   partialLangConfig: { sourceCode: LanguageTag | "auto"; targetCode: LanguageTag },
   enableAIContentAware: boolean,
   textFormat: TranslationTextFormat,
-  preserveLineBreaks: boolean,
   glossaryTerms: readonly MatchedTerm[],
   webPageContext?: WebPagePromptContext,
 ): Promise<string[]> {
   const preparedText = prepareTranslationText(text)
   const normalizedWebPageContext = normalizeWebPagePromptContext(webPageContext)
-  const providerConfig = providerRef.kind === "local" ? providerRef.config : null
   const hashComponents = [
     preparedText,
     getProviderCacheIdentity(providerRef),
     partialLangConfig.sourceCode,
     partialLangConfig.targetCode,
+    // The prompt differs by format (HTML fragments are handed over as markup),
+    // so a page cached as plain text must not answer an HTML request.
+    `textFormat:${textFormat}`,
   ]
-
-  if (providerConfig && !isLLMProviderConfig(providerConfig)) {
-    // The provider request depends on the text format (escaping / textType), so
-    // cache entries must too. This component also orphans entries cached before
-    // the format-aware pipeline existed, which could hold corrupted output.
-    hashComponents.push(`textFormat:${textFormat}`)
-    // Pushed only when the flag actually changes the provider request —
-    // today that is Google alone — so cache entries written before the flag
-    // existed stay valid and identical Microsoft/DeepL requests are not
-    // fragmented. Flagged Google requests get fresh entries (any old
-    // collapsed-line output for the same text is orphaned rather than
-    // reused).
-    if (preserveLineBreaks && providerConfig.provider === "google-translate") {
-      hashComponents.push("preserveLineBreaks:true")
-    }
-    return hashComponents
-  }
 
   const targetLangName = LANGUAGE_ENGLISH_NAMES[partialLangConfig.targetCode]
   // The terms are passed in rather than resolved here, so the prompt this hash
@@ -174,116 +149,22 @@ async function buildWebPageHashComponents(
 }
 
 /**
- * Reuse the session's resolved system-provider ref when it matches the
- * requested provider, so every paragraph of a page-translation session runs
- * on one status snapshot: no per-paragraph status fetches, and a mid-session
- * status blip cannot fail in-flight paragraphs.
+ * Resolve the transport ref for the requested provider.
+ *
+ * There is no hosted variant to wait on any more: the ref is the provider's own
+ * config, so this is synchronous work dressed as a promise so callers keep one
+ * shape.
  */
-function getSessionProviderRefFor(
-  provider: SystemProviderRef,
-  reasoningChoice: HostedAiReasoning | undefined,
-): SerializableProviderRef | null {
-  const session = getPageTranslationSessionProviderRef()
-  if (!session) {
-    return null
-  }
-  const { providerRef } = session
-  // The provider id names the model, so a switch to another model misses. So
-  // does another reasoning level: it is a user setting, not status.
-  if (
-    providerRef.kind !== "system" ||
-    providerRef.providerId !== provider.id ||
-    session.reasoningChoice !== reasoningChoice
-  ) {
-    return null
-  }
-  return providerRef
-}
-
-const pendingSystemSerializes = new Map<string, Promise<SerializableProviderRef>>()
-/**
- * Most recently requested system-provider key. Stale stragglers — paragraphs
- * that captured the previous provider from config before a mid-session switch
- * and resolve late — must not adopt their ref back over the snapshot the
- * newer paragraphs converged on, which would evict it and force refetch
- * ping-pong.
- */
-let lastRequestedSystemKey: string | null = null
-
-/**
- * Resolve the transport ref for the requested provider. Snapshot misses do
- * happen off the happy path — a mid-session switch of model or reasoning
- * level, node translation without an active session — and each translation
- * unit resolves independently, so without coalescing a dense batch would fan
- * out one hosted-status fetch per paragraph. Concurrent misses for the same system
- * provider share one serialization (per-key, so interleaved keys cannot evict
- * each other's in-flight fetch), and an active session adopts the result so
- * later paragraphs skip the network entirely.
- */
-export async function resolvePageProviderRef(
+export function resolvePageProviderRef(
   provider: ResolvedProviderRef<LLMProviderConfig>,
-  sessionId: string | undefined,
-  feature: HostedAiTextStreamRoute,
-): Promise<PromptableProviderRef>
-export async function resolvePageProviderRef(
+): PromptableProviderRef
+export function resolvePageProviderRef(
   provider: ResolvedProviderRef<TranslateProviderConfig>,
-  sessionId: string | undefined,
-  feature: HostedAiTextStreamRoute,
-): Promise<SerializableProviderRef>
-export async function resolvePageProviderRef(
+): SerializableProviderRef
+export function resolvePageProviderRef(
   provider: ResolvedProviderRef<TranslateProviderConfig>,
-  sessionId: string | undefined,
-  feature: HostedAiTextStreamRoute,
-): Promise<SerializableProviderRef> {
-  if (provider.kind === "local") {
-    return serializeProviderRef(provider, feature)
-  }
-
-  // Page translation compares the stored reasoning choice with the one its
-  // session snapshot was made from. Read here, before any ref is made below;
-  // see setPageTranslationSessionProviderRef.
-  const reasoningChoice =
-    feature === "pageTranslation" ? await readHostedAiReasoningChoice(provider.model) : undefined
-
-  // The feature is part of the key: two features on the same model gate on
-  // different tier statuses, so they must not share an in-flight fetch. The
-  // reasoning choice is too: a ref made for the old level must not be shared
-  // with, or adopted for, a paragraph that read the new one.
-  const key = `${provider.id}:${feature}:${reasoningChoice ?? ""}`
-  lastRequestedSystemKey = key
-
-  // The session snapshot belongs to the page-translation run; other features
-  // must not adopt it, and must not overwrite it below.
-  const sessionRef =
-    feature === "pageTranslation" ? getSessionProviderRefFor(provider, reasoningChoice) : null
-  if (sessionRef) {
-    return sessionRef
-  }
-
-  let promise = pendingSystemSerializes.get(key)
-  if (!promise) {
-    const created = serializeProviderRef(provider, feature)
-    promise = created
-    pendingSystemSerializes.set(key, created)
-    void created
-      .catch(() => undefined)
-      .finally(() => {
-        if (pendingSystemSerializes.get(key) === created) {
-          pendingSystemSerializes.delete(key)
-        }
-      })
-  }
-
-  const providerRef = await promise
-  if (
-    feature === "pageTranslation" &&
-    sessionId !== undefined &&
-    getPageTranslationSessionId() === sessionId &&
-    key === lastRequestedSystemKey
-  ) {
-    setPageTranslationSessionProviderRef(providerRef, reasoningChoice)
-  }
-  return providerRef
+): SerializableProviderRef {
+  return serializeProviderRef(provider)
 }
 
 export interface TranslateTextOptions {
@@ -310,13 +191,6 @@ export interface TranslateTextOptions {
    * arrangement as `enableAIContentAware`.
    */
   glossaryEnabled?: boolean
-  /**
-   * Which hosted route a system provider bills against; local providers
-   * ignore it. Required so every entry point states its route where the
-   * function is named — a defaulted route once let page translation gate on
-   * and bill against the wrong quota.
-   */
-  hostedFeature: HostedAiTextStreamRoute
   /** Page translation: told when the answer is empty, and why. */
   diagnosis?: ParagraphDiagnosis
 }
@@ -338,7 +212,6 @@ export async function translateTextCore(options: TranslateTextOptions): Promise<
     sessionId,
     forceRetranslation = false,
     glossaryEnabled = false,
-    hostedFeature,
     diagnosis,
   } = options
 
@@ -356,7 +229,7 @@ export async function translateTextCore(options: TranslateTextOptions): Promise<
   }
 
   const normalizedWebPageContext = normalizeWebPagePromptContext(webPageContext)
-  const providerRef = await resolvePageProviderRef(providerConfig, sessionId, hostedFeature)
+  const providerRef = resolvePageProviderRef(providerConfig)
 
   // Resolved ONCE, here, where `location.href` says which glossaries apply.
   // The same list feeds the cache hash and travels with the request, so the
@@ -372,23 +245,12 @@ export async function translateTextCore(options: TranslateTextOptions): Promise<
     glossaryEnabled,
     langConfig.targetCode,
   )
-  // Covers page, input and pure-translate-provider selection runs, which all
-  // enter here; the two prompt-building selection paths and subtitles resolve
-  // their own terms and report at their own resolve sites.
-  trackGlossaryUsed(
-    hostedFeature,
-    glossaryTerms,
-    langConfig.targetCode,
-    classifyResolvedProvider(providerConfig),
-  )
-
   const hashComponents = await buildWebPageHashComponents(
     preparedText,
     providerRef,
     { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
     enableAIContentAware,
     textFormat,
-    preserveLineBreaks,
     glossaryTerms,
     normalizedWebPageContext,
   )
@@ -442,7 +304,6 @@ export async function translateTextCore(options: TranslateTextOptions): Promise<
     forceRetranslation,
     glossaryTerms,
     glossaryRevision,
-    hostedFeature,
   })
   if (sessionId !== undefined) {
     // Raw result, sentinel included, so a "no translation needed" verdict is
@@ -491,10 +352,9 @@ export function validateTranslationConfigAndToast(
 
   // check if the API key is configured
   if (
-    provider.kind === "local" &&
     isAPIProviderConfig(provider.config) &&
     !provider.config.apiKey?.trim() &&
-    !["deeplx", "ollama"].includes(provider.config.provider)
+    provider.config.provider !== "ollama"
   ) {
     toastManager.add({ type: "error", title: i18n.t("noAPIKeyConfig.warning") })
     log.info("Page translation not started: the provider has no API key")

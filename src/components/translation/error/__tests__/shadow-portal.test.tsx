@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { APICallError } from "ai"
 import type { ReactElement } from "react"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
@@ -8,7 +7,6 @@ import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
-import { ErrorButton } from "../error-button"
 import { RetryButton } from "../retry-button"
 
 describe("translation error shadow portals", () => {
@@ -53,45 +51,5 @@ describe("translation error shadow portals", () => {
 
     expect(tooltip).toHaveTextContent("Retry translation")
     expect(shadowWrapper.contains(tooltip)).toBe(true)
-  })
-
-  it("mounts error hover card content inside the shadow wrapper", async () => {
-    const error = {
-      message: "Request failed",
-      statusCode: 500,
-    } as APICallError
-
-    const { container, shadowWrapper } = renderInShadow(<ErrorButton error={error} />)
-    const trigger = container.querySelector("[data-slot='hover-card-trigger']")
-
-    expect(trigger).toBeTruthy()
-    fireEvent.mouseEnter(trigger!)
-
-    await waitFor(() => {
-      expect(shadowWrapper.querySelector("[data-slot='hover-card-content']")).toBeTruthy()
-    })
-
-    const hoverCard = shadowWrapper.querySelector("[data-slot='hover-card-content']")
-
-    expect(hoverCard).toHaveTextContent("Translation Error")
-    expect(hoverCard).toHaveTextContent("Request failed")
-    expect(shadowWrapper.contains(hoverCard)).toBe(true)
-  })
-
-  it("swaps the stale-context error for a reload hint and drops the fake status code", async () => {
-    const error = { message: "Extension context invalidated." } as APICallError
-
-    const { container, shadowWrapper } = renderInShadow(<ErrorButton error={error} />)
-    fireEvent.mouseEnter(container.querySelector("[data-slot='hover-card-trigger']")!)
-
-    await waitFor(() => {
-      expect(shadowWrapper.querySelector("[data-slot='hover-card-content']")).toBeTruthy()
-    })
-
-    const hoverCard = shadowWrapper.querySelector("[data-slot='hover-card-content']")
-
-    expect(hoverCard).toHaveTextContent("translation.extensionContextInvalidated")
-    expect(hoverCard).not.toHaveTextContent("Extension context invalidated.")
-    expect(hoverCard).not.toHaveTextContent("Status Code")
   })
 })

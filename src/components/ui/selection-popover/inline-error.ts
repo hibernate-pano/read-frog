@@ -2,21 +2,15 @@ import type { ErrorAction } from "@/utils/error-action"
 import { StreamPortError } from "@/utils/content-script/port-streaming"
 import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
-import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
-import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
 
 export interface SelectionToolbarInlineError {
   title: string
   description: string
   action?: ErrorAction
-  /** A failed Built-in AI call's id, for the user to quote in a report. */
-  requestId?: string
 }
 
-type SelectionToolbarErrorKind = "translate" | "customAction"
 type SelectionToolbarPrecheckErrorCode =
-  | "actionUnavailable"
   | "missingSelection"
   | "providerDisabled"
   | "providerUnavailable"
@@ -27,23 +21,19 @@ export function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError"
 }
 
-function getErrorTitle(kind: SelectionToolbarErrorKind) {
-  return kind === "translate"
-    ? i18n.t("translationHub.translationFailed")
-    : i18n.t("options.selectionToolbar.errors.customActionFailed")
+function getErrorTitle() {
+  return i18n.t("translationHub.translationFailed")
 }
 
-function getErrorFallbackDescription(kind: SelectionToolbarErrorKind) {
-  return kind === "translate"
-    ? i18n.t("translationHub.translationFailedFallback")
-    : i18n.t("options.selectionToolbar.errors.customActionFailedFallback")
+function getErrorFallbackDescription() {
+  return i18n.t("translationHub.translationFailedFallback")
 }
 
 function getPrecheckErrorDescription(code: SelectionToolbarPrecheckErrorCode) {
   return i18n.t(`options.selectionToolbar.errors.${code}` as never)
 }
 
-function toErrorDescription(kind: SelectionToolbarErrorKind, error: unknown) {
+function toErrorDescription(error: unknown) {
   // Raw "Extension context invalidated." tells the user nothing actionable, and
   // the popover's retry button can never recover from it — only a reload can.
   if (isExtensionContextInvalidatedError(error)) {
@@ -52,35 +42,25 @@ function toErrorDescription(kind: SelectionToolbarErrorKind, error: unknown) {
 
   const message = extractAISDKErrorMessage(error)
   if (!message || message === UNEXPECTED_ERROR_MESSAGE) {
-    return getErrorFallbackDescription(kind)
+    return getErrorFallbackDescription()
   }
 
   return message
 }
 
 export function createSelectionToolbarPrecheckError(
-  kind: SelectionToolbarErrorKind,
   code: SelectionToolbarPrecheckErrorCode,
 ): SelectionToolbarInlineError {
   return {
-    title: getErrorTitle(kind),
+    title: getErrorTitle(),
     description: getPrecheckErrorDescription(code),
   }
 }
 
-export function createSelectionToolbarRuntimeError(
-  kind: SelectionToolbarErrorKind,
-  error: unknown,
-): SelectionToolbarInlineError {
+export function createSelectionToolbarRuntimeError(error: unknown): SelectionToolbarInlineError {
   return {
-    title: getErrorTitle(kind),
-    description: toErrorDescription(kind, error),
-    // A guest refused Built-in AI gets a log-in button from either side: the status
-    // check before the run, or the server during it.
-    action:
-      error instanceof StreamPortError || error instanceof HostedAiProviderUnavailableError
-        ? error.action
-        : undefined,
-    requestId: getBuiltInAiRequestId(error),
+    title: getErrorTitle(),
+    description: toErrorDescription(error),
+    action: error instanceof StreamPortError ? error.action : undefined,
   }
 }

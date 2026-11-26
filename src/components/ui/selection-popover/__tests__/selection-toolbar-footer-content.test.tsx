@@ -40,17 +40,20 @@ vi.mock("@/components/llm-providers/provider-selector", () => ({
 describe("selectionToolbarFooterContent", () => {
   const providers: ProviderConfig[] = [
     {
-      id: "google-translate-default",
-      name: "Google Translate",
+      id: "openai-compatible-default",
+      name: "OpenAI compatible",
       enabled: true,
-      provider: "google-translate",
+      provider: "openai-compatible",
+      baseURL: "https://api.example.com/v1",
+      model: { model: "use-custom-model", isCustomModel: true, customModel: "gpt-5-mini" },
     },
     {
-      id: "deepl-default",
-      name: "DeepL",
+      id: "anthropic-default",
+      name: "Anthropic",
       enabled: true,
-      provider: "deepl",
-      apiKey: "test-key",
+      provider: "anthropic",
+      baseURL: "https://api.anthropic.com/v1",
+      model: { model: "use-custom-model", isCustomModel: true, customModel: "claude-sonnet-5-5" },
     },
   ]
 
@@ -64,11 +67,11 @@ describe("selectionToolbarFooterContent", () => {
           paragraphsText="Context text"
           providers={providers}
           titleText="Page Title"
-          value="google-translate-default"
+          value="openai-compatible-default"
           onProviderChange={onProviderChange}
           onRegenerate={onRegenerate}
         >
-          <button type="button">Save to Notebase</button>
+          <button type="button">Extra action</button>
         </SelectionToolbarFooterContent>
       </TooltipProvider>,
     )
@@ -79,12 +82,12 @@ describe("selectionToolbarFooterContent", () => {
       await Promise.resolve()
     })
 
-    expect(onProviderChange).toHaveBeenCalledWith("deepl-default")
+    expect(onProviderChange).toHaveBeenCalledWith("anthropic-default")
     expect(screen.getByText(i18n.t("action.contextDetailsTitleLabel"))).toBeInTheDocument()
     expect(screen.getByText(i18n.t("action.contextDetailsParagraphsLabel"))).toBeInTheDocument()
     expect(screen.getByText("Page Title")).toBeInTheDocument()
     expect(screen.getByText("Context text")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Save to Notebase" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Extra action" })).toBeInTheDocument()
     const contextPreview = screen
       .getByText("Context text")
       .closest("[data-slot='selection-toolbar-footer-preview-value']")
@@ -107,7 +110,7 @@ describe("selectionToolbarFooterContent", () => {
           paragraphsText={null}
           providers={providers}
           titleText=""
-          value="google-translate-default"
+          value="openai-compatible-default"
           onProviderChange={vi.fn<(...args: any[]) => any>()}
           onRegenerate={vi.fn<(...args: any[]) => any>()}
         />

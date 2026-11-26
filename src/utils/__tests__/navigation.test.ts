@@ -56,14 +56,14 @@ describe("provider config routes", () => {
   })
 
   it("addresses a provider by type", () => {
-    expect(buildProviderTypeConfigRoute("openai")).toBe(
-      "/api-providers?section=provider-config&providerType=openai",
+    expect(buildProviderTypeConfigRoute("openai-compatible")).toBe(
+      "/api-providers?section=provider-config&providerType=openai-compatible",
     )
   })
 
   it("asks for the API key highlight only when requested", () => {
-    expect(buildProviderTypeConfigRoute("openai", { highlightApiKey: true })).toBe(
-      "/api-providers?section=provider-config&providerType=openai&highlight=apiKey",
+    expect(buildProviderTypeConfigRoute("openai-compatible", { highlightApiKey: true })).toBe(
+      "/api-providers?section=provider-config&providerType=openai-compatible&highlight=apiKey",
     )
     expect(buildProviderConfigRoute("provider-1", { highlightApiKey: false })).not.toContain(
       "highlight",
@@ -72,10 +72,10 @@ describe("provider config routes", () => {
 
   it("reads back what it wrote", () => {
     const search = new URL(
-      `https://x${buildProviderTypeConfigRoute("deepseek", { highlightApiKey: true })}`,
+      `https://x${buildProviderTypeConfigRoute("openai-compatible", { highlightApiKey: true })}`,
     ).search
 
-    expect(getRequestedProviderType(search)).toBe("deepseek")
+    expect(getRequestedProviderType(search)).toBe("openai-compatible")
     expect(shouldHighlightApiKey(search)).toBe(true)
   })
 

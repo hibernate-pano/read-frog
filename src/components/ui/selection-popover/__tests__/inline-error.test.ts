@@ -2,7 +2,10 @@ import type { StreamPortResponse } from "@/types/background-stream"
 import { describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import { createPortStreamPromise } from "@/utils/content-script/port-streaming"
-import { createSelectionToolbarRuntimeError } from "../inline-error"
+import {
+  createSelectionToolbarPrecheckError,
+  createSelectionToolbarRuntimeError,
+} from "../inline-error"
 
 const UPGRADE = { label: "Upgrade", url: "https://www.readfrog.app/pricing" }
 
@@ -44,8 +47,8 @@ describe("createSelectionToolbarRuntimeError", () => {
 
     const error = await catchRejection(createPortStreamPromise("stream-structured-object", {}))
 
-    expect(createSelectionToolbarRuntimeError("customAction", error)).toEqual({
-      title: "options.selectionToolbar.errors.customActionFailed",
+    expect(createSelectionToolbarRuntimeError(error)).toEqual({
+      title: "translationHub.translationFailed",
       description: "Quota used up",
       action: UPGRADE,
     })
@@ -56,31 +59,36 @@ describe("createSelectionToolbarRuntimeError", () => {
 
     const error = await catchRejection(createPortStreamPromise("stream-structured-object", {}))
 
-    expect(createSelectionToolbarRuntimeError("customAction", error)).toEqual({
-      title: "options.selectionToolbar.errors.customActionFailed",
+    expect(createSelectionToolbarRuntimeError(error)).toEqual({
+      title: "translationHub.translationFailed",
       description: "Incorrect API key provided",
       action: undefined,
     })
   })
 
-  it("keeps the request id of a Built-in AI call that failed over the port", async () => {
-    const requestId = "123e4567-e89b-42d3-a456-426614174000"
-    connectPortFailingWith({ message: "Internal server error", builtInAiRequestId: requestId })
-
-    const error = await catchRejection(createPortStreamPromise("stream-structured-object", {}))
-
-    expect(createSelectionToolbarRuntimeError("customAction", error).requestId).toBe(requestId)
-  })
-
-  it("has no request id for a failure no Built-in AI call tagged", () => {
-    const providerError = Object.assign(new Error("Rate limited"), { requestId: "req_123" })
-
-    expect(createSelectionToolbarRuntimeError("translate", providerError).requestId).toBeUndefined()
-  })
-
   it("never turns an `action` found on a foreign error into a button", () => {
     const providerError = Object.assign(new Error("Rate limited"), { action: UPGRADE })
 
-    expect(createSelectionToolbarRuntimeError("customAction", providerError).action).toBeUndefined()
+    expect(createSelectionToolbarRuntimeError(providerError).action).toBeUndefined()
   })
+
+  it("falls back to our own words when the error carries no message", () => {
+    expect(createSelectionToolbarRuntimeError(new Error("Unexpected error occurred"))).toEqual({
+      title: "translationHub.translationFailed",
+      description: "translationHub.translationFailedFallback",
+      action: undefined,
+    })
+  })
+})
+
+describe("createSelectionToolbarPrecheckError", () => {
+  it.each(["missingSelection", "providerDisabled", "providerUnavailable"] as const)(
+    "names what the reader has to fix for %s",
+    (code) => {
+      expect(createSelectionToolbarPrecheckError(code)).toEqual({
+        title: "translationHub.translationFailed",
+        description: `options.selectionToolbar.errors.${code}`,
+      })
+    },
+  )
 })

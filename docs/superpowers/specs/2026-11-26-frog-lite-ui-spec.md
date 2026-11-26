@@ -27,7 +27,16 @@
 
 ## 1. Token 表
 
-> 全部改动落在 `src/assets/styles/theme.css`。动作只有三种：**新增 / 改 / 删**。删是硬删，不是"以后不用"。
+> 本规格新增 / 改的 token 都落在 `src/assets/styles/theme.css`。动作只有三种：**新增 / 改 / 删**。删是硬删，不是"以后不用"。
+
+**两套 token 族，按作用域分工，不要互相"修正"**：
+
+| 作用域                                                | token 族                                                                                        | 出处                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| content-runtime 影子根 UI（浮动按钮、选区浮层、侧栏） | `--rf-*`                                                                                        | `src/assets/styles/theme.css`，经 `src/utils/content-ui-css.ts` 把 `:root` 改写为 `:host` 后注入              |
+| 注入宿主页面的译文节点（markdown 渲染、译文节点样式） | `--read-frog-*`（只有 5 个：`primary` / `brand` / `foreground` / `muted` / `muted-foreground`） | `src/assets/styles/host-theme.css`，经 `custom-translation-node.css` 的 `@import` 由 `style-injector.ts` 注入 |
+
+**两者都真实存在，谁也不谁的新名字。** `--read-frog-brand` 不是 `--rf-brand` 的笔误，反过来也不是——改错一个就得到一堆静默失效的类名。判据只有一句：这段 CSS 最终作用在**影子根里的 React UI**（用 `--rf-*`），还是**注入宿主页的译文节点**（用 `--read-frog-*`）。
 
 ### 1.1 字号 — 新增 5，删 7（当前 12 个散值 → 5 个 token）
 

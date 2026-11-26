@@ -24,7 +24,7 @@ export const TranscriptRow = memo(function TranscriptRow({
       aria-current={isActive || undefined}
       onClick={() => onSeek(line.start / 1000)}
       className={cn(
-        "rounded-xl block w-full px-3 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "block w-full rounded-lg px-3 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
         isActive ? "bg-accent/20" : "hover:bg-muted/40",
       )}
     >

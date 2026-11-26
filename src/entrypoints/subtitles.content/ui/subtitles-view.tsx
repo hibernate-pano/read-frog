@@ -33,7 +33,7 @@ function SubtitlesContent() {
       className={`${SUBTITLES_VIEW_CLASS} pointer-events-none flex w-full flex-col items-center justify-end pb-3`}
     >
       <div
-        className={`${SUBTITLES_BOX_CLASS} pointer-events-auto mx-auto flex w-fit max-w-[90%] cursor-text flex-col gap-2 rounded px-2 py-2 text-center text-white select-text`}
+        className={`${SUBTITLES_BOX_CLASS} pointer-events-auto mx-auto flex w-fit max-w-[min(560px,82%)] cursor-text flex-col gap-2 rounded-[var(--rf-glass-radius-box)] border border-[var(--rf-glass-line)] px-[18px] py-[6px] text-center text-white shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] backdrop-blur-[var(--rf-glass-blur)] backdrop-saturate-[var(--rf-glass-saturate)] select-text`}
         style={containerStyle}
       >
         <Activity mode={showMain ? "visible" : "hidden"}>

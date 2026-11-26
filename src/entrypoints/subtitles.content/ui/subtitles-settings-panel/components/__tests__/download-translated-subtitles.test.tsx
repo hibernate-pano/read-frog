@@ -72,7 +72,7 @@ describe("download translated subtitles", () => {
     await act(() => vi.advanceTimersByTime(1))
     const message = screen.getByText("subtitles.actions.downloadTranslatedPreparing")
     expect(message).toBeInTheDocument()
-    expect(message).toHaveClass("text-muted-foreground")
+    expect(message).toHaveClass("text-[var(--rf-glass-foreground-dim)]")
     expect(message).not.toHaveTextContent("(0%)")
 
     setStatus(store, TranslatedDownloadPhase.Idle, null)
@@ -103,7 +103,7 @@ describe("download translated subtitles", () => {
     await act(() => vi.advanceTimersByTime(1))
     const message = screen.getByText("subtitles.actions.downloadTranslatedPreparing")
     expect(message).toBeInTheDocument()
-    expect(message).toHaveClass("text-muted-foreground")
+    expect(message).toHaveClass("text-[var(--rf-glass-foreground-dim)]")
     expect(message).not.toHaveTextContent("(0%)")
   })
 
@@ -147,7 +147,7 @@ describe("download translated subtitles", () => {
       "subtitles.actions.downloadTranslatedTranslating (45%)",
     )
     expect(translatingMessage).toBeInTheDocument()
-    expect(translatingMessage).toHaveClass("text-muted-foreground")
+    expect(translatingMessage).toHaveClass("text-[var(--rf-glass-foreground-dim)]")
     expect(button).toBeDisabled()
 
     setStatus(store, TranslatedDownloadPhase.Complete, null)

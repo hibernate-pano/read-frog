@@ -24,6 +24,7 @@ export function SubtitlesToggle() {
         id={switchId}
         checked={isVisible}
         onCheckedChange={(checked) => toggleSubtitles(checked)}
+        tone="glass"
         aria-label={title}
       />
     </SubtitlesSettingsItem>

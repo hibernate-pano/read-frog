@@ -14,12 +14,12 @@ export function SubtitlesSettingsItem({
   children,
 }: SubtitlesSettingsItemProps) {
   return (
-    <div className="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50">
+    <div className="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-[var(--rf-glass-control-fill)]">
       <Label
         htmlFor={labelFor}
-        className="rounded-md flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-caption font-light! transition-colors"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-left text-body font-light! transition-colors"
       >
-        <div className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+        <div className="flex size-4 shrink-0 items-center justify-center text-[var(--rf-glass-foreground-dim)]">
           {icon}
         </div>
         <div className="min-w-0 flex-1">{label}</div>

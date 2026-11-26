@@ -11,7 +11,7 @@ const downloadTranslatedSubtitlesMessageVariants = cva(
   {
     variants: {
       tone: {
-        [DOWNLOAD_TRANSLATED_SUBTITLES_MESSAGE_TONE.Muted]: "text-muted-foreground",
+        [DOWNLOAD_TRANSLATED_SUBTITLES_MESSAGE_TONE.Muted]: "text-[var(--rf-glass-foreground-dim)]",
         [DOWNLOAD_TRANSLATED_SUBTITLES_MESSAGE_TONE.Success]: "text-success",
       },
     },

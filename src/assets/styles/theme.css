@@ -423,7 +423,12 @@
   /* Glass layer. Only for the content script's overlays, never in the extension's own pages.
      The glass always sits on someone else's page, so it has no light/dark versions: declared
      here only, never overridden in `.dark`. */
-  --rf-glass-fill: oklch(0.19 0.008 285 / 58%);
+  /* 75%, not the spec's 58%: over a near-white frame the 58% composite renders
+     #717171, where white text is 4.9:1, the 52% control border 2.5:1 and the
+     66% dim values 3.1:1 — dim can never reach 4.5:1 on a fill that light.
+     At 75% the same frame gives 8.7 / 3.7 / 4.9 (spec §7 asks for
+     4.5 / 3 / 4.5 on the brightest frame). */
+  --rf-glass-fill: oklch(0.19 0.008 285 / 75%);
   --rf-glass-line: oklch(1 0 0 / 14%);
   --rf-glass-line-strong: oklch(1 0 0 / 22%);
   --rf-glass-highlight: inset 0 1px 0 oklch(1 0 0 / 16%);

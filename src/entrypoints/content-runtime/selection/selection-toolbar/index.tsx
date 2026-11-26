@@ -595,11 +595,11 @@ export function SelectionToolbar() {
             <div
               data-slot="selection-toolbar-chrome"
               aria-hidden
-              className="absolute inset-0 rounded-lg border border-border/50 bg-popover shadow-md"
+              className="absolute inset-0 rounded-[var(--rf-glass-radius-pill)] border border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill)] shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] backdrop-blur-[var(--rf-glass-blur)] backdrop-saturate-[var(--rf-glass-saturate)]"
             />
             <div
               data-slot="selection-toolbar-buttons"
-              className="relative flex items-center overflow-hidden rounded-lg"
+              className="relative flex items-center overflow-hidden rounded-[var(--rf-glass-radius-pill)]"
             >
               <TranslateButton />
             </div>

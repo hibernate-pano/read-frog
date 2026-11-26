@@ -40,11 +40,11 @@ import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-ho
 import { subtitlesStore } from "../../../atoms"
 
 export const SELECT_TRIGGER_CLASS =
-  "min-w-[5.5rem] text-caption text-popover-foreground [&_[data-slot=select-value]]:text-popover-foreground [&_[data-slot=select-icon]]:text-muted-foreground"
+  "min-w-[5.5rem] border-[var(--rf-glass-control-border)] text-caption text-[var(--rf-glass-foreground-dim)] [&_[data-slot=select-value]]:text-[var(--rf-glass-foreground-dim)] [&_[data-slot=select-icon]]:text-[var(--rf-glass-foreground-dim)]"
 export const SELECT_CONTENT_CLASS = "[&_[role=option]]:text-caption"
-/* The panel sits on `bg-muted/50` rows, so the scrubber needs the popover surface
-   under it to keep the fill and the label's occluder reading as one control. */
-const SLIDER_CLASS = "bg-popover"
+/* The scrubber sits inside the panel's glass, on a 10% white row, so it needs the
+   same tint under it to keep the fill and the label's occluder reading as one control. */
+const SLIDER_CLASS = "bg-[var(--rf-glass-control-fill)]"
 
 const FONT_FAMILY_OPTIONS = Object.keys(SUBTITLE_FONT_FAMILIES) as SubtitlesFontFamily[]
 
@@ -62,7 +62,7 @@ function SettingsGroup({
   return (
     <div className="mb-3">
       <div className="mb-1 flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5 text-caption font-medium text-popover-foreground">
+        <div className="flex items-center gap-1.5 text-caption font-medium text-[var(--rf-glass-foreground)]">
           {icon}
           {title}
         </div>
@@ -71,12 +71,14 @@ function SettingsGroup({
           variant="ghost"
           size="icon-sm"
           onClick={onReset}
-          className="cursor-pointer text-muted-foreground hover:bg-muted/60 hover:text-popover-foreground"
+          className="cursor-pointer text-[var(--rf-glass-foreground-dim)] hover:bg-[var(--rf-glass-control-fill)] hover:text-[var(--rf-glass-foreground)]"
         >
           <IconRefresh className="size-3.5" />
         </Button>
       </div>
-      <div className="divide-y divide-border rounded-lg border bg-muted/50">{children}</div>
+      <div className="divide-y divide-[var(--rf-glass-line)] rounded-lg border border-[var(--rf-glass-line)] bg-[var(--rf-glass-control-fill)]">
+        {children}
+      </div>
     </div>
   )
 }
@@ -84,7 +86,7 @@ function SettingsGroup({
 function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between px-3 py-2">
-      <span className="text-caption text-popover-foreground">{label}</span>
+      <span className="text-body text-[var(--rf-glass-foreground)]">{label}</span>
       {children}
     </div>
   )

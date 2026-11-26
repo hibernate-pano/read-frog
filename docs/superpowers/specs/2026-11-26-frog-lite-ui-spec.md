@@ -31,12 +31,12 @@
 
 **两套 token 族，按作用域分工，不要互相"修正"**：
 
-| 作用域                                                | token 族                                                                                        | 出处                                                                                                          |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| content-runtime 影子根 UI（浮动按钮、选区浮层、侧栏） | `--rf-*`                                                                                        | `src/assets/styles/theme.css`，经 `src/utils/content-ui-css.ts` 把 `:root` 改写为 `:host` 后注入              |
-| 注入宿主页面的译文节点（markdown 渲染、译文节点样式） | `--read-frog-*`（只有 5 个：`primary` / `brand` / `foreground` / `muted` / `muted-foreground`） | `src/assets/styles/host-theme.css`，经 `custom-translation-node.css` 的 `@import` 由 `style-injector.ts` 注入 |
+| 作用域                                                                                        | token 族                                                                                        | 出处                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 影子根里的 React UI（content-runtime 浮动按钮/选区浮层 + 字幕侧栏全部面板，含 markdown 渲染） | `--rf-*`                                                                                        | `theme.css`：content-runtime 经 `src/utils/content-ui-css.ts` 把 `:root` 改写为 `:host` 注入；字幕侧栏经 `mount-subtitles-sidebar.tsx:2/:58` 的 `?inline` 注入。`.dark` 由 `ThemeProvider` 的 `container` 挂上 |
+| 注入宿主页面的译文节点（**仅** `custom-translation-node.css` 的译文节点样式）                 | `--read-frog-*`（只有 5 个：`primary` / `brand` / `foreground` / `muted` / `muted-foreground`） | `src/assets/styles/host-theme.css`，经 `custom-translation-node.css` 的 `@import` 由 `style-injector.ts` 注入                                                                                                  |
 
-**两者都真实存在，谁也不谁的新名字。** `--read-frog-brand` 不是 `--rf-brand` 的笔误，反过来也不是——改错一个就得到一堆静默失效的类名。判据只有一句：这段 CSS 最终作用在**影子根里的 React UI**（用 `--rf-*`），还是**注入宿主页的译文节点**（用 `--read-frog-*`）。
+**两者都真实存在，谁也不是谁的新名字。** `--read-frog-brand` 不是 `--rf-brand` 的笔误，反过来也不是——改错一个就得到一堆静默失效的类名。判据只有一句：这段 CSS 最终作用在**影子根里的 React UI**（用 `--rf-*`），还是**注入宿主页的译文节点**（用 `--read-frog-*`）。
 
 ### 1.1 字号 — 新增 5，删 7（当前 12 个散值 → 5 个 token）
 
@@ -214,7 +214,7 @@
 > **玻璃只用于「静止 + 背景可预期」的浮层** —— 视频画面上的字幕、字幕设置面板、播放器里的翻译按钮。
 > **凡是要被拖动、或背景不可预期的浮层（页面浮动按钮、选区浮层落地在任意页面上），用工具层实底。**
 
-页面浮动按钮因此归**工具层**：`--rf-primary` 实底 + `--rf-primary-foreground` 图标，不用 `backdrop-filter`。理由三条：会被拖（每帧重算模糊、`position: fixed` 掉帧）；背后无可预期背景（玻璃只在视频画面上成立）；旁边 `-left-6` 的控件浮在页面本身上，做不成同材质。
+页面浮动按钮因此归**工具层**：`--rf-glass-fill-solid` 实底 + `--rf-glass-foreground` 图标，不用 `backdrop-filter`。理由三条：会被拖（每帧重算模糊、`position: fixed` 掉帧）；背后无可预期背景（玻璃只在视频画面上成立）；旁边 `-left-6` 的控件浮在页面本身上，做不成同材质。
 
 ```css
 /* 玻璃层。只给字幕框、字幕设置面板、播放器翻译按钮用；选区浮层与页面浮动按钮走工具层实底（§2.6）。 */
@@ -235,6 +235,8 @@
 --rf-glass-radius-panel: 18px; /* 设置面板 */
 --rf-glass-radius-pill: 999px; /* 翻译按钮 */
 ```
+
+> **待补**：`--rf-glass-fill-solid` —— 页面浮动按钮与选区浮层（§2.6）用的实心底色，75% 玻璃底换成不透明后的值。终版 diff 只给了名字没给值，**值到之前不要自己挑颜色**，问 UI/UX 设计。
 
 **实测（页面自己算的，不是估的）**：判定基准 = **最亮的一帧 = 纯白宿主页**（`#FFFFFF` 上叠 fill，再叠文字层），纯数学、不看具体网站。
 
@@ -317,13 +319,36 @@
 
 **不是玻璃。** 选区浮层落在任意页面上，背后背景不可预期；用 `backdrop-filter` 既保证不了对比度，也是白烧 GPU。
 
-容器 = `--rf-primary` 实底 + 1px `--rf-border` 描边 + 8px 圆角，高 32，内边距 0 12，图标 14 + 文字 13/500 `--rf-primary-foreground`。柠檬只做左侧 6px 圆点。**页面浮动按钮用同一套**，不用 `--rf-glass-*`。
+容器 = `--rf-glass-fill-solid` 实底 + 1px `--rf-border` 描边 + 8px 圆角，高 32，内边距 0 12，图标 14 + 文字 13/500 `--rf-glass-foreground`。柠檬只做左侧 6px 圆点。**页面浮动按钮用同一套**——实底，不用 `backdrop-filter`。
+
+**浮动按钮外侧的关闭/锁定/设置三个控件同规则**：`bg-[var(--rf-glass-fill-solid)] text-[var(--rf-glass-foreground)] rounded-full`。它们裸着浮在页面上时是 `text-neutral-300`，浅色页面上 1.4:1，等于看不见；**背景不可预期就不借背景**。配套改 `floating-button/__tests__/index.test.tsx` 的 7 条断言（`:207 :210 :211 :233 :236 :237 :253`）的字符串，**断言行为保留**。
 
 ### 2.7 翻译中心
 
 - 输入区、输出区 = 读本层（§2.3）。
 - 工具栏、按钮、标签 = 工具层。
 - 同一个界面里两层并存是**允许的**：文字区用读本，控件用工具。这是分层混用的本意。
+
+### 2.8 markdown 渲染（字幕侧栏的 AI 总结）— 影子根 UI，用 `--rf-*`
+
+`MarkdownRenderer`（`src/components/markdown-renderer.tsx`）全仓唯一调用点是字幕侧栏的总结区（`subtitles.content/ui/subtitles-sidebar/sections/summary.tsx:88/:140/:164`），而侧栏由 `createReactShadowHost` 挂载、注入 `theme.css?inline`（`mount-subtitles-sidebar.tsx:2/:51/:58`）。**所以它用 `--rf-*`，不是 `--read-frog-*`。**
+
+| 元素       | 类                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| h1         | `mt-6 mb-4 border-b border-border pb-2 text-heading font-medium text-foreground first:mt-0` |
+| h2         | `mt-5 mb-3 text-heading font-medium text-foreground first:mt-0`                             |
+| h3         | `mt-4 mb-2 text-body font-medium text-foreground first:mt-0`                                |
+| h4         | `mt-4 mb-2 text-body text-muted-foreground first:mt-0`                                      |
+| p          | `mt-3 mb-3 text-body text-foreground first:mt-0`                                            |
+| li 圆点    | `bg-muted-foreground/40`，`h-1.5 w-1.5 rounded-full`                                        |
+| strong     | `font-semibold`（600 —— 读本层例外，见 §1.3）                                               |
+| em         | `font-medium not-italic`（可选 `text-emphasis: dot`，**不作默认**）                         |
+| blockquote | `border-l-2 border-muted-foreground/40 py-1 pl-3 text-body text-foreground`，**无底色**     |
+
+**两条硬规矩**：
+
+1. **h1–h4 一律不带装饰圆点。** 层级由 h1 的下边线 + 字重 + 文字色表达。
+2. **`strong` / `em` / `blockquote` 一律无底色、无内边距、无圆角。** 块级背景（翻译样式）已经上过色了，再叠一层就是两层底。
 
 ---
 
@@ -448,14 +473,14 @@
 
 顺序不能换：**token 先行，界面后改**。反过来做会出现"改了一半、整站字号回落到 16px"的中间状态。
 
-| 步    | 做什么                                                                                                                                                                    | 改动量              | 验收                                                                                                                                                                                 |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **1** | 只加 token：`--rf-control-border`、5 个 `--text-*`、读本 3 个、玻璃 12 个                                                                                                 | 纯新增              | `pnpm build` 通过，**界面零变化**（截图 diff 为空）                                                                                                                                  |
-| **2** | 三个硬伤（§3）                                                                                                                                                            | 3 个 PR 或 1 个     | §3 各自的验收                                                                                                                                                                        |
-| **3** | 字号收敛：按 §1.1 映射表全量替换，然后**才**加 `--text-*: initial`                                                                                                        | 338 处              | `grep -rE "text-(xs\|sm\|base\|lg\|xl\|2xl)\b" src` = 0                                                                                                                              |
-| **4** | 圆角收敛：`--rf-radius` 改 8px，全量换 `rounded-lg`，然后**才**加 `--radius-*: initial`                                                                                   | 113 处              | `grep -rE "rounded-(sm\|md\|xl\|2xl\|3xl\|4xl\|\[)" src` = 0（玻璃 `rounded-[var(--rf-glass-radius-pill)]` 与 preview 除外；**本仓库没有 eslint，只有 oxlint**，白名单写在门脚本里） |
-| **5** | 间距收敛（54 处 padding/margin）+ 删 `options/style.css` 的 16px reset                                                                                                    | 54 处               | popup 与设置页**同组件同字号**（截图并排）                                                                                                                                           |
-| **6** | 玻璃层落地 → 工具层实底收回：新增 token → 改造 `panel-shell.tsx`（删死模糊）→ 字幕框 → 播放器翻译按钮（玻璃）；**选区浮层与页面浮动按钮改成 `--rf-primary` 实底**（§2.6） | content script 四处 | §7 的对比度在最亮一帧上达标；选区浮层/浮动按钮**不出现 `backdrop-filter`**                                                                                                           |
+| 步    | 做什么                                                                                                                                                                             | 改动量              | 验收                                                                                                                                                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1** | 只加 token：`--rf-control-border`、5 个 `--text-*`、读本 3 个、玻璃 12 个                                                                                                          | 纯新增              | `pnpm build` 通过，**界面零变化**（截图 diff 为空）                                                                                                                                  |
+| **2** | 三个硬伤（§3）                                                                                                                                                                     | 3 个 PR 或 1 个     | §3 各自的验收                                                                                                                                                                        |
+| **3** | 字号收敛：按 §1.1 映射表全量替换，然后**才**加 `--text-*: initial`                                                                                                                 | 338 处              | `grep -rE "text-(xs\|sm\|base\|lg\|xl\|2xl)\b" src` = 0                                                                                                                              |
+| **4** | 圆角收敛：`--rf-radius` 改 8px，全量换 `rounded-lg`，然后**才**加 `--radius-*: initial`                                                                                            | 113 处              | `grep -rE "rounded-(sm\|md\|xl\|2xl\|3xl\|4xl\|\[)" src` = 0（玻璃 `rounded-[var(--rf-glass-radius-pill)]` 与 preview 除外；**本仓库没有 eslint，只有 oxlint**，白名单写在门脚本里） |
+| **5** | 间距收敛（54 处 padding/margin）+ 删 `options/style.css` 的 16px reset                                                                                                             | 54 处               | popup 与设置页**同组件同字号**（截图并排）                                                                                                                                           |
+| **6** | 玻璃层落地 → 工具层实底收回：新增 token → 改造 `panel-shell.tsx`（删死模糊）→ 字幕框 → 播放器翻译按钮（玻璃）；**选区浮层与页面浮动按钮改成 `--rf-glass-fill-solid` 实底**（§2.6） | content script 四处 | §7 的对比度在最亮一帧上达标；选区浮层/浮动按钮**不出现 `backdrop-filter`**                                                                                                           |
 
 **第 3、4 步的顺序是硬要求**：先迁移所有用法，**最后一步才**把旧 token 设为 `initial`。反过来的话，中间状态的构建会有一半文字回落到浏览器默认 16px。
 

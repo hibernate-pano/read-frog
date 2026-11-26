@@ -1,0 +1,36 @@
+# scripts/ui-gate-exemptions.txt
+#
+# §7 验收门的豁免清单与门的目标值。唯一白名单来源：check-ui-gates.sh 只读本文件，
+# 不在脚本里内嵌豁免规则；要加豁免就改这一处，理由必须写在这里。
+#
+# 行格式（字段之间用一个制表符分隔）：
+#   EXEMPT <门> <class> <ERE 模式> <理由>
+#   GATE   <门> <pass> <目标值> <理由>
+#   SCOPE  <门> <项1> <项2> ... <理由>
+#
+# 门（§7 的四条 grep + 项目负责人追加的 U5）：
+#   U1 字号         text-(xs|sm|base|lg|xl|2xl)                     —— 目标 0
+#   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)                —— 目标 0
+#   U3 裸色         (text|bg|border)-(neutral|slate|zinc|gray)-N      —— 目标 0（口径已改判）
+#   U4 外部请求     WXT_WEBSITE_URL                                  —— 目标 0
+#   U5 读本层 token var(--rf-reader-ink / paper / highlight) 各 ≥1 个引用 —— 目标 1
+#
+# 豁免只按 class 表达（token 级），不接受 path 条目：按文件排除会把同文件里的真违规
+# 一起放过。脚本见到 path 条目会直接报错退出。preview 与 subtitles.content 的排除
+# 不在本清单里 —— 它们是 §7 那条 grep 命令自带的口径（规格原文
+# `grep -vE "preview|subtitles.content"`），属于「检查本身」，不是白名单。
+#
+# oxlint 侧的限制（所以 .oxlintrc.json 没有动）：
+#   .oxlintrc.json 装的是 import/react/typescript/vitest 等语义规则，没有「禁用某些
+#   Tailwind 类名」的规则；它的 overrides 只能按路径调「已有规则」的开关，无法表达
+#   「这些类名只在这些路径下允许」。硬塞一个 ignorePatterns 等于把整类文件从 lint 里
+#   拿掉（放弃检查），不是豁免。oxlint 也没有自定义规则入口，所以这层白名单只能落在
+#   本清单 + check-ui-gates.sh 里。
+
+EXEMPT	U2	class	rounded-\[var\(--rf-glass-radius-(box|panel|pill)\)\]	规格 §5 第 4 步验收原文：「grep -rE "rounded-(sm|md|xl|2xl|3xl|4xl|\[)" src」= 0（玻璃与 preview 除外，加 eslint 白名单）。玻璃圆角是 §1.9 的三个 token（--rf-glass-radius-box 14px / --rf-glass-radius-panel 18px / --rf-glass-radius-pill 999px），属于玻璃自己的形状，不是 chrome 的 8px 档位；豁免按 token 表达，不按文件
+GATE	U1	pass	0	§7「字号已收敛（应为 0）」：text-(xs|sm|base|lg|xl|2xl) 全站应为 0（命令自带 preview 排除）
+GATE	U2	pass	0	§7「圆角已收敛（应为 0，玻璃与 preview 除外）」：命令自带 preview / subtitles.content 排除，剩下的按上面的 token 豁免后应为 0
+GATE	U3	pass	0	口径按项目负责人改判：存量主题中性色全部收回语义层，目标 0（规格参考文本里写的是 ≤10，映射表到之前不动颜色）—— 现状未达，颜色实现待映射表
+GATE	U4	pass	0	§7「零外部请求」：WXT_WEBSITE_URL 应为 0
+GATE	U5	pass	1	读本层（§1.9 / §2.3）的三个 token 每个至少一个 var() 引用才算落地 —— 现状只有定义没有引用，颜色实现待映射表
+SCOPE	U5	--rf-reader-ink --rf-reader-paper --rf-reader-highlight	§1.9 读本三 token：墨色 / 纸白 / 荧光笔。theme.css 里的定义行不算引用

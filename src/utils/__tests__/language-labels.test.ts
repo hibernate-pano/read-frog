@@ -29,6 +29,15 @@ describe("getLanguageLabel", () => {
     expect(getLanguageLabel("pt-PT")).toBe("欧洲葡萄牙语 (Português europeu)")
   })
 
+  it("does not repeat the name when the interface language is the language itself", () => {
+    ui.locale = "zh-CN"
+    expect(getLanguageLabel("zh-Hans")).toBe("简体中文")
+    expect(getLanguageLabel("en")).toBe("英语 (English)")
+
+    ui.locale = "en"
+    expect(getLanguageLabel("en")).toBe("English")
+  })
+
   it("names languages browsers have no name for", () => {
     // Chrome has no name for Wallisian in any locale. The names are kept in
     // @read-frog/definitions, not taken from Intl.DisplayNames.

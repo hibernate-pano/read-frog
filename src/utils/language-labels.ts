@@ -16,7 +16,12 @@ export function getLanguageName(code: LanguageTag) {
 }
 
 export function getLanguageLabel(code: LanguageTag) {
-  return `${getLanguageName(code)} (${getLanguageEndonym(code)})`
+  const name = getLanguageName(code)
+  const endonym = getLanguageEndonym(code)
+  // The interface language is the language's own, so the two names are the
+  // same string — `简体中文 (简体中文)` only adds width, and that width is
+  // what pushed the label past the 320px popup's grid.
+  return name === endonym ? name : `${name} (${endonym})`
 }
 
 /**

@@ -18,7 +18,7 @@ import { cn } from "@/utils/styles/utils"
 import { filterLanguage, getLanguageItems } from "./language-combobox-options"
 
 function AutoBadge() {
-  return <span className="rounded-full bg-neutral-200 px-1 text-xs dark:bg-neutral-800">auto</span>
+  return <span className="rounded-full bg-muted px-1 text-xs">auto</span>
 }
 
 interface LanguageComboboxProps<T extends string> {
@@ -78,7 +78,7 @@ export function LanguageCombobox<T extends string = LanguageTag | "auto">({
             type="button"
             variant="outline"
             size={triggerSize}
-            className={cn("w-auto min-w-0 justify-between font-normal", className)}
+            className={cn("w-full min-w-0 justify-between font-normal", className)}
           />
         }
       >
@@ -86,14 +86,9 @@ export function LanguageCombobox<T extends string = LanguageTag | "auto">({
             directly in the trigger's flex row. */}
         <ComboboxValue placeholder={placeholder ?? i18n.t("translationHub.searchLanguages")}>
           {(item: LanguageItem<T> | null) => (
-            <>
-              <span className="min-w-0 flex-1 truncate text-left">
-                {item?.label ?? placeholder ?? i18n.t("translationHub.searchLanguages")}
-              </span>
-              {/* The auto row is named after a real language, so without the badge the
-                  trigger reads exactly like that language pinned by hand. */}
-              {item?.value === "auto" && !autoLabel && <AutoBadge />}
-            </>
+            <span className="min-w-0 flex-1 truncate text-left">
+              {item?.label ?? placeholder ?? i18n.t("translationHub.searchLanguages")}
+            </span>
           )}
         </ComboboxValue>
       </ComboboxTrigger>

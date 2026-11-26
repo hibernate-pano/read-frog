@@ -3,7 +3,11 @@ import type { MatchedTerm } from "@/utils/glossary/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BATCH_SEPARATOR } from "@/utils/constants/prompt"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
+import {
+  DEFAULT_PROVIDER_CONFIG,
+  buildProviderConfigFromPreset,
+  getProviderPreset,
+} from "@/utils/constants/providers"
 
 const onMessageMock = vi.fn<(...args: any[]) => any>()
 const ensureInitializedConfigMock = vi.fn<(...args: any[]) => any>()
@@ -172,7 +176,10 @@ describe("translation queue helpers", () => {
 
     // Every provider is an LLM, and an LLM can take a whole batch in one
     // request; there is no per-cue machine service left to send one item at a time.
-    for (const provider of Object.values(DEFAULT_PROVIDER_CONFIG)) {
+    for (const provider of [
+      ...Object.values(DEFAULT_PROVIDER_CONFIG),
+      buildProviderConfigFromPreset(getProviderPreset("ollama")!),
+    ]) {
       expect(shouldUseBatchQueue(provider)).toBe(true)
       expect(shouldUseBatchQueue(localProviderRef(provider))).toBe(true)
     }

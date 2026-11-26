@@ -98,6 +98,7 @@ optionsPage:
     baseURL: Base URL
     apiKey: API key
     model: Model
+    addPreset: Add a provider
   translation:
     title: Translation
     sourceLanguage: Source language

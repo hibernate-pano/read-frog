@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
+import {
+  DEFAULT_PROVIDER_CONFIG,
+  buildProviderConfigFromPreset,
+  getProviderPreset,
+} from "@/utils/constants/providers"
 import { getSubtitlesPassLimits } from "../translator"
 
 const AI_LIMITS = { maxItemsPerBatch: 1, maxCharactersPerBatch: 200 }
@@ -26,7 +30,8 @@ describe("subtitles pass limits", () => {
       DEFAULT_PROVIDER_CONFIG["openai-compatible"].id,
       DEFAULT_PROVIDER_CONFIG.anthropic.id,
       DEFAULT_PROVIDER_CONFIG.google.id,
-      DEFAULT_PROVIDER_CONFIG.ollama.id,
+      // Ollama is a preset, not a default: build it the way the settings page does.
+      buildProviderConfigFromPreset(getProviderPreset("ollama")!).id,
     ]
 
     for (const providerId of providerIds) {

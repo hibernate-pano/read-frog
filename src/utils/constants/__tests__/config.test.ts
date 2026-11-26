@@ -32,15 +32,16 @@ describe("DEFAULT_CONFIG", () => {
     ).toEqual(expect.objectContaining({ enabled: true, provider: "openai-compatible" }))
   })
 
-  it("ships exactly the four provider kinds this build supports", () => {
+  it("ships the three provider kinds a fresh install can use without a local daemon", () => {
+    // Ollama is a preset, not a default: its loopback endpoint may only enter
+    // the config when the user adds it (ADR-005). See provider-presets.test.ts.
     expect(DEFAULT_CONFIG.providersConfig.map((provider) => provider.provider)).toEqual([
       "openai-compatible",
       "anthropic",
       "google",
-      "ollama",
     ])
     // Only the OpenAI-compatible one starts enabled: the others need their own
-    // key or a local daemon before they can answer.
+    // key before they can answer.
     expect(
       DEFAULT_CONFIG.providersConfig.filter((provider) => provider.enabled).map((p) => p.provider),
     ).toEqual(["openai-compatible"])

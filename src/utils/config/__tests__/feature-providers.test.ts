@@ -18,7 +18,6 @@ function getProviderById(id: string): ProviderConfig {
 const OPENAI = "openai-compatible-default"
 const ANTHROPIC = "anthropic-default"
 const GOOGLE = "google-default"
-const OLLAMA = "ollama-default"
 
 /** The default list with one more provider enabled, for cases that need two candidates. */
 function twoEnabledProviders(): ProviderConfig[] {
@@ -141,10 +140,10 @@ describe("feature providers", () => {
 
       const fallbacks = computeProviderFallbacksAfterDeletion("deleted-provider", config, [
         { ...getProviderById(ANTHROPIC), enabled: false },
-        { ...getProviderById(OLLAMA), enabled: true },
+        { ...getProviderById(GOOGLE), enabled: true },
       ])
 
-      expect(fallbacks.pageTranslation).toBe(OLLAMA)
+      expect(fallbacks.pageTranslation).toBe(GOOGLE)
     })
   })
 

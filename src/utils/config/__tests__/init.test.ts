@@ -97,18 +97,17 @@ describe("initializeConfig", () => {
     expect(setItemMock).toHaveBeenCalledTimes(1)
     expect(setItemMock).toHaveBeenCalledWith("local:config", expect.any(Object))
     const freshConfig = setItemMock.mock.calls[0]?.[1] as Config
-    for (const providerId of [
-      "openai-compatible-default",
-      "anthropic-default",
-      "google-default",
-      "ollama-default",
-    ]) {
+    for (const providerId of ["openai-compatible-default", "anthropic-default", "google-default"]) {
       expect(freshConfig.providersConfig.find((provider) => provider.id === providerId)).toEqual(
         expect.objectContaining({ name: expect.any(String) }),
       )
     }
     // Exactly one provider ships enabled: the reader's own OpenAI-compatible
-    // endpoint. The other three are there to be filled in.
+    // endpoint. The other two are there to be filled in. Ollama is a preset and
+    // must not be written by a fresh install (ADR-005).
+    expect(freshConfig.providersConfig.find((provider) => provider.id === "ollama-default")).toBe(
+      undefined,
+    )
     expect(freshConfig.providersConfig.filter((provider) => provider.enabled)).toHaveLength(1)
     expect(setMetaMock).toHaveBeenCalledTimes(1)
     expect(setMetaMock).toHaveBeenCalledWith(

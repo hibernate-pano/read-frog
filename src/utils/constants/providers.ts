@@ -7,6 +7,7 @@ import type {
 } from "@/types/config/provider"
 import type { Theme } from "@/types/config/theme"
 import customProviderLogo from "@/assets/providers/custom-provider.svg?url&no-inline"
+import { getUniqueName } from "@/utils/name"
 import { getLobeIconsCDNUrlFn } from "../logo"
 
 export const DEFAULT_LLM_PROVIDER_MODELS: LLMProviderModels = {
@@ -39,16 +40,26 @@ export const DEFAULT_LLM_PROVIDER_MODELS: LLMProviderModels = {
 export const OPENAI_COMPATIBLE_PROVIDER_ID = "openai-compatible-default"
 export const ANTHROPIC_PROVIDER_ID = "anthropic-default"
 export const GOOGLE_PROVIDER_ID = "google-default"
-export const OLLAMA_PROVIDER_ID = "ollama-default"
 
 /**
- * Ready-made base URLs, offered as one-click templates in the provider form.
- * `openai-compatible` covers most of them — DeepSeek, SiliconFlow, OpenRouter,
- * LM Studio, vLLM — by the base URL alone.
+ * A ready-made provider offered as a one-click template in the settings page.
+ *
+ * Presets are templates, never defaults: none of them is part of
+ * `buildFreshDefaultConfig()` (ADR-005). A template only reaches stored config
+ * after the user clicks it, which is the user action G1's "no built-in default
+ * endpoint" rule asks for. That is why a loopback preset such as Ollama may
+ * live here and must never appear in `DEFAULT_PROVIDER_CONFIG_LIST`: a
+ * loopback endpoint that is already in the config is a hidden dependency, not
+ * a template.
+ *
+ * This is the single list every add-provider surface reads, including the
+ * local-gateway preset MAGPIE will add.
  */
-export interface BaseUrlPreset {
+export interface ProviderPreset {
+  /** Stable template id, also the seed for the added provider's id. */
   id: string
   label: string
+  provider: AllProviderTypes
   baseURL: string
   /** The model to suggest for this endpoint. Empty means "leave it to the user". */
   model: string
@@ -56,10 +67,11 @@ export interface BaseUrlPreset {
   needsApiKey: boolean
 }
 
-export const BASE_URL_PRESETS: readonly BaseUrlPreset[] = [
+export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
   {
     id: "deepseek",
     label: "DeepSeek",
+    provider: "openai-compatible",
     baseURL: "https://api.deepseek.com/v1",
     model: "deepseek-chat",
     needsApiKey: true,
@@ -67,6 +79,7 @@ export const BASE_URL_PRESETS: readonly BaseUrlPreset[] = [
   {
     id: "siliconflow",
     label: "SiliconFlow",
+    provider: "openai-compatible",
     baseURL: "https://api.siliconflow.cn/v1",
     model: "deepseek-ai/DeepSeek-V3",
     needsApiKey: true,
@@ -74,6 +87,7 @@ export const BASE_URL_PRESETS: readonly BaseUrlPreset[] = [
   {
     id: "openrouter",
     label: "OpenRouter",
+    provider: "openai-compatible",
     baseURL: "https://openrouter.ai/api/v1",
     model: "deepseek/deepseek-chat",
     needsApiKey: true,
@@ -81,6 +95,7 @@ export const BASE_URL_PRESETS: readonly BaseUrlPreset[] = [
   {
     id: "openai",
     label: "OpenAI",
+    provider: "openai-compatible",
     baseURL: "https://api.openai.com/v1",
     model: "gpt-4o-mini",
     needsApiKey: true,
@@ -88,11 +103,64 @@ export const BASE_URL_PRESETS: readonly BaseUrlPreset[] = [
   {
     id: "ollama",
     label: "Ollama (local)",
+    provider: "ollama",
     baseURL: "http://localhost:11434/v1",
     model: "gemma3:4b",
     needsApiKey: false,
   },
 ]
+
+export function getProviderPreset(id: string): ProviderPreset | undefined {
+  return PROVIDER_PRESETS.find((preset) => preset.id === id)
+}
+
+/**
+ * Turn a template into a provider the user can save. The template's id and
+ * label become the provider's id and name, made unique against what is already
+ * configured: the providers schema rejects duplicates on both.
+ *
+ * The provider is saved enabled: the click is the user's explicit choice, and
+ * because no preset is in the default config, enabling it here creates no
+ * hidden dependency.
+ */
+export function buildProviderConfigFromPreset(
+  preset: ProviderPreset,
+  existingProviders: ProvidersConfig = [],
+): ProviderConfig {
+  const id = getUniqueName(
+    preset.id,
+    new Set(existingProviders.map((provider) => provider.id)),
+    "-",
+  )
+  const name = getUniqueName(
+    preset.label,
+    new Set(existingProviders.map((provider) => provider.name)),
+  )
+  const model = {
+    ...DEFAULT_LLM_PROVIDER_MODELS[preset.provider],
+    customModel: preset.model,
+  }
+  const base = {
+    id,
+    name,
+    enabled: true,
+    baseURL: preset.baseURL,
+    model,
+  }
+
+  switch (preset.provider) {
+    case "openai-compatible":
+      return { ...base, provider: "openai-compatible" }
+    case "anthropic":
+      return { ...base, provider: "anthropic" }
+    case "google":
+      return { ...base, provider: "google" }
+    case "ollama":
+      return { ...base, provider: "ollama" }
+    default:
+      throw new Error("Unsupported provider preset")
+  }
+}
 
 export const PROVIDER_ITEMS: Record<
   AllProviderTypes,
@@ -131,6 +199,12 @@ export const PROVIDER_ITEMS: Record<
   },
 }
 
+/**
+ * The provider configs a fresh install ships. Ollama is deliberately absent:
+ * its endpoint is loopback, and a loopback target in the default config is a
+ * hidden dependency rather than a template (ADR-005). It lives in
+ * `PROVIDER_PRESETS` and only enters the config when the user adds it.
+ */
 export const DEFAULT_PROVIDER_CONFIG = {
   "openai-compatible": {
     id: OPENAI_COMPATIBLE_PROVIDER_ID,
@@ -165,18 +239,7 @@ export const DEFAULT_PROVIDER_CONFIG = {
       customModel: "gemini-2.5-flash",
     },
   },
-  ollama: {
-    id: OLLAMA_PROVIDER_ID,
-    name: PROVIDER_ITEMS.ollama.name,
-    enabled: false,
-    provider: "ollama",
-    baseURL: "http://localhost:11434/v1",
-    model: {
-      ...DEFAULT_LLM_PROVIDER_MODELS.ollama,
-      customModel: "gemma3:4b",
-    },
-  },
-} as const satisfies Record<AllProviderTypes, ProviderConfig>
+} as const satisfies Record<Exclude<AllProviderTypes, "ollama">, ProviderConfig>
 
 /**
  * Headers a provider is always called with, merged over whatever the user set. The user may add
@@ -201,13 +264,15 @@ export const PROVIDER_URL_PLACEHOLDERS: Partial<Record<APIProviderTypes, string>
 /**
  * The providers a fresh install starts with. The OpenAI-compatible one is the
  * one the user configures; the rest start disabled, because they only work
- * once their own key or daemon is there.
+ * once their own key is there.
+ *
+ * Every entry here is an external, non-loopback endpoint: presets such as
+ * Ollama stay in `PROVIDER_PRESETS` until the user adds one (ADR-005).
  */
 export const DEFAULT_PROVIDER_CONFIG_LIST: ProvidersConfig = [
   DEFAULT_PROVIDER_CONFIG["openai-compatible"],
   { ...DEFAULT_PROVIDER_CONFIG.anthropic, enabled: false },
   { ...DEFAULT_PROVIDER_CONFIG.google, enabled: false },
-  { ...DEFAULT_PROVIDER_CONFIG.ollama, enabled: false },
 ]
 
 /**

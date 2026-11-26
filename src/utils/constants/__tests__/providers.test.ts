@@ -11,15 +11,15 @@ import {
   DEFAULT_PROVIDER_CONFIG_LIST,
   PROVIDER_GROUPS,
   PROVIDER_ITEMS,
+  PROVIDER_PRESETS,
   PROVIDER_URL_PLACEHOLDERS,
+  buildProviderConfigFromPreset,
 } from "../providers"
 
 describe("provider constants", () => {
-  it("keeps every default provider compatible with its model schema", () => {
-    for (const provider of LLM_PROVIDER_TYPES) {
-      expect(apiProviderConfigItemSchema.parse(DEFAULT_PROVIDER_CONFIG[provider])).toEqual(
-        DEFAULT_PROVIDER_CONFIG[provider],
-      )
+  it("keeps every built-in default provider compatible with its model schema", () => {
+    for (const provider of Object.values(DEFAULT_PROVIDER_CONFIG)) {
+      expect(apiProviderConfigItemSchema.parse(provider)).toEqual(provider)
     }
   })
 
@@ -75,13 +75,25 @@ describe("provider constants", () => {
     )
   })
 
-  it("gives every provider kind an id, a name and a custom model id", () => {
-    for (const provider of LLM_PROVIDER_TYPES) {
-      const config = DEFAULT_PROVIDER_CONFIG[provider]
+  it("gives every built-in provider an id, a name and a custom model id", () => {
+    for (const config of Object.values(DEFAULT_PROVIDER_CONFIG)) {
       expect(config.id).toBeTruthy()
       expect(config.name).toBeTruthy()
       expect(config.model.isCustomModel).toBe(true)
       expect(config.model.customModel).toBeTruthy()
+    }
+  })
+
+  it("builds every preset into a provider the schema accepts", () => {
+    for (const preset of PROVIDER_PRESETS) {
+      const config = buildProviderConfigFromPreset(preset)
+      expect(apiProviderConfigItemSchema.parse(config)).toEqual(config)
+      expect(config.id).toBe(preset.id)
+      expect(config.name).toBe(preset.label)
+      expect(config.enabled).toBe(true)
+      expect(config.baseURL).toBe(preset.baseURL)
+      expect(config.model.isCustomModel).toBe(true)
+      expect(config.model.customModel).toBe(preset.model)
     }
   })
 })

@@ -98,6 +98,7 @@ optionsPage:
     baseURL: 接口地址
     apiKey: API Key
     model: 模型
+    addPreset: 添加服务商
   translation:
     title: 翻译
     sourceLanguage: 原文语言

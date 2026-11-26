@@ -1,9 +1,11 @@
 import type { Config } from "@/types/config/config"
 import type { LLMProviderConfig } from "@/types/config/provider"
+import type { ProviderPreset } from "@/utils/constants/providers"
 import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
 import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
 
 const t = i18n.t as unknown as (key: string) => string
@@ -27,6 +29,21 @@ export function OptionsApp() {
     [writeConfig],
   )
 
+  // Presets are templates: they enter the config only here, on a click, never
+  // through buildFreshDefaultConfig(). Ollama's loopback endpoint in particular
+  // must never be a default (ADR-005).
+  const addPreset = React.useCallback(
+    (preset: ProviderPreset) => {
+      update((current) => ({
+        providersConfig: [
+          ...current.providersConfig,
+          buildProviderConfigFromPreset(preset, current.providersConfig),
+        ],
+      }))
+    },
+    [update],
+  )
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
       <header className="flex flex-col gap-1">
@@ -48,6 +65,21 @@ export function OptionsApp() {
             }
           />
         ))}
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <span className="text-xs text-muted-foreground">
+            {t("optionsPage.providers.addPreset")}
+          </span>
+          {PROVIDER_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className="rounded border px-2 py-1 text-xs hover:bg-muted/70"
+              onClick={() => addPreset(preset)}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </Section>
 
       <Section title={t("optionsPage.translation.title")}>

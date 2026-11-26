@@ -91,20 +91,20 @@ vi.mock("@/utils/i18n/locale-boundary", () => ({
   LocaleBoundary: ({ children }: { children: unknown }) => children,
 }))
 
-// Iconify's <Icon> fetches icon data from api.iconify.design on mount and schedules
-// retry timers when that fetch stalls (common in CI). Those Node timers outlive the
-// test file's jsdom environment and crash React with "window is not defined" as an
-// unhandled error attributed to whichever file runs next. Render an inert placeholder
-// instead; no test exercises real icon loading. iconify-internal-api.test.ts opts back
-// in via vi.unmock to keep its _api canary pointed at the real package.
-vi.mock("@iconify/react", async () => {
+// Iconify's online <Icon> fetches icon data from the Iconify API on mount and
+// schedules retry timers when that fetch stalls (common in CI). Those Node timers
+// outlive the test file's jsdom environment and crash React with "window is not
+// defined" as an unhandled error attributed to whichever file runs next. The app
+// imports the offline entrypoint, which never fetches; this mock additionally keeps
+// rendered markup inert and independent of which icons a test file registered.
+// bundled-icons.test.ts opts back in via vi.unmock to exercise the real data.
+vi.mock("@iconify/react/offline", async () => {
   const { createElement } = await import("react")
   return {
     Icon: ({ className, icon }: { className?: string; icon: string }) =>
       createElement("span", { "aria-hidden": true, className, "data-icon": icon }),
-    _api: {
-      setFetch: () => {},
-    },
+    addIcon: () => {},
+    addCollection: () => {},
   }
 })
 

@@ -1,7 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { LanguageItem } from "./language-combobox-options"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
-import { Icon } from "@iconify/react"
+import { Icon } from "@iconify/react/offline"
 import { languageTagSchema } from "@read-frog/definitions"
 import { useMemo } from "react"
 import { Button } from "@/components/ui/base-ui/button"

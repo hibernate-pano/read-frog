@@ -6,9 +6,14 @@ import type {
   ProvidersConfig,
 } from "@/types/config/provider"
 import type { Theme } from "@/types/config/theme"
+import anthropicDarkLogo from "@/assets/providers/anthropic-dark.svg?url&no-inline"
+import anthropicLightLogo from "@/assets/providers/anthropic-light.svg?url&no-inline"
 import customProviderLogo from "@/assets/providers/custom-provider.svg?url&no-inline"
+import googleDarkLogo from "@/assets/providers/google-dark.svg?url&no-inline"
+import googleLightLogo from "@/assets/providers/google-light.svg?url&no-inline"
+import ollamaDarkLogo from "@/assets/providers/ollama-dark.svg?url&no-inline"
+import ollamaLightLogo from "@/assets/providers/ollama-light.svg?url&no-inline"
 import { getUniqueName } from "@/utils/name"
-import { getLobeIconsCDNUrlFn } from "../logo"
 
 export const DEFAULT_LLM_PROVIDER_MODELS: LLMProviderModels = {
   "openai-compatible": {
@@ -162,6 +167,15 @@ export function buildProviderConfigFromPreset(
   }
 }
 
+/**
+ * A brand logo that ships in two fills. The icon is rendered through an
+ * `<img>` (and a canvas in content scripts), where CSS `currentColor` cannot
+ * reach inside the SVG, so the light and dark glyphs are separate files.
+ */
+function themeLogo(light: string, dark: string): (theme: Theme) => string {
+  return (theme) => (theme === "dark" ? dark : light)
+}
+
 export const PROVIDER_ITEMS: Record<
   AllProviderTypes,
   {
@@ -181,19 +195,19 @@ export const PROVIDER_ITEMS: Record<
     website: "https://platform.openai.com/docs/api-reference",
   },
   anthropic: {
-    logo: getLobeIconsCDNUrlFn("anthropic"),
+    logo: themeLogo(anthropicLightLogo, anthropicDarkLogo),
     name: "Anthropic",
     website: "https://console.anthropic.com/settings/keys",
     apiKeyUrl: "https://console.anthropic.com/settings/keys",
   },
   google: {
-    logo: getLobeIconsCDNUrlFn("gemini"),
+    logo: themeLogo(googleLightLogo, googleDarkLogo),
     name: "Google Gemini",
     website: "https://aistudio.google.com/app/apikey",
     apiKeyUrl: "https://aistudio.google.com/app/apikey",
   },
   ollama: {
-    logo: getLobeIconsCDNUrlFn("ollama"),
+    logo: themeLogo(ollamaLightLogo, ollamaDarkLogo),
     name: "Ollama",
     website: "https://ollama.com",
   },

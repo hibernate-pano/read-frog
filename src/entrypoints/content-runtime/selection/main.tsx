@@ -16,7 +16,6 @@ import { primeGlossaryMatcher } from "@/utils/glossary/active-matcher"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { registerBundledIcons } from "@/utils/iconify/bundled-icons"
-import { ensureIconifyBackgroundFetch } from "@/utils/iconify/setup-background-fetch"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
@@ -50,7 +49,7 @@ declare global {
 }
 
 async function mountSelectionUI(ctx: ContentScriptContext) {
-  ensureIconifyBackgroundFetch()
+  // The toolbar's icons ship with the extension; nothing may be fetched.
   registerBundledIcons()
 
   const themeMode = await getLocalThemeMode()

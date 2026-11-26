@@ -28,6 +28,25 @@ describe("provider constants", () => {
     expect(PROVIDER_ITEMS["openai-compatible"].logo("dark")).toContain("custom-provider.svg")
   })
 
+  // A provider row is drawn on a fresh install, before anything is configured.
+  // A CDN URL here would be an outbound request the user never asked for.
+  it("serves every provider logo from the extension bundle, never the network", () => {
+    for (const type of LLM_PROVIDER_TYPES) {
+      for (const theme of ["light", "dark"] as const) {
+        const logo = PROVIDER_ITEMS[type].logo(theme)
+        expect(logo).not.toMatch(/^(?:https?:)?\/\//i)
+        expect(logo).toContain(".svg")
+      }
+    }
+  })
+
+  it("ships a black and a white fill for every branded logo", () => {
+    for (const type of DedicatedLLMProviderTypes) {
+      expect(PROVIDER_ITEMS[type].logo("light")).toContain(`${type}-light.svg`)
+      expect(PROVIDER_ITEMS[type].logo("dark")).toContain(`${type}-dark.svg`)
+    }
+  })
+
   it("defines provider-specific URL placeholders", () => {
     expect(PROVIDER_URL_PLACEHOLDERS["openai-compatible"]).toBe("https://api.deepseek.com/v1")
     expect(PROVIDER_URL_PLACEHOLDERS.anthropic).toBe("https://api.anthropic.com/v1")

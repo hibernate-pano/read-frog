@@ -14,6 +14,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
+import { registerBundledIcons } from "@/utils/iconify/bundled-icons"
 import { setupExtensionPageLogging } from "@/utils/logging/setup"
 import { renderPersistentReactRoot } from "@/utils/react-root"
 import { queryClient } from "@/utils/tanstack-query"
@@ -35,6 +36,9 @@ function HydrateAtoms({ initialValues, children }: HydrateAtomsProps) {
 }
 
 async function initApp() {
+  // Every icon in the hub is bundled; the page never asks a CDN for one.
+  registerBundledIcons()
+
   const root = document.getElementById("root")!
   root.className = "text-base antialiased min-h-screen bg-background"
 

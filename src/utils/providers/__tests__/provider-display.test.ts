@@ -1,5 +1,6 @@
 import type { ProviderConfig } from "@/types/config/provider"
 import { describe, expect, it } from "vitest"
+import { LLM_PROVIDER_TYPES } from "@/types/config/provider"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import {
   getProviderLogo,
@@ -30,6 +31,20 @@ describe("provider display", () => {
     expect(getProviderLogo(OWN_ENDPOINT, "light")).toBe(
       PROVIDER_ITEMS["openai-compatible"].logo("light"),
     )
+  })
+
+  // The provider menu and the translation hub's card read the same table, so
+  // both are covered here. Every logo must be a file the extension bundle
+  // owns: an http(s) URL is a network request the reader never asked for.
+  it("draws every provider's menu logo from the extension bundle", () => {
+    for (const type of LLM_PROVIDER_TYPES) {
+      const provider: ProviderConfig = { ...OWN_ENDPOINT, provider: type }
+      for (const theme of ["light", "dark"] as const) {
+        const logo = getProviderLogo(provider, theme)
+        expect(logo).toBe(PROVIDER_ITEMS[type].logo(theme))
+        expect(logo).not.toMatch(/^(?:https?:)?\/\//i)
+      }
+    }
   })
 
   it("greys out a provider the reader switched off", () => {

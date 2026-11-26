@@ -99,16 +99,7 @@ function resolveEbookSectionOpenRequest(
     return null
   }
 
-  // Same book, but the relayed place in it is another selection's.
-  const bookOrigin =
-    relayed?.noteOrigin?.kind === "ebook"
-      ? { kind: "ebook" as const, ebookId: relayed.noteOrigin.ebookId }
-      : null
-  const menuSession = createSelectionSession(
-    { text, ranges: [] },
-    { text, paragraphs: [text] },
-    bookOrigin,
-  )
+  const menuSession = createSelectionSession({ text, ranges: [] }, { text, paragraphs: [text] })
   return menuSession ? { anchor: getViewportCenterAnchor(), session: menuSession } : null
 }
 

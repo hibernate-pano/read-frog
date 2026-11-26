@@ -1,7 +1,5 @@
 import type { AdapterContext } from "./adapter-context"
 import { HIDE_NATIVE_CAPTIONS_STYLE_ID } from "@/utils/constants/subtitles"
-import { subtitlesStore } from "../atoms"
-import { lookUpAtom } from "../learning/atoms"
 
 type NativeCaptionsDeps = Pick<AdapterContext, "config" | "getFetcher">
 
@@ -16,8 +14,7 @@ export class NativeCaptions {
   }
 
   showNativeSubtitles() {
-    // Our subtitles step aside, and a word lookup on them goes too.
-    subtitlesStore.set(lookUpAtom, null)
+    // Our subtitles step aside.
     this.getFetcher().showNativeSubtitles?.()
     if (!this.isNativeSubtitlesHidden) {
       return

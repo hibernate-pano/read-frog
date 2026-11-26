@@ -143,7 +143,6 @@ describe("pageTranslationManager title handling", () => {
       ...DEFAULT_CONFIG,
       pageTranslation: {
         ...DEFAULT_CONFIG.pageTranslation,
-        providerId: "openai-default",
         enableAIContentAware: true,
       },
     })

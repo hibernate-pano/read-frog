@@ -1,9 +1,6 @@
 import type { Browser } from "#imports"
 import type { Config } from "@/types/config/config"
 import { browser, storage } from "#imports"
-import { env } from "@/env"
-import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { createFeatureUsageContext } from "@/utils/analytics"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   getTranslationStateKey,
@@ -12,8 +9,6 @@ import {
 } from "@/utils/constants/storage-keys"
 import {
   getSelectionContextMenuItems,
-  MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
-  MENU_ID_SELECTION_READ_ALOUD,
   MENU_ID_SELECTION_TRANSLATE,
   MENU_ID_TRANSLATE,
   PAGE_CONTEXT_MENU_ITEM_FEATURES,
@@ -171,23 +166,6 @@ async function handleContextMenuClick(
     await handleSelectionTranslateClick(info, tab.id)
     return
   }
-
-  if (info.menuItemId === MENU_ID_SELECTION_READ_ALOUD) {
-    await handleSelectionReadAloudClick(info, tab.id)
-    return
-  }
-
-  if (
-    typeof info.menuItemId === "string" &&
-    info.menuItemId.startsWith(MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX)
-  ) {
-    const actionId = info.menuItemId.slice(MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX.length)
-    if (!actionId) {
-      return
-    }
-
-    await handleSelectionCustomActionClick(info, tab.id, actionId)
-  }
 }
 
 /**
@@ -199,28 +177,8 @@ function warnMenuActionNotDelivered(error: unknown) {
 }
 
 /**
- * Whether the menu was opened in a book section of the readfrog.app ebook
- * reader: a blob: frame the site made (see isReadFrogEbookSection). Only its
- * URL is known here.
- */
-function isReadFrogEbookSectionFrame(frameUrl: string | undefined) {
-  if (!frameUrl?.startsWith("blob:")) {
-    return false
-  }
-
-  try {
-    return env.WXT_OFFICIAL_SITE_ORIGINS.includes(new URL(frameUrl).origin)
-  } catch {
-    return false
-  }
-}
-
-/**
  * A selection action goes to the frame the menu was opened in, whose toolbar
- * holds the selection. A book section has no toolbar: the reader relays its
- * selections to the top frame's, so the action goes there, marked as coming
- * from the book. The top frame never saw that right-click, so it acts on the
- * relayed selection, not on its own.
+ * holds the selection.
  */
 function getSelectionActionDelivery(
   info: Browser.contextMenus.OnClickData,
@@ -229,10 +187,6 @@ function getSelectionActionDelivery(
 ) {
   if (typeof info.frameId !== "number") {
     return { target: tabId, data: { selectionText } }
-  }
-
-  if (isReadFrogEbookSectionFrame(info.frameUrl)) {
-    return { target: { tabId, frameId: 0 }, data: { selectionText, fromEbookSection: true } }
   }
 
   return { target: { tabId, frameId: info.frameId }, data: { selectionText } }
@@ -253,19 +207,9 @@ async function handleTranslateClick(tabId: number, tabUrl?: string) {
   }
 
   // Notify content script in that specific tab
-  void sendMessage(
-    "askManagerToTogglePageTranslation",
-    {
-      enabled: newState,
-      analyticsContext: newState
-        ? createFeatureUsageContext(
-            ANALYTICS_FEATURE.PAGE_TRANSLATION,
-            ANALYTICS_SURFACE.CONTEXT_MENU,
-          )
-        : undefined,
-    },
-    tabId,
-  ).catch(warnMenuActionNotDelivered)
+  void sendMessage("askManagerToTogglePageTranslation", { enabled: newState }, tabId).catch(
+    warnMenuActionNotDelivered,
+  )
 
   // Update menu title immediately
   await updateTranslateMenuTitle(tabId, newState)
@@ -283,39 +227,6 @@ async function handleSelectionTranslateClick(
   const { target, data } = getSelectionActionDelivery(info, tabId, selectionText)
 
   void sendMessage("openSelectionTranslationFromContextMenu", data, target).catch(
-    warnMenuActionNotDelivered,
-  )
-}
-
-async function handleSelectionReadAloudClick(
-  info: Browser.contextMenus.OnClickData,
-  tabId: number,
-) {
-  const selectionText = info.selectionText?.trim()
-  if (!selectionText) {
-    return
-  }
-
-  const { target, data } = getSelectionActionDelivery(info, tabId, selectionText)
-
-  void sendMessage("readAloudSelectionFromContextMenu", data, target).catch(
-    warnMenuActionNotDelivered,
-  )
-}
-
-async function handleSelectionCustomActionClick(
-  info: Browser.contextMenus.OnClickData,
-  tabId: number,
-  actionId: string,
-) {
-  const selectionText = info.selectionText?.trim()
-  if (!selectionText) {
-    return
-  }
-
-  const { target, data } = getSelectionActionDelivery(info, tabId, selectionText)
-
-  void sendMessage("openSelectionCustomActionFromContextMenu", { actionId, ...data }, target).catch(
     warnMenuActionNotDelivered,
   )
 }

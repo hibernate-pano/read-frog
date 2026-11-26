@@ -3,7 +3,6 @@ import { act, render } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { subtitlesHoveredAtom } from "../../learning/atoms"
 import { SubtitlesUIContext } from "../subtitles-ui-context"
 import { useVerticalDrag } from "../use-vertical-drag"
 
@@ -79,18 +78,17 @@ describe("useVerticalDrag", () => {
     document.body.replaceChildren()
   })
 
-  it("stays where it was shown while held, even when the controls appear as the pointer arrives", () => {
+  it("makes room for the player's controls when they show and hide", () => {
     const store = createStore()
     const box = renderBox(store)
-    act(() => controls.setVisible(false))
 
-    act(() => {
-      store.set(subtitlesHoveredAtom, true)
-      controls.setVisible(true)
-    })
+    // 50px of controls in a 500px player: 10% of its height.
+    expect(box.style.bottom).toBe("20%")
+
+    act(() => controls.setVisible(false))
     expect(box.style.bottom).toBe("10%")
 
-    act(() => store.set(subtitlesHoveredAtom, false))
+    act(() => controls.setVisible(true))
     expect(box.style.bottom).toBe("20%")
   })
 })

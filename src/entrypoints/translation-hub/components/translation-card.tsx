@@ -1,32 +1,16 @@
-import type { ErrorAction } from "@/utils/error-action"
 import { Icon } from "@iconify/react"
-import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { useMutation } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useRef } from "react"
-import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
-import { ModelIcon } from "@/components/llm-providers/model-icon"
-import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import ProviderIcon from "@/components/provider-icon"
 import { useTheme } from "@/components/providers/theme-provider"
 import { Button } from "@/components/ui/base-ui/button"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
-import { selectTTSVoice, useTextToSpeech } from "@/hooks/use-text-to-speech"
-import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { isLLMProviderConfig } from "@/types/config/provider"
-import { createFeatureUsageContext, trackFeatureAttempt } from "@/utils/analytics"
-import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
-import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
-import { getRandomUUID } from "@/utils/crypto-polyfill"
-import { logInAction, upgradeAction } from "@/utils/error-action"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
-import { findHostedAiModel } from "@/utils/hosted-ai/models"
-import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
-import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
@@ -36,28 +20,6 @@ import {
   translateRequestAtom,
   translationCardExpandedStateAtom,
 } from "../atoms"
-
-/**
- * The button a card's error leads with when Built-in AI refused it: log in for a guest,
- * upgrade for a spent pool. The server leaves the upgrade off Ultra's refusal, which has
- * no plan above it, so the card does too. The card has room for the button, so it gets no
- * dialog.
- */
-export function getTranslationHubErrorAction(error: unknown): ErrorAction | undefined {
-  switch (getBuiltInAiRefusalKind(error)) {
-    case "logIn":
-      return logInAction()
-    case "upgrade": {
-      const serverAction =
-        typeof error === "object" && error !== null && "action" in error ? error.action : undefined
-      return serverAction
-        ? upgradeAction("extension_quota_exhausted", ANALYTICS_FEATURE.TRANSLATION_HUB)
-        : undefined
-    }
-    default:
-      return undefined
-  }
-}
 
 interface TranslationCardProps {
   providerId: string
@@ -74,19 +36,14 @@ export function TranslationCard({
   const request = useAtomValue(translateRequestAtom)
   const language = useAtomValue(configFieldsAtomMap.language)
   const glossary = useAtomValue(configFieldsAtomMap.glossary)
-  const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const [selectedProviderIds, setSelectedProviderIds] = useAtom(selectedProviderIdsAtom)
   const setExpandedById = useSetAtom(translationCardExpandedStateAtom)
-  const { play, stop, isFetching, isPlaying } = useTextToSpeech(ANALYTICS_SURFACE.TRANSLATION_HUB)
 
-  const { models: builtInAiModels } = useBuiltInAiModels()
-  const provider = resolveProviderRefForCapability(
-    "pageTranslation",
-    providersConfig,
-    providerId,
-    builtInAiModels,
-  )
+  // Every provider in this build is the reader's own: one row in the settings,
+  // one key, one model. There is no hosted model list to fetch and no plan to
+  // be refused.
+  const provider = resolveProviderRefForCapability("pageTranslation", providersConfig, providerId)
   const providerLogo =
     provider?.kind === "local" ? PROVIDER_ITEMS[provider.config.provider].logo(theme) : undefined
 
@@ -106,86 +63,47 @@ export function TranslationCard({
       const abortController = new AbortController()
       abortControllerRef.current = abortController
 
-      return await trackFeatureAttempt(
+      if (!provider) throw new Error("Provider not found")
+
+      const langConfig = {
+        sourceCode: req.sourceLanguage,
+        targetCode: req.targetLanguage,
+        level: language.level,
+      }
+      const preparedText = prepareTranslationText(req.inputText)
+      const glossaryTerms = (
+        await resolveGlossaryTerms(preparedText, glossary.enabled, req.targetLanguage)
+      ).terms
+      if (abortController.signal.aborted) return undefined
+
+      const promptResolver = async (targetLang: string, input: string) =>
+        getTranslatePromptFromConfig({ customPromptsConfig: req.promptConfig }, targetLang, input, {
+          glossaryTerms,
+        })
+
+      const result = await executeTranslate(
+        preparedText,
+        langConfig,
+        provider.config,
+        promptResolver,
         {
-          ...createFeatureUsageContext(
-            ANALYTICS_FEATURE.TRANSLATION_HUB,
-            ANALYTICS_SURFACE.TRANSLATION_HUB,
-          ),
-          ...classifyResolvedProvider(provider),
-          char_count: req.inputText.length,
-          target_language: req.targetLanguage,
-        },
-        async () => {
-          if (!provider) throw new Error("Provider not found")
-
-          const langConfig = {
-            sourceCode: req.sourceLanguage,
-            targetCode: req.targetLanguage,
-            level: language.level,
-          }
-          const preparedText = prepareTranslationText(req.inputText)
-          const glossaryTerms =
-            provider.kind === "system" || isLLMProviderConfig(provider.config)
-              ? (await resolveGlossaryTerms(preparedText, glossary.enabled, req.targetLanguage))
-                  .terms
-              : []
-          if (abortController.signal.aborted) return undefined
-
-          const promptResolver = async (targetLang: string, input: string) =>
-            getTranslatePromptFromConfig(
-              { customPromptsConfig: req.promptConfig },
-              targetLang,
-              input,
-              { glossaryTerms },
-            )
-
-          let result: string
-          if (provider.kind === "system") {
-            const { systemPrompt, prompt } = await promptResolver(
-              LANGUAGE_ENGLISH_NAMES[req.targetLanguage],
-              preparedText,
-            )
-            const response = await streamBackgroundText(
-              {
-                providerKind: "system",
-                providerId: provider.id,
-                requestId: getRandomUUID(),
-                hostedFeature: "pageTranslation",
-                instructions: systemPrompt,
-                prompt,
-              },
-              { signal: abortController.signal },
-            )
-            result = response.output.trim()
-          } else {
-            result = await executeTranslate(
-              preparedText,
-              langConfig,
-              provider.config,
-              promptResolver,
-              {
-                // Typed newlines are always meaningful, as in input translation.
-                preserveLineBreaks: true,
-                signal: abortController.signal,
-              },
-            )
-          }
-
-          // Ignore stale responses - return undefined to silently discard
-          if (requestIdRef.current !== myRequestId) {
-            return undefined
-          }
-
-          return result
+          // Typed newlines are always meaningful, as in input translation.
+          preserveLineBreaks: true,
+          signal: abortController.signal,
         },
       )
+
+      // Ignore stale responses - return undefined to silently discard
+      if (requestIdRef.current !== myRequestId) {
+        return undefined
+      }
+
+      return result
     },
   })
 
   const requestTranslation = () => {
     if (request?.inputText.trim()) {
-      stop()
       mutation.mutate(request)
     }
   }
@@ -216,7 +134,6 @@ export function TranslationCard({
   }
 
   const handleRemove = () => {
-    stop()
     void setSelectedProviderIds(selectedProviderIds.filter((id) => id !== providerId))
     setExpandedById((prev) => {
       if (!(providerId in prev)) return prev
@@ -230,28 +147,6 @@ export function TranslationCard({
   if (!provider) return null
 
   const hasContent = mutation.isError || (mutation.data !== undefined && mutation.data !== "")
-  const errorAction = mutation.isError ? getTranslationHubErrorAction(mutation.error) : undefined
-  const errorRequestId = mutation.isError ? getBuiltInAiRequestId(mutation.error) : undefined
-  const speechAction = isFetching
-    ? "speak.fetchingAudio"
-    : isPlaying
-      ? "action.playing"
-      : "translationHub.speakTranslation"
-
-  const handleSpeak = () => {
-    if (isFetching || isPlaying) {
-      stop()
-    } else if (mutation.data) {
-      // Use the target language's voice. Detecting the language instead can
-      // mistake European for Brazilian Portuguese, and Cantonese for Mandarin.
-      const targetLanguage = mutation.variables?.targetLanguage
-      void play(
-        mutation.data,
-        ttsConfig,
-        targetLanguage ? { forcedVoice: selectTTSVoice(ttsConfig, targetLanguage) } : undefined,
-      ).catch(() => {})
-    }
-  }
 
   return (
     <div className="rounded-xl border bg-card">
@@ -262,13 +157,7 @@ export function TranslationCard({
         )}
       >
         <div className="flex items-center space-x-2">
-          {provider?.kind === "system" ? (
-            <ModelIcon
-              vendor={findHostedAiModel(builtInAiModels, provider.model)?.vendor}
-              name={provider.name}
-              theme={theme}
-            />
-          ) : providerLogo ? (
+          {providerLogo ? (
             <ProviderIcon logo={providerLogo} name={provider.name} size="sm" />
           ) : (
             <div className="flex h-5 w-5 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
@@ -289,27 +178,6 @@ export function TranslationCard({
               title={i18n.t("translationHub.retryTranslation")}
             >
               <Icon icon="tabler:refresh" className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {mutation.data && !mutation.isPending && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleSpeak}
-              className="h-7 w-7"
-              title={i18n.t(speechAction)}
-              aria-label={i18n.t(speechAction)}
-            >
-              <Icon
-                icon={
-                  isFetching
-                    ? "tabler:loader-2"
-                    : isPlaying
-                      ? "tabler:player-stop-filled"
-                      : "tabler:volume"
-                }
-                className={cn("h-3.5 w-3.5", isFetching && "animate-spin")}
-              />
             </Button>
           )}
           {mutation.data && !mutation.isPending && (
@@ -371,17 +239,6 @@ export function TranslationCard({
                   ? mutation.error.message
                   : i18n.t("translationHub.translationFailedFallback")}
               </p>
-              {errorRequestId && <BuiltInAiRequestId requestId={errorRequestId} className="mt-1" />}
-              {errorAction && (
-                <Button
-                  size="sm"
-                  variant="accent"
-                  className="mt-2"
-                  onClick={() => window.open(errorAction.url, "_blank", "noopener")}
-                >
-                  {errorAction.label}
-                </Button>
-              )}
             </div>
           ) : (
             <div

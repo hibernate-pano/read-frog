@@ -2,7 +2,6 @@ import type { WebPagePromptContext } from "@/types/content"
 import type TranslationCache from "@/utils/db/dexie/tables/translation-cache"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
 import { browser } from "#imports"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { normalizeLanguageConfig } from "@/utils/config/languages"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
 import { cleanText } from "@/utils/content/utils"
@@ -19,7 +18,6 @@ import {
   hasInlineAtomTokens,
 } from "@/utils/host/translate/inline-atom-tokens"
 import { normalizePromptContextValue } from "@/utils/host/translate/translate-text"
-import { validateProviderHostedFeature } from "@/utils/hosted-ai/routing"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
@@ -59,16 +57,7 @@ async function getValidatedCachedTranslation(
 
 /** Which service answered, for the log; never its config, which holds the key. */
 function describeProvider(providerRef: SerializableProviderRef): Record<string, string | null> {
-  if (providerRef.kind === "system") {
-    return {
-      provider: providerRef.providerId,
-      model: providerRef.model,
-      modelTier: providerRef.modelTier,
-      reasoning: providerRef.reasoning,
-    }
-  }
   const { config } = providerRef
-  if (!isLLMProviderConfig(config)) return { provider: config.provider }
   const { model, isCustomModel, customModel } = config.model
   return { provider: config.provider, model: isCustomModel ? customModel : model }
 }
@@ -207,7 +196,6 @@ export function setupPageTranslationHandlers(): void {
   })
 
   onMessage("getOrGenerateWebPageSummary", async (message) => {
-    validateProviderHostedFeature(message.data.providerRef, message.data.hostedFeature)
     const { requestQueue } = await queuesPromise
     const { webTitle, webContent, providerRef } = message.data
 

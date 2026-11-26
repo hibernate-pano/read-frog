@@ -16,11 +16,9 @@ function cueIdentityKey(fragment: Pick<SubtitlesFragment, "start" | "end" | "tex
   return `${fragment.start}\0${fragment.end}\0${fragment.text}`
 }
 
-/** The provider's own translation outranks a machine one. */
+/** A cue with a translation outranks one without. */
 function translationRank(fragment: SubtitlesFragment): number {
-  if (fragment.translation === undefined) return 0
-  if (fragment.placeholder === "machine") return 1
-  return 2
+  return fragment.translation === undefined ? 0 : 1
 }
 
 /**
@@ -121,13 +119,7 @@ export class SubtitlesScheduler {
       if (previous?.translation === undefined) {
         return []
       }
-      return [
-        {
-          ...fragment,
-          translation: previous.translation,
-          ...(previous.placeholder && { placeholder: previous.placeholder }),
-        },
-      ]
+      return [{ ...fragment, translation: previous.translation }]
     })
 
     const next = [...outside, ...preserved].sort((a, b) => a.start - b.start)
@@ -140,8 +132,7 @@ export class SubtitlesScheduler {
           prev.start === fragment.start &&
           prev.end === fragment.end &&
           prev.text === fragment.text &&
-          prev.translation === fragment.translation &&
-          prev.placeholder === fragment.placeholder
+          prev.translation === fragment.translation
         )
       })
     if (unchanged) {
@@ -151,20 +142,6 @@ export class SubtitlesScheduler {
     this.subtitles = next
     this.publishTranslatedTrack()
     // Force re-resolve: index alone may stay stale while the atom still holds a removed cue.
-    this.currentIndex = -1
-    this.updateSubtitles(this.videoElement.currentTime)
-    this.updateCurrentSubtitle()
-  }
-
-  /** Translation holds: every machine translation goes, the one on screen included. */
-  removeMachineTranslations() {
-    const kept = this.subtitles.filter((fragment) => fragment.placeholder !== "machine")
-    if (kept.length === this.subtitles.length) {
-      return
-    }
-
-    this.subtitles = kept
-    this.publishTranslatedTrack()
     this.currentIndex = -1
     this.updateSubtitles(this.videoElement.currentTime)
     this.updateCurrentSubtitle()
@@ -285,17 +262,6 @@ export class SubtitlesScheduler {
 
   private updateCurrentSubtitle() {
     const next = this.currentIndex >= 0 ? (this.subtitles[this.currentIndex] ?? null) : null
-    const shown = subtitlesStore.get(currentSubtitleAtom)
-    // A cue on screen does not switch from its machine translation to the AI's: it plays
-    // out as it is, and shows the AI's the next time. A recut cue is another cue.
-    if (
-      next &&
-      shown?.placeholder === "machine" &&
-      next.placeholder === undefined &&
-      cueIdentityKey(shown) === cueIdentityKey(next)
-    ) {
-      return
-    }
     subtitlesStore.set(currentSubtitleAtom, next)
   }
 

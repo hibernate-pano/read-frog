@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest"
 import { createSelectionSession } from "../atoms"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 
-const EBOOK_ID = "5d0f1c8e-2b8a-4c1e-9f3a-6a7b8c9d0e1f"
 const VIEWPORT_CENTER = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
 
 // As the toolbar records a selection the ebook reader relays: no ranges here.
@@ -13,7 +12,6 @@ function createRelayedSession(text: string): SelectionSession {
   return createSelectionSession(
     { text, ranges: [], anchor: { x: 240, y: 138 } },
     { text: `My mom ${text} me.`, paragraphs: [`My mom ${text} me.`] },
-    { kind: "ebook", ebookId: EBOOK_ID, cfi: "epubcfi(/6/4!/4/2/1:10)" },
   )!
 }
 
@@ -45,8 +43,6 @@ describe("resolveContextMenuOpenRequest for a menu opened in an ebook section", 
       text: "punched me",
       paragraphs: ["punched me"],
     })
-    // Still the same book, but not the other selection's place in it.
-    expect(request?.session.noteOrigin).toEqual({ kind: "ebook", ebookId: EBOOK_ID })
   })
 
   it("acts on the menu's text when the reader relayed nothing", () => {
@@ -54,14 +50,12 @@ describe("resolveContextMenuOpenRequest for a menu opened in an ebook section", 
 
     expect(request?.anchor).toEqual(VIEWPORT_CENTER)
     expect(request?.session.selectionSnapshot.text).toBe("punched")
-    expect(request?.session.noteOrigin).toBeNull()
   })
 
   it("does not use a selection made in this frame", () => {
     const own = createSelectionSession(
       { text: "Reader page header", ranges: [] },
       { text: "Reader page header", paragraphs: ["Reader page header"] },
-      null,
     )
 
     const request = resolveFromEbookSection(own, "punched")
@@ -69,5 +63,33 @@ describe("resolveContextMenuOpenRequest for a menu opened in an ebook section", 
     expect(request?.session).not.toBe(own)
     expect(request?.session.selectionSnapshot.text).toBe("punched")
     expect(request?.anchor).toEqual(VIEWPORT_CENTER)
+  })
+})
+
+describe("resolveContextMenuOpenRequest for a menu opened in this frame", () => {
+  it("acts on the selection recorded at the right-click", () => {
+    const session = createRelayedSession("punched")
+    const { result } = renderHook(() => useSelectionOpenRequestResolver(session))
+
+    document.dispatchEvent(new MouseEvent("contextmenu", { clientX: 12, clientY: 34 }))
+    const request = result.current.resolveContextMenuOpenRequest({ selectionText: "punched" })
+
+    expect(request).toEqual({ anchor: { x: 12, y: 34 }, session })
+  })
+
+  it("falls back to the recorded selection when no right-click was seen", () => {
+    const session = createRelayedSession("punched")
+    const { result } = renderHook(() => useSelectionOpenRequestResolver(session))
+
+    expect(result.current.resolveContextMenuOpenRequest({ selectionText: "punched" })).toEqual({
+      anchor: { x: 240, y: 138 },
+      session,
+    })
+  })
+
+  it("has nothing to act on without a selection", () => {
+    const { result } = renderHook(() => useSelectionOpenRequestResolver(null))
+
+    expect(result.current.resolveContextMenuOpenRequest({ selectionText: "punched" })).toBeNull()
   })
 })

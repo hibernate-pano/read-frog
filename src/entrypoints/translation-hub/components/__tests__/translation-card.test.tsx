@@ -12,12 +12,7 @@ const {
   providersAtom,
   requestAtom,
   selectedProviderIdsAtom,
-  streamBackgroundTextMock,
   executeTranslateMock,
-  ttsAtom,
-  ttsPlayMock,
-  ttsStopMock,
-  providerRefState,
   mutationFnState,
 } = vi.hoisted(() => ({
   anchoredToastAddMock: vi.fn<(options: unknown) => void>(),
@@ -27,18 +22,9 @@ const {
   providersAtom: {},
   requestAtom: {},
   selectedProviderIdsAtom: {},
-  streamBackgroundTextMock: vi.fn<(...args: unknown[]) => Promise<{ output: string }>>(),
   executeTranslateMock: vi.fn<(...args: unknown[]) => Promise<string>>(),
-  ttsAtom: {},
-  ttsPlayMock:
-    vi.fn<(text: string, config: object, options?: { forcedVoice?: string }) => Promise<void>>(),
-  ttsStopMock: vi.fn<() => void>(),
-  providerRefState: { kind: "local" },
   mutationFnState: { current: null as null | ((request: unknown) => Promise<string | undefined>) },
 }))
-
-const ttsState = vi.hoisted(() => ({ isFetching: false, isPlaying: false }))
-const ttsConfig = vi.hoisted(() => ({ defaultVoice: "en-US-AriaNeural" }))
 
 interface UseMutationMockShape {
   data: string | undefined
@@ -73,7 +59,6 @@ vi.mock("jotai", () => ({
     if (atom === requestAtom) return null
     if (atom === languageAtom) return { level: "intermediate" }
     if (atom === glossaryAtom) return { enabled: false }
-    if (atom === ttsAtom) return ttsConfig
     if (atom === providersAtom) return []
     return undefined
   },
@@ -92,144 +77,31 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   anchoredToastManager: { add: anchoredToastAddMock },
 }))
 
-vi.mock("@/hooks/use-text-to-speech", () => ({
-  selectTTSVoice: (_config: unknown, language: string) => `voice:${language}`,
-  useTextToSpeech: () => ({
-    play: ttsPlayMock,
-    stop: ttsStopMock,
-    ...ttsState,
-  }),
-}))
-
 vi.mock("@/utils/atoms/config", () => ({
   configFieldsAtomMap: {
     language: languageAtom,
     glossary: glossaryAtom,
-    tts: ttsAtom,
     providersConfig: providersAtom,
   },
 }))
 
-describe("TranslationCard speech", () => {
-  beforeEach(() => {
-    ttsPlayMock.mockReset().mockResolvedValue(undefined)
-    ttsStopMock.mockReset()
-    ttsState.isFetching = false
-    ttsState.isPlaying = false
-    useMutationMock.current = {
-      data: "Translated text",
-      variables: { targetLanguage: "pt-PT" },
-      isError: false,
-      isPending: false,
-      mutate: vi.fn<(request: unknown) => void>(),
-      error: undefined,
-    }
-  })
-
-  it("plays the card's translation with the voice for the language it was translated into", () => {
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    fireEvent.click(screen.getByRole("button", { name: "translationHub.speakTranslation" }))
-
-    expect(ttsPlayMock).toHaveBeenCalledWith("Translated text", ttsConfig, {
-      forcedVoice: "voice:pt-PT",
-    })
-  })
-
-  it("stops speech while audio is loading or playing", () => {
-    ttsState.isFetching = true
-    const { rerender } = render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    fireEvent.click(screen.getByRole("button", { name: "speak.fetchingAudio" }))
-    ttsState.isFetching = false
-    ttsState.isPlaying = true
-    rerender(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-    fireEvent.click(screen.getByRole("button", { name: "action.playing" }))
-
-    expect(ttsStopMock).toHaveBeenCalledTimes(2)
-    expect(ttsPlayMock).not.toHaveBeenCalled()
-  })
-
-  it("hides speech until a translation succeeds", () => {
-    useMutationMock.current.data = undefined
-    const { rerender } = render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    expect(screen.queryByRole("button", { name: "translationHub.speakTranslation" })).toBeNull()
-
-    useMutationMock.current.data = "Translated text"
-    useMutationMock.current.isPending = true
-    rerender(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    expect(screen.queryByRole("button", { name: "translationHub.speakTranslation" })).toBeNull()
-  })
-})
-
-vi.mock("@/utils/config/helpers", () => ({
-  getProviderConfigById: () => ({ id: "provider-1", name: "OpenAI", provider: "openai" }),
-}))
-
-// Names a Built-in AI model; the ref above already carries the name.
-vi.mock("@/components/llm-providers/use-built-in-ai-models", () => ({
-  useBuiltInAiModels: () => ({ models: null, isLive: false }),
-}))
+const LOCAL_PROVIDER = {
+  id: "provider-1",
+  name: "OpenAI compatible",
+  enabled: true,
+  provider: "openai-compatible",
+  baseURL: "https://api.example.com/v1",
+  model: { model: "use-custom-model", isCustomModel: true, customModel: "my-model" },
+}
 
 vi.mock("@/utils/providers/provider-registry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/providers/provider-registry")>()),
-  BUILT_IN_AI_PROVIDER_LOGO: "built-in-logo",
-  resolveProviderRefForCapability: () =>
-    providerRefState.kind === "system"
-      ? { kind: "system", id: "read-frog-ai:gpt-6-luna", name: "GPT-6 Luna", model: "gpt-6-luna" }
-      : providerRefState.kind === "google"
-        ? {
-            kind: "local",
-            id: "google-translate-default",
-            name: "Google Translate",
-            config: {
-              id: "google-translate-default",
-              name: "Google Translate",
-              provider: "google-translate",
-            },
-          }
-        : {
-            kind: "local",
-            id: "provider-1",
-            name: "OpenAI",
-            config: { id: "provider-1", name: "OpenAI", provider: "openai" },
-          },
-}))
-
-vi.mock("@/utils/content-script/background-stream-client", () => ({
-  streamBackgroundText: streamBackgroundTextMock,
+  resolveProviderRefForCapability: () => ({
+    kind: "local",
+    id: "provider-1",
+    name: "OpenAI compatible",
+    config: LOCAL_PROVIDER,
+  }),
 }))
 
 vi.mock("@/utils/host/translate/execute-translate", () => ({
@@ -252,7 +124,6 @@ vi.mock("@/entrypoints/translation-hub/atoms", () => ({
 
 describe("TranslationCard copy feedback", () => {
   beforeEach(() => {
-    providerRefState.kind = "local"
     anchoredToastAddMock.mockReset()
     clipboardWriteMock.mockReset()
     Object.defineProperty(navigator, "clipboard", {
@@ -290,94 +161,12 @@ describe("TranslationCard copy feedback", () => {
   })
 })
 
-describe("TranslationCard built-in translation", () => {
+describe("TranslationCard prompt snapshot", () => {
   beforeEach(() => {
-    streamBackgroundTextMock.mockReset()
-  })
-
-  it("calls hosted page translation directly without the translation queue", async () => {
-    providerRefState.kind = "system"
-    streamBackgroundTextMock.mockResolvedValueOnce({ output: "Translated by built-in AI" })
-    render(
-      <TranslationCard
-        providerId="read-frog-ai:gpt-6-luna"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    const result = await mutationFnState.current!({
-      inputText: "Hello",
-      sourceLanguage: "eng",
-      targetLanguage: "cmn",
-      timestamp: 1,
-      promptConfig: { promptId: "default", patterns: [] },
-    })
-
-    expect(result).toBe("Translated by built-in AI")
-    expect(streamBackgroundTextMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        providerKind: "system",
-        providerId: "read-frog-ai:gpt-6-luna",
-        hostedFeature: "pageTranslation",
-        requestId: expect.any(String),
-        instructions: expect.any(String),
-        prompt: expect.any(String),
-      }),
-      { signal: expect.any(AbortSignal) },
-    )
-    // No cache keeps a Hub result, so the background asks for the level the
-    // user picked for the model when it sends the request.
-    expect(streamBackgroundTextMock.mock.calls[0]![0]).not.toHaveProperty("builtInAiReasoning")
-  })
-
-  it("uses the Hub prompt snapshot and a fresh hosted request ID each time", async () => {
-    providerRefState.kind = "system"
-    streamBackgroundTextMock.mockResolvedValue({ output: " result " })
-    render(
-      <TranslationCard
-        providerId="read-frog-ai:gpt-6-luna"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-    const request = {
-      inputText: "Hello",
-      sourceLanguage: "eng",
-      targetLanguage: "cmn",
-      timestamp: 1,
-      promptConfig: {
-        promptId: "hub-custom",
-        patterns: [
-          {
-            id: "hub-custom",
-            name: "Hub custom",
-            systemPrompt: "Hub system",
-            prompt: "Hub prompt",
-          },
-        ],
-      },
-    }
-
-    expect(await mutationFnState.current!(request)).toBe("result")
-    expect(await mutationFnState.current!({ ...request, timestamp: 2 })).toBe("result")
-
-    const first = streamBackgroundTextMock.mock.calls[0] as unknown as [
-      { requestId: string; instructions: string; prompt: string },
-      { signal: AbortSignal },
-    ]
-    const second = streamBackgroundTextMock.mock.calls[1] as unknown as [
-      { requestId: string },
-      { signal: AbortSignal },
-    ]
-    expect(first[0]).toMatchObject({ instructions: "Hub system", prompt: "Hub prompt" })
-    expect(first[0].requestId).not.toBe(second[0].requestId)
-    expect(first[1].signal.aborted).toBe(true)
-    expect(second[1].signal.aborted).toBe(false)
+    executeTranslateMock.mockReset()
   })
 
   it("passes the independent Hub prompt to local LLMs", async () => {
-    providerRefState.kind = "local"
     executeTranslateMock.mockResolvedValueOnce("Local result")
     render(
       <TranslationCard
@@ -421,14 +210,13 @@ describe("TranslationCard translate providers", () => {
     executeTranslateMock.mockReset()
   })
 
-  // Google's transport collapses unprotected newlines, which ran typed
-  // paragraphs together and let its zh-TW model cut them short (#2466).
+  // Typed newlines are meaningful, so every provider gets the same
+  // line-break-preserving request.
   it("keeps the line breaks of typed text", async () => {
-    providerRefState.kind = "google"
     executeTranslateMock.mockResolvedValueOnce("第一段。\n\n第二段。")
     render(
       <TranslationCard
-        providerId="google-translate-default"
+        providerId="provider-1"
         isExpanded
         onExpandedChange={vi.fn<(expanded: boolean) => void>()}
       />,
@@ -446,7 +234,7 @@ describe("TranslationCard translate providers", () => {
     expect(executeTranslateMock).toHaveBeenCalledWith(
       "First paragraph.\n\nSecond paragraph.",
       expect.objectContaining({ sourceCode: "eng", targetCode: "cmn-Hant" }),
-      expect.objectContaining({ provider: "google-translate" }),
+      expect.objectContaining({ provider: "openai-compatible" }),
       expect.any(Function),
       expect.objectContaining({ preserveLineBreaks: true }),
     )
@@ -455,7 +243,6 @@ describe("TranslationCard translate providers", () => {
 
 describe("TranslationCard error display", () => {
   beforeEach(() => {
-    providerRefState.kind = "local"
     useMutationMock.current = {
       data: undefined,
       isError: true,
@@ -483,82 +270,5 @@ describe("TranslationCard error display", () => {
     expect(errorParagraph.className).toContain("break-words")
     // whitespace-pre-wrap preserves newlines in multi-line provider errors
     expect(errorParagraph.className).toContain("whitespace-pre-wrap")
-    // A provider's error has no Built-in AI request id.
-    expect(screen.queryByText("hostedAi.requestId.label")).not.toBeInTheDocument()
-  })
-
-  it("shows a failed Built-in AI call's request id under its message", () => {
-    const requestId = "123e4567-e89b-42d3-a456-426614174000"
-    useMutationMock.current = {
-      ...useMutationMock.current,
-      error: Object.assign(new Error("Internal server error"), { builtInAiRequestId: requestId }),
-    }
-
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    expect(screen.getByText("Internal server error")).toBeInTheDocument()
-    expect(screen.getByText(requestId)).toBeInTheDocument()
-  })
-})
-
-describe("TranslationCard when Built-in AI refuses", () => {
-  function renderWithError(error: Error) {
-    useMutationMock.current = {
-      data: undefined,
-      isError: true,
-      isPending: false,
-      mutate: vi.fn<(request: unknown) => void>(),
-      error,
-    }
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-  }
-
-  it("offers the upgrade in the card, with the feature on the link", () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null)
-    // The background's refusal for a spent pool below Ultra carries its action.
-    renderWithError(
-      Object.assign(new Error("Built-in AI quota used up"), {
-        code: "HOSTED_AI_QUOTA_EXHAUSTED",
-        action: {
-          label: "Upgrade",
-          url: "https://readfrog.app/pricing?entry=extension_quota_exhausted",
-        },
-      }),
-    )
-
-    fireEvent.click(screen.getByRole("button", { name: "action.upgrade" }))
-
-    const url = new URL(open.mock.calls[0]![0] as string)
-    expect(url.pathname).toBe("/pricing")
-    expect(url.searchParams.get("entry")).toBe("extension_quota_exhausted")
-    expect(url.searchParams.get("feature")).toBe("translation_hub")
-    open.mockRestore()
-  })
-
-  it("offers a guest the log-in", () => {
-    renderWithError(Object.assign(new Error("Log in to use Built-in AI"), { code: "UNAUTHORIZED" }))
-
-    expect(screen.getByRole("button", { name: "account.login" })).toBeInTheDocument()
-  })
-
-  it("offers Ultra no upgrade: its refusal carries no action", () => {
-    renderWithError(
-      Object.assign(new Error("Built-in AI quota used up"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
-    )
-
-    expect(screen.getByText("Built-in AI quota used up")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "action.upgrade" })).not.toBeInTheDocument()
   })
 })

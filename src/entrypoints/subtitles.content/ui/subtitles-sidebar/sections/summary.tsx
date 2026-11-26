@@ -3,13 +3,11 @@ import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { match } from "ts-pattern"
 import { browser } from "#imports"
-import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { MarkdownRenderer } from "@/components/markdown-renderer"
 import { Button } from "@/components/ui/base-ui/button"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { configAtom } from "@/utils/atoms/config"
 import { featureProviderRefAtom } from "@/utils/atoms/provider"
-import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import {
@@ -58,12 +56,7 @@ export function SummarySection() {
 
   // oxlint-disable-next-line query/exhaustive-deps -- Only the target language, the resolved provider and a Built-in AI model's reasoning level affect generation; the rest of this config snapshot must not invalidate the summary.
   const query = useQuery({
-    queryKey: videoSummaryQueryKey(
-      videoId,
-      config.language.targetCode,
-      providerRef,
-      config.builtInAi,
-    ),
+    queryKey: videoSummaryQueryKey(videoId, config.language.targetCode, providerRef),
     queryFn: async () => {
       const summary = await generateVideoSummary(config, videoId)
       if (!summary) {
@@ -101,36 +94,30 @@ export function SummarySection() {
   }
 
   if (provider.data && provider.data.status !== "ok") {
-    return (
-      match(provider.data)
-        .with({ status: "needsModel" }, () => (
-          <StatusCard
-            icon={<IconFileTextAi />}
-            title={i18n.t("subtitles.sidebar.summary.needsModel")}
+    return match(provider.data)
+      .with({ status: "needsModel" }, () => (
+        <StatusCard
+          icon={<IconFileTextAi />}
+          title={i18n.t("subtitles.sidebar.summary.needsModel")}
+        >
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            onClick={() =>
+              void sendMessage("openPage", {
+                url: browser.runtime.getURL(
+                  "/options.html#/api-providers?section=feature-providers",
+                ),
+                active: true,
+              })
+            }
           >
-            <Button
-              type="button"
-              variant="accent"
-              size="sm"
-              onClick={() =>
-                void sendMessage("openPage", {
-                  url: browser.runtime.getURL(
-                    "/options.html#/api-providers?section=feature-providers",
-                  ),
-                  active: true,
-                })
-              }
-            >
-              {i18n.t("subtitles.sidebar.summary.openSettings")}
-            </Button>
-          </StatusCard>
-        ))
-        // Already actionable; a settings link would point away from it.
-        .with({ status: "hostedUnavailable" }, ({ message }) => (
-          <StatusCard icon={<IconFileTextAi />} title={message} />
-        ))
-        .exhaustive()
-    )
+            {i18n.t("subtitles.sidebar.summary.openSettings")}
+          </Button>
+        </StatusCard>
+      ))
+      .exhaustive()
   }
 
   return match(query)
@@ -143,8 +130,7 @@ export function SummarySection() {
         <SummarySkeleton />
       ),
     )
-    .with({ status: "error" }, ({ error }) => {
-      const requestId = getBuiltInAiRequestId(error)
+    .with({ status: "error" }, () => {
       return (
         <StatusCard
           icon={<IconFileTextAi />}
@@ -154,7 +140,6 @@ export function SummarySection() {
             <Button type="button" variant="accent" size="sm" onClick={() => void query.refetch()}>
               {i18n.t("subtitles.sidebar.summary.retry")}
             </Button>
-            {requestId && <BuiltInAiRequestId requestId={requestId} className="justify-center" />}
           </div>
         </StatusCard>
       )

@@ -2,7 +2,6 @@
 import type { SelectionRangeSnapshot } from "../utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
-import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import {
@@ -322,7 +321,7 @@ describe("buildContextSnapshot", () => {
     document.body.innerHTML = `
       <span id="selection">Alpha beta</span>
       <div class="notranslate read-frog-react-shadow-host" id="panel"></div>
-      <div class="notranslate" ${ANNOTATION_HOST_ATTRIBUTE} id="layer"></div>
+      <div class="notranslate" ${PROTECTED_HOST_ATTRIBUTE} id="layer"></div>
     `
     attachShadowTrees(document, {
       "#panel": { html: "<p>Page diagnosis 3 paragraphs</p>" },
@@ -362,13 +361,13 @@ describe("buildContextSnapshot", () => {
 
 describe("context around Read Frog and quotes", () => {
   it("leaves Read Frog's own UI out of a paragraph's context", () => {
-    // A failed translation's retry button, and the toolbar and annotation layer
+    // A failed translation's retry button, and the toolbar and diagnosis panel
     // as they sit in a page's modal dialog.
-    document.body.innerHTML = `<div id="dialog">Dialog text <span id="selected">here</span><span class="${REACT_SHADOW_HOST_CLASS}"></span><read-frog-selection ${PROTECTED_HOST_ATTRIBUTE}></read-frog-selection><div ${ANNOTATION_HOST_ATTRIBUTE}></div></div>`
+    document.body.innerHTML = `<div id="dialog">Dialog text <span id="selected">here</span><span class="${REACT_SHADOW_HOST_CLASS}"></span><read-frog-selection ${PROTECTED_HOST_ATTRIBUTE}></read-frog-selection><div id="layer" ${PROTECTED_HOST_ATTRIBUTE}></div></div>`
     attachShadowTrees(document, {
       [`.${REACT_SHADOW_HOST_CLASS}`]: { html: `Translation failed. Retry` },
-      "read-frog-selection": { html: `<div>Translate Speak</div>` },
-      [`[${ANNOTATION_HOST_ATTRIBUTE}]`]: { html: `<div>gloss</div>` },
+      "read-frog-selection": { html: `<div>Translate</div>` },
+      "#layer": { html: `<div>gloss</div>` },
     })
 
     const range = document.createRange()

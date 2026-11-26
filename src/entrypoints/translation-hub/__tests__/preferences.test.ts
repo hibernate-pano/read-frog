@@ -58,16 +58,14 @@ describe("Translation Hub preferences", () => {
     await first.set(selectedProviderIdsAtom, [])
     expect(openHub().get(selectedProviderIdsAtom)).toEqual([])
 
-    await first.set(selectedProviderIdsAtom, ["removed-provider", "read-frog-ai:gpt-6-luna"])
-    expect(openHub().get(selectedProviderIdsAtom)).toEqual(["read-frog-ai:gpt-6-luna"])
+    const enabledId = DEFAULT_CONFIG.providersConfig.find((provider) => provider.enabled)!.id
 
-    const localId = DEFAULT_CONFIG.providersConfig.find(
-      (provider) => provider.enabled && provider.provider === "microsoft-translate",
-    )?.id
-    expect(localId).toBeDefined()
-    await first.set(selectedProviderIdsAtom, [localId!])
+    await first.set(selectedProviderIdsAtom, ["removed-provider", enabledId])
+    expect(openHub().get(selectedProviderIdsAtom)).toEqual([enabledId])
+
+    await first.set(selectedProviderIdsAtom, [enabledId])
     persisted.value.providersConfig = persisted.value.providersConfig.map((provider) =>
-      provider.id === localId ? { ...provider, enabled: false } : provider,
+      provider.id === enabledId ? { ...provider, enabled: false } : provider,
     )
     expect(openHub().get(selectedProviderIdsAtom)).toEqual([])
   })

@@ -1,34 +1,23 @@
-import type { LanguageTag } from "@read-frog/definitions"
-import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
-import type { BuiltInAiRefusalPromptOptions } from "@/utils/content-runtime/built-in-ai-prompt"
 import debounce from "debounce"
-import { toastManager } from "@/components/ui/base-ui/toast"
-import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
-import { classifyFailureReason } from "@/utils/analytics-failure-reason"
-import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
   CONTENT_WRAPPER_CLASS,
   REACT_SHADOW_HOST_CLASS,
   SPINNER_CLASS,
 } from "@/utils/constants/dom-labels"
-import { MICROSOFT_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
   GIANT_PARAGRAPH_MAX_SPLIT_DEPTH,
   GIANT_PARAGRAPH_SPLIT_MIN_VIEWPORT_PX,
   GIANT_PARAGRAPH_SPLIT_VIEWPORT_MULTIPLIER,
   GIANT_SPLIT_STRANDED_TEXT_MAX_UNITS,
 } from "@/utils/constants/translate"
-import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import {
   clearAppliedDocumentTitleTranslation,
   setAppliedDocumentTitleTranslation,
 } from "@/utils/content/document-title"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { isFeatureOn } from "@/utils/features"
-import { isGuideStepUrl } from "@/utils/guide/guide-url"
 import {
   hasNoWalkAncestor,
   isHTMLElement,
@@ -62,26 +51,21 @@ import { validateTranslationConfigAndToast } from "@/utils/host/translate/transl
 import { translateTextForPageTitle } from "@/utils/host/translate/translate-variants"
 import {
   beginPageTranslationSession,
-  claimPageTranslationRequestFailure,
   endPageTranslationSession,
-  onPageTranslationRequestFailed,
   setPageTranslationSessionProviderRef,
 } from "@/utils/host/translate/translation-session"
 import { cleanupNodeSiteRuleCSSIfUnused } from "@/utils/host/translate/ui/node-site-rule-css"
 import { cancelSpinnerAnimation } from "@/utils/host/translate/ui/spinner"
 import { ensureSiteRuleCSS, removeSiteRuleCSS } from "@/utils/host/translate/ui/style-injector"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
-import { readHostedAiReasoningChoice } from "@/utils/hosted-ai/models"
-import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import {
   canResolvedProviderRefGenerateText,
-  checkProviderAvailability,
   getPageTranslationProviderId,
   resolvePageTranslationProvider,
   resolvePageTranslationProviderOrNull,
-  setPageTranslationProviderIdOverride,
+  serializeProviderRef,
 } from "@/utils/providers/provider-ref"
 import { removeReactShadowHost } from "@/utils/react-shadow-host/create-shadow-host"
 import { isTranslationCancelledError } from "@/utils/request/cancellation"
@@ -95,38 +79,6 @@ type SimpleIntersectionOptions = Omit<IntersectionObserverInit, "threshold"> & {
 }
 
 type DebouncedRetry = (() => void) & { clear: () => void }
-
-/** Automatic translation starts on its own; any other start is someone asking for it. */
-function isUserStarted(
-  analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
-): boolean {
-  return analyticsContext?.surface !== ANALYTICS_SURFACE.PAGE_AUTO
-}
-
-/**
- * How page translation asks someone Built-in AI refused to log in or upgrade. A start
- * someone made gets the dialog. Automatic translation runs on every page someone opens,
- * so it gets the dialog only for the first spent pool of a browser session, which the
- * background keeps track of, and a toast with the same button after that; a guest's
- * automatic translation keeps to the toast with its log-in button.
- */
-function getPagePromptOptions(
-  analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
-): Pick<
-  BuiltInAiRefusalPromptOptions,
-  "feature" | "analyticsFeature" | "trigger" | "mayOpenDialog"
-> {
-  const userStarted = isUserStarted(analyticsContext)
-  return {
-    feature: "pageTranslation",
-    analyticsFeature: ANALYTICS_FEATURE.PAGE_TRANSLATION,
-    trigger: userStarted ? "user" : "auto",
-    ...(!userStarted && {
-      mayOpenDialog: async (kind) =>
-        kind === "upgrade" && (await sendMessage("claimBuiltInAiAutoPrompt")),
-    }),
-  }
-}
 
 interface RetranslationBudget {
   windowStart: number
@@ -264,7 +216,7 @@ interface IPageTranslationManager {
    * Starts the automatic page translation functionality
    * Registers observers, touch triggers and set storage
    */
-  start: (analyticsContext?: FeatureUsageContext<"page_translation">) => Promise<void>
+  start: () => Promise<void>
 
   /**
    * Stops the automatic page translation functionality
@@ -356,15 +308,8 @@ export class PageTranslationManager implements IPageTranslationManager {
   // The "translate tab title" switch: read when a session starts, then kept
   // current by setTitleTranslationEnabled.
   private titleTranslationEnabled = true
-  /** Stops this session listening for its pool running dry; see `listenForSpentPool`. */
-  private stopListeningForSpentPool: (() => void) | null = null
 
-  constructor(
-    intersectionOptions: SimpleIntersectionOptions = {},
-    private readonly getDetectedPageLanguage: (
-      url: string,
-    ) => LanguageTag | "und" | undefined = () => undefined,
-  ) {
+  constructor(intersectionOptions: SimpleIntersectionOptions = {}) {
     if (intersectionOptions.threshold !== undefined) {
       if (intersectionOptions.threshold < 0 || intersectionOptions.threshold > 1) {
         throw new Error("IntersectionObserver threshold must be between 0 and 1")
@@ -381,7 +326,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     return this.isPageTranslating
   }
 
-  async start(analyticsContext?: FeatureUsageContext<"page_translation">): Promise<void> {
+  async start(): Promise<void> {
     if (this.isPageTranslating) {
       log.debug("Ignored a start: page translation is already on")
       return
@@ -398,7 +343,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     const startToken = Symbol("page-translation-start")
     this.pendingStart = startToken
     try {
-      await this.runStart(startToken, analyticsContext)
+      await this.runStart(startToken)
     } finally {
       if (this.pendingStart === startToken) {
         this.pendingStart = null
@@ -406,12 +351,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
   }
 
-  private async runStart(
-    startToken: symbol,
-    analyticsContext?: FeatureUsageContext<"page_translation">,
-  ): Promise<void> {
-    const trackedContext = window === window.top ? analyticsContext : undefined
-
+  private async runStart(startToken: symbol): Promise<void> {
     const config = await getLocalConfig()
     if (this.pendingStart !== startToken) {
       return
@@ -429,33 +369,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
     this.titleTranslationEnabled = config.pageTranslation.page.translateTitle
 
-    // The website's guide is read before anyone has logged in, while a fresh install
-    // translates pages with Built-in AI, which needs an account. There, page translation
-    // runs on the machine translator this network reaches instead, without touching the
-    // config.
-    const guideProviderId = isGuideStepUrl(window.location.href)
-      ? await sendMessage("getFreeTranslateProviderId").catch(() => MICROSOFT_TRANSLATE_PROVIDER_ID)
-      : null
-    if (this.pendingStart !== startToken) {
-      return
-    }
-    setPageTranslationProviderIdOverride(guideProviderId)
-
     const requestedProviderConfig = resolvePageTranslationProviderOrNull(config)
-    const providerAnalytics = classifyResolvedProvider(requestedProviderConfig)
-    const startedUrl = window.location.href
-    const configuredSourceCode = config.language.sourceCode
-    const pageAnalytics = () => {
-      const sourceCode =
-        configuredSourceCode === "auto"
-          ? this.getDetectedPageLanguage(startedUrl)
-          : configuredSourceCode
-      return {
-        translation_mode: config.pageTranslation.mode,
-        target_language: config.language.targetCode,
-        ...(sourceCode && sourceCode !== "und" ? { source_language: sourceCode } : {}),
-      }
-    }
 
     if (
       !validateTranslationConfigAndToast({
@@ -467,15 +381,6 @@ export class PageTranslationManager implements IPageTranslationManager {
         language: config.language,
       })
     ) {
-      if (trackedContext) {
-        void trackFeatureUsed({
-          ...trackedContext,
-          ...providerAnalytics,
-          ...pageAnalytics(),
-          outcome: "failure",
-          failure_reason: "precheck",
-        })
-      }
       return
     }
 
@@ -483,212 +388,111 @@ export class PageTranslationManager implements IPageTranslationManager {
     // explicit guard for type-safety and for malformed storage snapshots.
     if (!requestedProviderConfig) return
 
-    // Read before the check below makes the session's ref; see
-    // setPageTranslationSessionProviderRef.
-    const reasoningChoice =
-      requestedProviderConfig.kind === "system"
-        ? await readHostedAiReasoningChoice(requestedProviderConfig.model)
-        : undefined
-    const availability = await checkProviderAvailability(requestedProviderConfig, "pageTranslation")
-    if (this.pendingStart !== startToken) {
-      return
-    }
-    if (!availability.available) {
-      if (trackedContext) {
-        void trackFeatureUsed({
-          ...trackedContext,
-          ...providerAnalytics,
-          ...pageAnalytics(),
-          outcome: "failure",
-          failure_reason: "precheck",
-        })
-      }
+    const providerConfig = resolvePageTranslationProvider(config)
 
-      // Someone Built-in AI refused is asked to log in (a guest) or to upgrade (a spent
-      // pool), or to switch to machine translation and go on; see getPagePromptOptions.
-      // Frames leave that to the top frame: one page, one prompt. Anything else, and
-      // Ultra, which has no plan above it, keeps to a toast.
-      if (window !== window.top) {
-        if (!isUserStarted(analyticsContext) || !getBuiltInAiRefusalKind(availability.error)) {
-          toastManager.add({ type: "error", title: availability.message })
-        }
-        return
-      }
-      const prompted = await promptForBuiltInAiRefusal(availability.error, {
-        ...getPagePromptOptions(analyticsContext),
-        retry: () => void this.start(analyticsContext),
-        isCurrent: () => this.pendingStart === startToken,
-      })
-      if (!prompted) {
-        toastManager.add({ type: "error", title: availability.message })
-      }
-      return
-    }
+    // Activate before the notify round trip: once the flag is set, stop()
+    // is authoritative for teardown, so a cancel arriving during any await
+    // below tears the session down instead of racing a pending start. The
+    // session-version checks after each await abort the rest of the setup
+    // once such a teardown (or a newer session) has happened.
+    this.isPageTranslating = true
+    this.translationSessionVersion += 1
+    const sessionVersion = this.translationSessionVersion
+
+    beginPageTranslationSession()
+    setPageTranslationSessionProviderRef(serializeProviderRef(providerConfig))
 
     try {
-      const providerConfig = resolvePageTranslationProvider(config)
-
-      // Activate before the notify round trip: once the flag is set, stop()
-      // is authoritative for teardown, so a cancel arriving during any await
-      // below tears the session down instead of racing a pending start. The
-      // session-version checks after each await abort the rest of the setup
-      // once such a teardown (or a newer session) has happened.
-      this.isPageTranslating = true
-      this.translationSessionVersion += 1
-      const sessionVersion = this.translationSessionVersion
-
-      beginPageTranslationSession()
-      setPageTranslationSessionProviderRef(availability.providerRef, reasoningChoice)
-      if (window === window.top) {
-        this.listenForSpentPool(sessionVersion, analyticsContext)
-      }
-
-      try {
-        await sendMessage("setAndNotifyPageTranslationStateChangedByManager", {
-          enabled: true,
-          url: window.location.href,
-        })
-      } catch (error) {
-        // Roll back the not-yet-visible activation locally (the notify
-        // channel just failed, so there is no background state to correct);
-        // without this the manager would stay "active" with no observers.
-        if (this.translationSessionVersion === sessionVersion) {
-          this.stopInternal({ notify: false })
-        }
-        throw error
-      }
-      if (this.translationSessionVersion !== sessionVersion) {
-        return
-      }
-
-      const siteRule = getDocumentSiteRule(config)
-      if (siteRule.injectedCss) {
-        void ensureSiteRuleCSS(document, siteRule.injectedCss)
-      }
-
-      // Same predicate `getWebPagePromptContext` uses to decide whether it
-      // needs the context at all. Excluding system providers was right while
-      // hosted runs sent no context; now that they do, skipping the warm-up
-      // only moves the Defuddle full-document parse out of setup and into the
-      // first translation call, where it blocks the first visible paragraph
-      // and janks the main thread on a long page.
-      await this.primeDocumentTitleContext(
-        config.pageTranslation.enableAIContentAware &&
-          canResolvedProviderRefGenerateText(providerConfig),
-      )
-      if (this.translationSessionVersion !== sessionVersion) {
-        return
-      }
-      // The live value, not the config read above: the switch may have been
-      // flipped while this start was awaiting.
-      if (this.titleTranslationEnabled) {
-        this.startDocumentTitleTracking()
-      }
-
-      // Listen to existing elements when they enter the viewport
-      const walkId = getRandomUUID()
-      this.walkId = walkId
-      this.intersectionObserver = new IntersectionObserver((entries, observer) => {
-        const targets: HTMLElement[] = []
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue
-          observer.unobserve(entry.target)
-          if (isHTMLElement(entry.target) && !entry.target.closest(`.${CONTENT_WRAPPER_CLASS}`)) {
-            targets.push(entry.target)
-          }
-        }
-        this.translateIntersectedUnits(targets, walkId)
-      }, this.intersectionOptions)
-
-      // Observe mutations BEFORE the chunked walk: page JS runs between walk
-      // slices, and records emitted meanwhile must not be lost. The walk only
-      // writes data-read-frog-* attributes, which this observer's
-      // attributeFilter never reports, so this creates no feedback loop.
-      //
-      // Root the observer at documentElement, NOT body: routers like Turbo
-      // Drive replace the body NODE itself on every visit, and an observer
-      // bound to the old body goes permanently blind — the soft URL-change
-      // path (refreshSiteRuleCSS) intentionally never re-attaches observers.
-      // On documentElement the swap itself surfaces as a childList record
-      // with addedNodes=[newBody], which walks the new body like any other
-      // inserted subtree.
-      this.observeMutations(document.documentElement)
-
-      // Label existing elements in time-sliced chunks (walkability caching is
-      // handled by the walk's onBlockedElement callback). Start at
-      // documentElement so pre-existing reader roots mounted beside body are
-      // included as well as ordinary body content.
-      const initialWalk = this.observeTopLevelParagraphs(document.documentElement, config, {
-        chunked: true,
+      await sendMessage("setAndNotifyPageTranslationStateChangedByManager", {
+        enabled: true,
+        url: window.location.href,
       })
-      this.initialWalkDone = initialWalk
-      try {
-        await initialWalk
-      } finally {
-        // A newer start() may already have installed a newer walk's promise.
-        if (this.initialWalkDone === initialWalk) {
-          this.initialWalkDone = null
-        }
-      }
-
-      if (trackedContext) {
-        void trackFeatureUsed({
-          ...trackedContext,
-          ...providerAnalytics,
-          ...pageAnalytics(),
-          outcome: "success",
-        })
-      }
     } catch (error) {
-      if (trackedContext) {
-        void trackFeatureUsed({
-          ...trackedContext,
-          ...providerAnalytics,
-          ...pageAnalytics(),
-          outcome: "failure",
-          failure_reason: classifyFailureReason(error),
-        })
+      // Roll back the not-yet-visible activation locally (the notify
+      // channel just failed, so there is no background state to correct);
+      // without this the manager would stay "active" with no observers.
+      if (this.translationSessionVersion === sessionVersion) {
+        this.stopInternal({ notify: false })
       }
       throw error
+    }
+    if (this.translationSessionVersion !== sessionVersion) {
+      return
+    }
+
+    const siteRule = getDocumentSiteRule(config)
+    if (siteRule.injectedCss) {
+      void ensureSiteRuleCSS(document, siteRule.injectedCss)
+    }
+
+    // Same predicate `getWebPagePromptContext` uses to decide whether it
+    // needs the context at all. Excluding system providers was right while
+    // hosted runs sent no context; now that they do, skipping the warm-up
+    // only moves the Defuddle full-document parse out of setup and into the
+    // first translation call, where it blocks the first visible paragraph
+    // and janks the main thread on a long page.
+    await this.primeDocumentTitleContext(
+      config.pageTranslation.enableAIContentAware &&
+        canResolvedProviderRefGenerateText(providerConfig),
+    )
+    if (this.translationSessionVersion !== sessionVersion) {
+      return
+    }
+    // The live value, not the config read above: the switch may have been
+    // flipped while this start was awaiting.
+    if (this.titleTranslationEnabled) {
+      this.startDocumentTitleTracking()
+    }
+
+    // Listen to existing elements when they enter the viewport
+    const walkId = getRandomUUID()
+    this.walkId = walkId
+    this.intersectionObserver = new IntersectionObserver((entries, observer) => {
+      const targets: HTMLElement[] = []
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        observer.unobserve(entry.target)
+        if (isHTMLElement(entry.target) && !entry.target.closest(`.${CONTENT_WRAPPER_CLASS}`)) {
+          targets.push(entry.target)
+        }
+      }
+      this.translateIntersectedUnits(targets, walkId)
+    }, this.intersectionOptions)
+
+    // Observe mutations BEFORE the chunked walk: page JS runs between walk
+    // slices, and records emitted meanwhile must not be lost. The walk only
+    // writes data-read-frog-* attributes, which this observer's
+    // attributeFilter never reports, so this creates no feedback loop.
+    //
+    // Root the observer at documentElement, NOT body: routers like Turbo
+    // Drive replace the body NODE itself on every visit, and an observer
+    // bound to the old body goes permanently blind — the soft URL-change
+    // path (refreshSiteRuleCSS) intentionally never re-attaches observers.
+    // On documentElement the swap itself surfaces as a childList record
+    // with addedNodes=[newBody], which walks the new body like any other
+    // inserted subtree.
+    this.observeMutations(document.documentElement)
+
+    // Label existing elements in time-sliced chunks (walkability caching is
+    // handled by the walk's onBlockedElement callback). Start at
+    // documentElement so pre-existing reader roots mounted beside body are
+    // included as well as ordinary body content.
+    const initialWalk = this.observeTopLevelParagraphs(document.documentElement, config, {
+      chunked: true,
+    })
+    this.initialWalkDone = initialWalk
+    try {
+      await initialWalk
+    } finally {
+      // A newer start() may already have installed a newer walk's promise.
+      if (this.initialWalkDone === initialWalk) {
+        this.initialWalkDone = null
+      }
     }
   }
 
   stop(options?: { userInitiated?: boolean }): void {
     this.stopInternal({ notify: true, userInitiated: options?.userInitiated })
-  }
-
-  /**
-   * Asks to upgrade, once a session, when Built-in AI's pool runs dry partway down a page;
-   * see getPagePromptOptions for how an automatic session asks. Each paragraph after that
-   * shows its own inline error, but a page of them doesn't say what to do. The session
-   * answers for every spent-pool failure in its frame, hover translation's included, so
-   * nothing else asks again. Switching to machine translation starts the page over: the
-   * session's provider is fixed when it starts. Ultra keeps to the inline errors.
-   */
-  private listenForSpentPool(
-    sessionVersion: number,
-    analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
-  ): void {
-    let asked = false
-    this.stopListeningForSpentPool = onPageTranslationRequestFailed((error) => {
-      if (getBuiltInAiRefusalKind(error) !== "upgrade") {
-        return
-      }
-      claimPageTranslationRequestFailure(error)
-      if (asked) {
-        return
-      }
-      asked = true
-      void promptForBuiltInAiRefusal(error, {
-        ...getPagePromptOptions(analyticsContext),
-        kinds: ["upgrade"],
-        retry: () => {
-          this.stop()
-          void this.start(analyticsContext)
-        },
-        isCurrent: () => this.translationSessionVersion === sessionVersion,
-      })
-    })
   }
 
   setTitleTranslationEnabled(enabled: boolean): void {
@@ -754,8 +558,6 @@ export class PageTranslationManager implements IPageTranslationManager {
     // without this, a long page keeps burning network/CPU/quota for minutes
     // after the user cancels (#1881). Fire-and-forget: the synchronous DOM
     // cleanup below finishes long before any rejection lands.
-    this.stopListeningForSpentPool?.()
-    this.stopListeningForSpentPool = null
     const endedSessionId = endPageTranslationSession()
     if (endedSessionId) {
       void sendMessage("cancelPageTranslationRequests", { sessionId: endedSessionId }).catch(
@@ -831,12 +633,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         if (this.isPageTranslating) {
           this.stop({ userInitiated: true })
         } else {
-          void this.start(
-            createFeatureUsageContext(
-              ANALYTICS_FEATURE.PAGE_TRANSLATION,
-              ANALYTICS_SURFACE.TOUCH_GESTURE,
-            ),
-          )
+          void this.start()
         }
       }
       reset()

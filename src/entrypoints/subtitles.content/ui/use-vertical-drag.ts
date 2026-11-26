@@ -1,12 +1,11 @@
 import type { RefObject } from "react"
 import type { SubtitlePosition } from "../atoms"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_SUBTITLE_POSITION } from "@/utils/constants/subtitles"
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
 import { subtitlesPositionAtom } from "../atoms"
-import { subtitlesHeldAtom } from "../learning/atoms"
 import { useSubtitlesUI } from "./subtitles-ui-context"
 import { useControlsInfo } from "./use-controls-visible"
 
@@ -90,12 +89,9 @@ export function useVerticalDrag() {
     controlsConfig,
   )
   // The box makes room for the player's controls, which show and hide as the
-  // pointer moves, except while the subtitles are held: then it stays where it
-  // was shown, so the words never move out from under the pointer. The pointer
-  // reaching the box often shows the controls in the same render.
-  const held = useAtomValue(subtitlesHeldAtom)
+  // pointer moves.
   const [controlsVisible, setControlsVisible] = useState(liveControlsVisible)
-  if (!held && controlsVisible !== liveControlsVisible) {
+  if (controlsVisible !== liveControlsVisible) {
     setControlsVisible(liveControlsVisible)
   }
   const setVideoSubtitles = useSetAtom(configFieldsAtomMap.videoSubtitles)

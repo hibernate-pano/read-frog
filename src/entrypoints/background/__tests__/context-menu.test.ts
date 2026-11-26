@@ -1,12 +1,9 @@
 import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { browser, storage } from "#imports"
-import {
-  MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
-  MENU_ID_SELECTION_READ_ALOUD,
-  MENU_ID_SELECTION_TRANSLATE,
-  MENU_ID_TRANSLATE,
-} from "@/utils/context-menu"
+import { mergeWithArrayOverwrite } from "@/utils/atoms/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { MENU_ID_SELECTION_TRANSLATE, MENU_ID_TRANSLATE } from "@/utils/context-menu"
 import { i18n } from "@/utils/i18n"
 import { captureLogs, loggedError, logRecord } from "@/utils/logging/testing"
 import { initializeContextMenu, registerContextMenuListeners } from "../context-menu"
@@ -28,32 +25,17 @@ vi.mock("../config", () => ({
   ensureInitializedConfig: ensureInitializedConfigMock,
 }))
 
-vi.mock("@/env", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/env")>()
-  return {
-    env: { ...actual.env, WXT_OFFICIAL_SITE_ORIGINS: ["https://readfrog.app"] },
-  }
-})
+function createConfig(patch: Partial<Config> = {}): Config {
+  return mergeWithArrayOverwrite(DEFAULT_CONFIG, patch)
+}
 
-function createConfig(enabled: boolean): Config {
-  return {
-    contextMenu: {
-      enabled,
-    },
-    selectionToolbar: {
-      builtInActions: {
-        dictionary: {
-          enabled: false,
-          providerId: "read-frog-ai:gpt-6-luna",
-        },
-        sentenceAnalysis: {
-          enabled: false,
-          providerId: "read-frog-ai:gpt-6-luna",
-        },
-      },
-      customActions: [],
-    },
-  } as unknown as Config
+/** The click listener the background registered, as Chrome would call it. */
+function clickHandler(): (info: any, tab?: any) => Promise<void> | void {
+  const handler = contextMenuClickListeners[0]
+  if (!handler) {
+    throw new Error("Context menu click listener was not registered")
+  }
+  return handler
 }
 
 describe("background context menu", () => {
@@ -84,17 +66,13 @@ describe("background context menu", () => {
         ({
           "contextMenu.translate": "Translate",
           "contextMenu.translateSelection": 'Translate "%s"',
-          "contextMenu.readAloudSelection": 'Read aloud "%s"',
           "contextMenu.showOriginal": "Show Original",
-          "options.selectionToolbar.customActions.templates.dictionary.name": "Dictionary",
-          "options.selectionToolbar.customActions.templates.sentenceAnalysis.name":
-            "Sentence Analysis",
         })[key] ?? key,
     ) as typeof i18n.t
   })
 
-  it("creates page and selection menu items when the context menu is enabled", async () => {
-    ensureInitializedConfigMock.mockResolvedValue(createConfig(true))
+  it("creates the page and selection items when the context menu is enabled", async () => {
+    ensureInitializedConfigMock.mockResolvedValue(createConfig())
 
     await initializeContextMenu()
 
@@ -109,70 +87,13 @@ describe("background context menu", () => {
       title: 'Translate "%s"',
       contexts: ["selection"],
     })
-    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(3, {
-      id: MENU_ID_SELECTION_READ_ALOUD,
-      title: 'Read aloud "%s"',
-      contexts: ["selection"],
-    })
     expect(browser.contextMenus.update).toHaveBeenCalledWith(MENU_ID_TRANSLATE, {
       title: "Show Original",
     })
   })
 
-  it("creates custom action items inline for enabled custom actions", async () => {
-    const config = createConfig(true)
-    config.selectionToolbar.customActions = [
-      { id: "dictionary", name: "Dictionary", enabled: true },
-      { id: "disabled", name: "Disabled", enabled: false },
-      { id: "rewrite", name: "Rewrite", enabled: true },
-    ] as Config["selectionToolbar"]["customActions"]
-    ensureInitializedConfigMock.mockResolvedValue(config)
-
-    await initializeContextMenu()
-
-    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(4, {
-      id: `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}dictionary`,
-      title: "Dictionary",
-      contexts: ["selection"],
-    })
-    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(5, {
-      id: `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}rewrite`,
-      title: "Rewrite",
-      contexts: ["selection"],
-    })
-  })
-
-  it("creates the built-in Dictionary item when it is enabled", async () => {
-    const config = createConfig(true)
-    config.selectionToolbar.builtInActions.dictionary.enabled = true
-    ensureInitializedConfigMock.mockResolvedValue(config)
-
-    await initializeContextMenu()
-
-    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(4, {
-      id: `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}default-dictionary`,
-      title: "Dictionary",
-      contexts: ["selection"],
-    })
-  })
-
-  it("creates the built-in Sentence Analysis item after the Dictionary's", async () => {
-    const config = createConfig(true)
-    config.selectionToolbar.builtInActions.dictionary.enabled = true
-    config.selectionToolbar.builtInActions.sentenceAnalysis.enabled = true
-    ensureInitializedConfigMock.mockResolvedValue(config)
-
-    await initializeContextMenu()
-
-    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(5, {
-      id: `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}default-sentence-analysis`,
-      title: "Sentence Analysis",
-      contexts: ["selection"],
-    })
-  })
-
   it("removes menu items without recreating them when the context menu is disabled", async () => {
-    ensureInitializedConfigMock.mockResolvedValue(createConfig(false))
+    ensureInitializedConfigMock.mockResolvedValue(createConfig({ contextMenu: { enabled: false } }))
 
     await initializeContextMenu()
 
@@ -181,35 +102,16 @@ describe("background context menu", () => {
     expect(browser.contextMenus.update).not.toHaveBeenCalled()
   })
 
-  it("leaves the page item out while simple mode has page translation off", async () => {
-    const config = createConfig(true)
-    Object.assign(config, { pageTranslation: { enabled: false } })
-    ensureInitializedConfigMock.mockResolvedValue(config)
+  it("leaves the page item out while page translation is off", async () => {
+    ensureInitializedConfigMock.mockResolvedValue(
+      createConfig({ pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, enabled: false } }),
+    )
 
     await initializeContextMenu()
 
     const createdIds = vi.mocked(browser.contextMenus.create).mock.calls.map(([item]) => item.id)
-    expect(createdIds).toEqual([MENU_ID_SELECTION_TRANSLATE, MENU_ID_SELECTION_READ_ALOUD])
+    expect(createdIds).toEqual([MENU_ID_SELECTION_TRANSLATE])
     expect(browser.contextMenus.update).not.toHaveBeenCalled()
-  })
-
-  it("leaves the actions out while simple mode has custom AI actions off", async () => {
-    const config = createConfig(true)
-    config.selectionToolbar.builtInActions.dictionary.enabled = true
-    config.selectionToolbar.customActions = [
-      { id: "rewrite", name: "Rewrite", enabled: true },
-    ] as Config["selectionToolbar"]["customActions"]
-    config.customActions = { enabled: false }
-    ensureInitializedConfigMock.mockResolvedValue(config)
-
-    await initializeContextMenu()
-
-    const createdIds = vi.mocked(browser.contextMenus.create).mock.calls.map(([item]) => item.id)
-    expect(createdIds).toEqual([
-      MENU_ID_TRANSLATE,
-      MENU_ID_SELECTION_TRANSLATE,
-      MENU_ID_SELECTION_READ_ALOUD,
-    ])
   })
 
   it("waits until the background is ready before rebuilding the menu on a config change", async () => {
@@ -223,7 +125,7 @@ describe("background context menu", () => {
       throw new Error("Config watcher was not registered")
     }
 
-    const rebuilt = configWatcher(createConfig(true))
+    const rebuilt = configWatcher(createConfig())
     await Promise.resolve()
     expect(browser.contextMenus.removeAll).not.toHaveBeenCalled()
 
@@ -239,13 +141,8 @@ describe("background context menu", () => {
   it("records a scoped user refusal when the translate menu disables translation", async () => {
     registerContextMenuListeners(async () => {})
 
-    const clickHandler = contextMenuClickListeners[0]
-    if (!clickHandler) {
-      throw new Error("Context menu click listener was not registered")
-    }
-
     // storage.getItem defaults to { enabled: true }, so this click toggles off.
-    await clickHandler(
+    await clickHandler()(
       { menuItemId: MENU_ID_TRANSLATE },
       { id: 5, url: "https://example.com/articles/1" },
     )
@@ -260,133 +157,11 @@ describe("background context menu", () => {
   it("routes selection menu clicks to the matching tab and frame", async () => {
     registerContextMenuListeners(async () => {})
 
-    const clickHandler = contextMenuClickListeners[0]
-    if (!clickHandler) {
-      throw new Error("Context menu click listener was not registered")
-    }
-
-    await clickHandler(
+    await clickHandler()(
       {
         menuItemId: MENU_ID_SELECTION_TRANSLATE,
         selectionText: "Selected text",
         frameId: 7,
-      },
-      {
-        id: 5,
-      },
-    )
-
-    expect(sendMessageMock).toHaveBeenCalledWith(
-      "openSelectionTranslationFromContextMenu",
-      { selectionText: "Selected text" },
-      { tabId: 5, frameId: 7 },
-    )
-  })
-
-  it("routes read aloud menu clicks to the matching tab and frame", async () => {
-    registerContextMenuListeners(async () => {})
-
-    const clickHandler = contextMenuClickListeners[0]
-    if (!clickHandler) {
-      throw new Error("Context menu click listener was not registered")
-    }
-
-    await clickHandler(
-      {
-        menuItemId: MENU_ID_SELECTION_READ_ALOUD,
-        selectionText: "Selected text",
-        frameId: 4,
-      },
-      {
-        id: 2,
-      },
-    )
-
-    expect(sendMessageMock).toHaveBeenCalledWith(
-      "readAloudSelectionFromContextMenu",
-      { selectionText: "Selected text" },
-      { tabId: 2, frameId: 4 },
-    )
-  })
-
-  it("routes custom action menu clicks to the matching tab and frame", async () => {
-    registerContextMenuListeners(async () => {})
-
-    const clickHandler = contextMenuClickListeners[0]
-    if (!clickHandler) {
-      throw new Error("Context menu click listener was not registered")
-    }
-
-    await clickHandler(
-      {
-        menuItemId: `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}dictionary`,
-        selectionText: "Selected text",
-        frameId: 7,
-      },
-      {
-        id: 5,
-      },
-    )
-
-    expect(sendMessageMock).toHaveBeenCalledWith(
-      "openSelectionCustomActionFromContextMenu",
-      { actionId: "dictionary", selectionText: "Selected text" },
-      { tabId: 5, frameId: 7 },
-    )
-  })
-
-  it.each([
-    [MENU_ID_SELECTION_TRANSLATE, "openSelectionTranslationFromContextMenu"],
-    [MENU_ID_SELECTION_READ_ALOUD, "readAloudSelectionFromContextMenu"],
-    [
-      `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}dictionary`,
-      "openSelectionCustomActionFromContextMenu",
-    ],
-  ])(
-    "routes %s clicks in an ebook reader book section to the top frame",
-    async (menuItemId, messageType) => {
-      registerContextMenuListeners(async () => {})
-
-      const clickHandler = contextMenuClickListeners[0]
-      if (!clickHandler) {
-        throw new Error("Context menu click listener was not registered")
-      }
-
-      // The reader relays the section's selections to the top frame's toolbar,
-      // and the top frame is told so: it never saw this right-click.
-      await clickHandler(
-        {
-          menuItemId,
-          selectionText: "punched",
-          frameId: 7,
-          frameUrl: "blob:https://readfrog.app/0f8e0c55-3c3c-4a6c-9a51-7d5a3b0b6c11",
-          pageUrl: "https://readfrog.app/ebooks/book-1",
-        },
-        { id: 5 },
-      )
-
-      expect(sendMessageMock).toHaveBeenCalledWith(
-        messageType,
-        expect.objectContaining({ selectionText: "punched", fromEbookSection: true }),
-        { tabId: 5, frameId: 0 },
-      )
-    },
-  )
-
-  it("keeps selection menu clicks in another site's blob: frame in that frame", async () => {
-    registerContextMenuListeners(async () => {})
-
-    const clickHandler = contextMenuClickListeners[0]
-    if (!clickHandler) {
-      throw new Error("Context menu click listener was not registered")
-    }
-
-    await clickHandler(
-      {
-        menuItemId: MENU_ID_SELECTION_TRANSLATE,
-        selectionText: "Selected text",
-        frameId: 7,
-        frameUrl: "blob:https://example.com/0f8e0c55-3c3c-4a6c-9a51-7d5a3b0b6c11",
       },
       { id: 5 },
     )
@@ -398,32 +173,48 @@ describe("background context menu", () => {
     )
   })
 
+  it("trims the selection before asking the frame to translate it", async () => {
+    registerContextMenuListeners(async () => {})
+
+    await clickHandler()(
+      { menuItemId: MENU_ID_SELECTION_TRANSLATE, selectionText: "  Selected text\n", frameId: 0 },
+      { id: 5 },
+    )
+
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      "openSelectionTranslationFromContextMenu",
+      { selectionText: "Selected text" },
+      { tabId: 5, frameId: 0 },
+    )
+  })
+
+  it("does nothing for a selection click with no text", async () => {
+    registerContextMenuListeners(async () => {})
+
+    await clickHandler()(
+      { menuItemId: MENU_ID_SELECTION_TRANSLATE, selectionText: "   " },
+      { id: 5 },
+    )
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
   it("logs a warning when the clicked tab has no content script to receive the action", async () => {
     const noReceiver = new Error("Could not establish connection. Receiving end does not exist.")
     sendMessageMock.mockRejectedValue(noReceiver)
     const logs = captureLogs()
     registerContextMenuListeners(async () => {})
 
-    const clickHandler = contextMenuClickListeners[0]
-    if (!clickHandler) {
-      throw new Error("Context menu click listener was not registered")
-    }
-
     const tab = { id: 5, url: "chrome://version/" }
     // storage.getItem defaults to { enabled: true }, so this click toggles off
     // and sends both the state change and the toggle request.
-    await clickHandler({ menuItemId: MENU_ID_TRANSLATE }, tab)
-    await clickHandler({ menuItemId: MENU_ID_SELECTION_TRANSLATE, selectionText: "Text" }, tab)
-    await clickHandler({ menuItemId: MENU_ID_SELECTION_READ_ALOUD, selectionText: "Text" }, tab)
-    await clickHandler(
-      { menuItemId: `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}action-1`, selectionText: "Text" },
-      tab,
-    )
+    await clickHandler()({ menuItemId: MENU_ID_TRANSLATE }, tab)
+    await clickHandler()({ menuItemId: MENU_ID_SELECTION_TRANSLATE, selectionText: "Text" }, tab)
     // The sends are not awaited, so let their rejections reach the handlers.
     await Promise.resolve()
 
-    expect(sendMessageMock).toHaveBeenCalledTimes(5)
-    expect(logs).toHaveLength(5)
+    expect(sendMessageMock).toHaveBeenCalledTimes(3)
+    expect(logs).toHaveLength(3)
     expect(logs).toContainEqual(
       logRecord("warn", "Failed to deliver context menu action to the tab", {
         error: loggedError(noReceiver.message),

@@ -8,7 +8,6 @@ import ReactDOM from "react-dom/client"
 import { createShadowRootUi } from "#imports"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
-import { disposeAnnotationController } from "@/utils/annotate"
 import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { APP_NAME } from "@/utils/constants/app"
@@ -29,7 +28,6 @@ import {
 import { queryClient } from "@/utils/tanstack-query"
 import { getLocalThemeMode } from "@/utils/theme"
 import App from "./app"
-import { setupExternalSelectionSource } from "./external-selection-source"
 
 function HydrateAtoms({
   initialValues,
@@ -107,8 +105,6 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   ctx.onInvalidated(() => {
     window.__READ_FROG_SELECTION_INJECTED__ = false
     clearEffectiveSiteControlUrl()
-    // The glosses are this script's: the next one draws its own.
-    disposeAnnotationController()
   })
 
   // Check global site control
@@ -134,12 +130,6 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   // narrowing it; `glossary` itself is always present once config is, since
   // its schema carries a default.
   if (config?.glossary.enabled) primeGlossaryMatcher(config.language.targetCode)
-
-  // Answer ebook bridge handshakes before the React UI finishes mounting
-  const cleanupExternalSelectionSource = setupExternalSelectionSource()
-  if (cleanupExternalSelectionSource) {
-    ctx.onInvalidated(cleanupExternalSelectionSource)
-  }
 
   await initI18n(config?.uiLanguage)
 

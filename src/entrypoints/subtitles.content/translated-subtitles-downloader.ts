@@ -1,31 +1,29 @@
 import type { PlatformConfig } from "@/entrypoints/subtitles.content/platforms"
 import type { Config } from "@/types/config/config"
-import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
+import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { isSameLanguage } from "@read-frog/definitions"
-import { createElement } from "react"
-import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
+  DEFAULT_SUBTITLE_GROUP_SIZE,
   MAX_GAP_MS,
   PROCESS_LOOK_AHEAD_MS,
-  TRANSLATION_BATCH_SIZE,
+  SUBTITLE_GROUP_CONTEXT_WINDOW,
 } from "@/utils/constants/subtitles"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
-import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
 import { aiSegmentBlock } from "@/utils/subtitles/processor/ai-segmentation"
+import { translateSubtitleGroup } from "@/utils/subtitles/processor/group-translator"
 import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
 import {
   buildSubtitlesSummaryContextHash,
-  resolveSubtitlesProviderRef,
   fetchSubtitlesSummary,
-  translateSubtitles,
+  resolveSubtitlesProviderRef,
 } from "@/utils/subtitles/processor/translator"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
 import {
@@ -117,11 +115,9 @@ export class TranslatedSubtitlesDownloader {
       if (!this.isActive(operationId)) {
         return
       }
-      const requestId = getBuiltInAiRequestId(error)
       toastManager.add({
         type: "error",
         title: error instanceof Error ? error.message : String(error),
-        ...(requestId && { description: createElement(BuiltInAiRequestId, { requestId }) }),
       })
       this.setStatus(TranslatedDownloadPhase.Idle, null)
     } finally {
@@ -205,12 +201,19 @@ export class TranslatedSubtitlesDownloader {
     const translatedFragments: SubtitlesFragment[] = []
     let translatedCount = 0
     const batches = this.buildTranslationBatches(fragments)
+    let previousContext: readonly SubtitlesFragment[] = []
 
     for (let index = 0; index < batches.length; index += TRANSLATED_EXPORT_BATCH_CONCURRENCY) {
       const batchWindow = batches.slice(index, index + TRANSLATED_EXPORT_BATCH_CONCURRENCY)
       const translatedBatchWindow = await Promise.all(
         batchWindow.map(async (batch) => {
-          const translatedBatch = await translateSubtitles(batch, videoContext, config)
+          const translatedBatch = await this.translateExportGroup(
+            batch,
+            videoContext,
+            config,
+            providerRef,
+            previousContext,
+          )
           this.assertActive(operationId)
           if (
             translatedBatch.length !== batch.length ||
@@ -224,6 +227,7 @@ export class TranslatedSubtitlesDownloader {
       )
       this.assertActive(operationId)
       for (const translatedBatch of translatedBatchWindow) {
+        previousContext = translatedBatch.slice(-SUBTITLE_GROUP_CONTEXT_WINDOW)
         translatedFragments.push(...translatedBatch)
         translatedCount += translatedBatch.length
         this.setStatus(
@@ -247,11 +251,48 @@ export class TranslatedSubtitlesDownloader {
     return fragments.some((fragment) => !fragment.translation?.trim())
   }
 
+  /**
+   * One group of cues, translated the way playback translates it: numbered ids,
+   * the previous group's tail as read-only context. The export pays the same
+   * shape the screen does, so a downloaded file reads like the one on screen.
+   */
+  private async translateExportGroup(
+    group: SubtitlesFragment[],
+    videoContext: SubtitlesVideoContext,
+    config: Config,
+    providerRef: SerializableProviderRef | null,
+    previousContext: readonly SubtitlesFragment[],
+  ): Promise<SubtitlesFragment[]> {
+    if (!providerRef) {
+      throw new Error(i18n.t("subtitles.errors.translatedExportIncomplete"))
+    }
+    const indexByStart = new Map(group.map((fragment, index) => [fragment.start, index]))
+    const items = await translateSubtitleGroup({
+      cues: group.map((fragment) => ({
+        id: (indexByStart.get(fragment.start) ?? 0) + 1,
+        text: fragment.text,
+      })),
+      previousContext: previousContext.map((fragment, index) => ({
+        id: group.length + index + 1,
+        text: fragment.text,
+      })),
+      videoContext,
+      config,
+      providerRef,
+    })
+    const byId = new Map(items.map((item) => [item.id, item.text]))
+    return group.map((fragment, index) => ({
+      ...fragment,
+      translation: byId.get(index + 1) ?? "",
+    }))
+  }
+
   private buildTranslationBatches(fragments: SubtitlesFragment[]): SubtitlesFragment[][] {
     const batches: SubtitlesFragment[][] = []
+    const groupSize = DEFAULT_SUBTITLE_GROUP_SIZE
 
-    for (let index = 0; index < fragments.length; index += TRANSLATION_BATCH_SIZE) {
-      batches.push(fragments.slice(index, index + TRANSLATION_BATCH_SIZE))
+    for (let index = 0; index < fragments.length; index += groupSize) {
+      batches.push(fragments.slice(index, index + groupSize))
     }
 
     return batches

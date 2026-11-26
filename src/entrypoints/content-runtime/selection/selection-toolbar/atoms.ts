@@ -1,20 +1,12 @@
-import type { NoteOriginInput } from "@read-frog/definitions"
 import type { ContextSnapshot, SelectionSnapshot } from "../utils"
-import type { SelectionToolbarCustomActionRequestSlice } from "@/components/custom-action/use-custom-action-execution"
 import type { Config } from "@/types/config/config"
-import type {
-  ProviderRefForCapability,
-  SelectionTranslationProviderRef,
-} from "@/utils/providers/provider-registry"
+import type { SelectionTranslationProviderRef } from "@/utils/providers/provider-registry"
 import { dequal } from "dequal"
 import { atom } from "jotai"
-import { atomFamily } from "jotai-family"
 import { selectAtom } from "jotai/utils"
 import { configAtom } from "@/utils/atoms/config"
-import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
-import { getWebPageNoteOrigin } from "@/utils/note-origin"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { buildContextSnapshot } from "../utils"
 
@@ -25,24 +17,13 @@ export interface SelectionSession {
   createdAt: number
   selectionSnapshot: SelectionSnapshot
   contextSnapshot: ContextSnapshot
-  /**
-   * Where the selection was made, recorded with each note saved from it. Read
-   * when the selection is made, since a save can finish after the page is gone.
-   * Null when the note gets no origin.
-   */
-  noteOrigin: NoteOriginInput | null
 }
 
 let nextSelectionSessionId = 0
 
-/**
- * `noteOrigin` defaults to the page this frame shows; a selection relayed from
- * elsewhere (the ebook reader) passes its own, or null.
- */
 export function createSelectionSession(
   selection: SelectionSnapshot | null,
   context: ContextSnapshot | null,
-  noteOrigin?: NoteOriginInput | null,
 ): SelectionSession | null {
   if (!selection) {
     return null
@@ -58,7 +39,6 @@ export function createSelectionSession(
     createdAt: Date.now(),
     selectionSnapshot: selection,
     contextSnapshot: nextContext,
-    noteOrigin: noteOrigin === undefined ? getWebPageNoteOrigin() : noteOrigin,
   }
 }
 
@@ -83,7 +63,7 @@ export const contextAtom = atom(
     const current = get(selectionSessionAtom)
     set(
       selectionSessionAtom,
-      createSelectionSession(current?.selectionSnapshot ?? null, nextContext, current?.noteOrigin),
+      createSelectionSession(current?.selectionSnapshot ?? null, nextContext),
     )
   },
 )
@@ -120,17 +100,9 @@ export const setSelectionStateAtom = atom(
   (
     _get,
     set,
-    nextState: {
-      selection: SelectionSnapshot | null
-      context: ContextSnapshot | null
-      /** Omitted for a selection in this frame's page. */
-      noteOrigin?: NoteOriginInput | null
-    },
+    nextState: { selection: SelectionSnapshot | null; context: ContextSnapshot | null },
   ) => {
-    set(
-      selectionSessionAtom,
-      createSelectionSession(nextState.selection, nextState.context, nextState.noteOrigin),
-    )
+    set(selectionSessionAtom, createSelectionSession(nextState.selection, nextState.context))
   },
 )
 
@@ -147,69 +119,18 @@ export interface SelectionToolbarTranslateRequestSlice {
   provider: SelectionTranslationProviderRef | null
 }
 
-function createSelectionToolbarTranslateRequestSliceAtom() {
-  return selectAtom(
-    configAtom,
-    (config): SelectionToolbarTranslateRequestSlice => ({
-      language: config.language,
-      enableAIContentAware: config.pageTranslation.enableAIContentAware,
-      glossaryEnabled: config.glossary.enabled,
-      customPromptsConfig: config.pageTranslation.customPromptsConfig,
-      provider: resolveProviderRefForCapability(
-        "selectionTranslation",
-        config.providersConfig,
-        config.selectionToolbar.features.translate.providerId,
-      ),
-    }),
-    dequal,
-  )
-}
-
-function createSelectionToolbarCustomActionRequestSliceAtom(actionId: string) {
-  return selectAtom(
-    configAtom,
-    (config): SelectionToolbarCustomActionRequestSlice => {
-      const candidate = findSelectionToolbarAction(config.selectionToolbar, actionId)
-      const action = candidate && candidate.enabled !== false ? candidate : null
-
-      return {
-        language: config.language,
-        action,
-        provider: action
-          ? resolveProviderRefForCapability(
-              "customAction",
-              config.providersConfig,
-              action.providerId,
-            )
-          : null,
-      }
-    },
-    dequal,
-  )
-}
-
-export const selectionToolbarTranslateRequestAtom =
-  createSelectionToolbarTranslateRequestSliceAtom()
-
-export type NoteSuggestionProviderRef = ProviderRefForCapability<"noteSuggestion">
-
-/**
- * Deliberately separate from the translate request slice: the translate slice's
- * JSON stringification keys translation re-runs, so folding the suggestion
- * provider in would retranslate the selection whenever only the suggestion
- * provider changes.
- */
-export const noteSuggestionProviderAtom = selectAtom(
+export const selectionToolbarTranslateRequestAtom = selectAtom(
   configAtom,
-  (config): NoteSuggestionProviderRef | null =>
-    resolveProviderRefForCapability(
-      "noteSuggestion",
+  (config): SelectionToolbarTranslateRequestSlice => ({
+    language: config.language,
+    enableAIContentAware: config.pageTranslation.enableAIContentAware,
+    glossaryEnabled: config.glossary.enabled,
+    customPromptsConfig: config.pageTranslation.customPromptsConfig,
+    provider: resolveProviderRefForCapability(
+      "selectionTranslation",
       config.providersConfig,
-      config.selectionToolbar.noteSuggestion.providerId,
+      config.selectionToolbar.features.translate.providerId,
     ),
+  }),
   dequal,
-)
-
-export const selectionToolbarCustomActionRequestAtomFamily = atomFamily((actionId: string) =>
-  createSelectionToolbarCustomActionRequestSliceAtom(actionId),
 )

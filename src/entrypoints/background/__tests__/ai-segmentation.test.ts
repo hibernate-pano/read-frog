@@ -1,3 +1,4 @@
+import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const generateTextForProviderRefMock = vi.fn<(...args: any[]) => any>()
@@ -21,9 +22,16 @@ vi.mock("@/utils/db/dexie/db", () => ({
 
 // The trust-boundary guard is real here, so the fixture must name a provider
 // that actually has a model to prompt.
-const providerRef = {
-  kind: "local" as const,
-  config: { id: "openai-default", provider: "openai" } as never,
+const providerRef: PromptableProviderRef = {
+  kind: "local",
+  config: {
+    id: "openai-compatible-default",
+    name: "OpenAI compatible",
+    enabled: true,
+    provider: "openai-compatible",
+    baseURL: "https://api.example.com/v1",
+    model: { model: "use-custom-model", isCustomModel: true, customModel: "my-model" },
+  },
 }
 const jsonContent = JSON.stringify([{ s: 1000, e: 2000, t: "hello world" }])
 

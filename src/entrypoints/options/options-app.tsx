@@ -1,0 +1,454 @@
+import type { Config } from "@/types/config/config"
+import type { LLMProviderConfig } from "@/types/config/provider"
+import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
+import { useAtom, useAtomValue } from "jotai"
+import * as React from "react"
+import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { i18n } from "@/utils/i18n"
+
+const t = i18n.t as unknown as (key: string) => string
+
+/**
+ * The settings page, in full: the four features' provider choice, the language
+ * pair, how translations and subtitles look, and the glossary.
+ *
+ * Everything else the fork used to configure — prompts, batch tuning, sync,
+ * accounts, diagnostics — is gone with the subsystems behind it. What is left
+ * is what a reader actually changes, and every change is saved as it is made.
+ */
+export function OptionsApp() {
+  const config = useAtomValue(configAtom)
+  const [, writeConfig] = useAtom(writeConfigAtom)
+
+  const update = React.useCallback(
+    (patch: (current: Config) => Partial<Config>) => {
+      void writeConfig((current) => patch(current))
+    },
+    [writeConfig],
+  )
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold">{t("optionsPage.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("optionsPage.subtitle")}</p>
+      </header>
+
+      <Section title={t("optionsPage.providers.title")} hint={t("optionsPage.providers.hint")}>
+        {config.providersConfig.map((provider, index) => (
+          <ProviderRow
+            key={provider.id}
+            provider={provider}
+            onChange={(next) =>
+              update((current) => ({
+                providersConfig: current.providersConfig.map((existing, existingIndex) =>
+                  existingIndex === index ? next : existing,
+                ),
+              }))
+            }
+          />
+        ))}
+      </Section>
+
+      <Section title={t("optionsPage.translation.title")}>
+        <Row label={t("optionsPage.translation.sourceLanguage")}>
+          <LanguageSelect
+            value={config.language.sourceCode}
+            includeAuto
+            onChange={(sourceCode) =>
+              update(() => ({
+                language: {
+                  ...config.language,
+                  sourceCode: sourceCode as Config["language"]["sourceCode"],
+                },
+              }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.translation.targetLanguage")}>
+          <LanguageSelect
+            value={config.language.targetCode}
+            onChange={(targetCode) =>
+              update(() => ({
+                language: {
+                  ...config.language,
+                  targetCode: targetCode as Config["language"]["targetCode"],
+                },
+              }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.translation.pageMode")}>
+          <Select
+            value={config.pageTranslation.mode}
+            options={[
+              { value: "bilingual", label: t("optionsPage.translation.modeBilingual") },
+              { value: "translationOnly", label: t("optionsPage.translation.modeTranslationOnly") },
+            ]}
+            onChange={(mode) =>
+              update(() => ({
+                pageTranslation: {
+                  ...config.pageTranslation,
+                  mode: mode as Config["pageTranslation"]["mode"],
+                },
+              }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.translation.provider")}>
+          <ProviderSelect
+            providers={config.providersConfig}
+            value={config.pageTranslation.providerId}
+            onChange={(providerId) =>
+              update(() => ({ pageTranslation: { ...config.pageTranslation, providerId } }))
+            }
+          />
+        </Row>
+      </Section>
+
+      <Section title={t("optionsPage.subtitles.title")}>
+        <Row label={t("optionsPage.subtitles.enabled")}>
+          <Toggle
+            checked={config.videoSubtitles.enabled}
+            onChange={(enabled) =>
+              update(() => ({ videoSubtitles: { ...config.videoSubtitles, enabled } }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.subtitles.displayMode")}>
+          <Select
+            value={config.videoSubtitles.style.displayMode}
+            options={[
+              { value: "bilingual", label: t("optionsPage.translation.modeBilingual") },
+              { value: "translationOnly", label: t("optionsPage.translation.modeTranslationOnly") },
+              { value: "originalOnly", label: t("optionsPage.subtitles.modeOriginalOnly") },
+            ]}
+            onChange={(displayMode) =>
+              update(() => ({
+                videoSubtitles: {
+                  ...config.videoSubtitles,
+                  style: {
+                    ...config.videoSubtitles.style,
+                    displayMode: displayMode as Config["videoSubtitles"]["style"]["displayMode"],
+                  },
+                },
+              }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.subtitles.provider")}>
+          <ProviderSelect
+            providers={config.providersConfig}
+            value={config.videoSubtitles.providerId}
+            onChange={(providerId) =>
+              update(() => ({ videoSubtitles: { ...config.videoSubtitles, providerId } }))
+            }
+          />
+        </Row>
+      </Section>
+
+      <Section title={t("optionsPage.otherFeatures.title")}>
+        <Row label={t("optionsPage.otherFeatures.selection")}>
+          <Toggle
+            checked={config.selectionToolbar.features.translate.enabled}
+            onChange={(enabled) =>
+              update(() => ({
+                selectionToolbar: {
+                  ...config.selectionToolbar,
+                  features: {
+                    ...config.selectionToolbar.features,
+                    translate: { ...config.selectionToolbar.features.translate, enabled },
+                  },
+                },
+              }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.otherFeatures.inputTranslation")}>
+          <Toggle
+            checked={config.inputTranslation.enabled}
+            onChange={(enabled) =>
+              update(() => ({ inputTranslation: { ...config.inputTranslation, enabled } }))
+            }
+          />
+        </Row>
+      </Section>
+
+      <GlossarySection />
+    </div>
+  )
+}
+
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border p-5">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-medium">{title}</h2>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
+  )
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex items-center justify-between gap-4 text-sm">
+      <span>{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <input
+      type="checkbox"
+      className="size-4"
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+  )
+}
+
+function Select({
+  value,
+  options,
+  onChange,
+}: {
+  value: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+}) {
+  return (
+    <select
+      className="rounded border bg-background px-2 py-1 text-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function LanguageSelect({
+  value,
+  includeAuto = false,
+  onChange,
+}: {
+  value: string
+  includeAuto?: boolean
+  onChange: (value: string) => void
+}) {
+  return (
+    <select
+      className="max-w-56 rounded border bg-background px-2 py-1 text-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {includeAuto && <option value="auto">{t("optionsPage.translation.autoDetect")}</option>}
+      {LANGUAGE_TAGS.map((tag) => (
+        <option key={tag} value={tag}>
+          {LANGUAGE_DISPLAY_NAMES.en[tag] ?? tag}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function ProviderSelect({
+  providers,
+  value,
+  onChange,
+}: {
+  providers: Config["providersConfig"]
+  value: string
+  onChange: (providerId: string) => void
+}) {
+  return (
+    <select
+      className="max-w-56 rounded border bg-background px-2 py-1 text-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {providers.map((provider) => (
+        <option key={provider.id} value={provider.id} disabled={!provider.enabled}>
+          {provider.name}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function ProviderRow({
+  provider,
+  onChange,
+}: {
+  provider: LLMProviderConfig
+  onChange: (provider: LLMProviderConfig) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded border p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium">{provider.name}</span>
+        <Toggle
+          checked={provider.enabled}
+          onChange={(enabled) => onChange({ ...provider, enabled })}
+        />
+      </div>
+      <Row label={t("optionsPage.providers.baseURL")}>
+        <input
+          className="w-72 rounded border bg-background px-2 py-1 text-sm"
+          value={provider.baseURL ?? ""}
+          placeholder="https://api.example.com/v1"
+          onChange={(event) => onChange({ ...provider, baseURL: event.target.value })}
+        />
+      </Row>
+      <Row label={t("optionsPage.providers.apiKey")}>
+        <input
+          className="w-72 rounded border bg-background px-2 py-1 text-sm"
+          type="password"
+          autoComplete="off"
+          value={provider.apiKey ?? ""}
+          onChange={(event) => onChange({ ...provider, apiKey: event.target.value })}
+        />
+      </Row>
+      <Row label={t("optionsPage.providers.model")}>
+        <input
+          className="w-72 rounded border bg-background px-2 py-1 text-sm"
+          value={
+            provider.model.isCustomModel ? (provider.model.customModel ?? "") : provider.model.model
+          }
+          onChange={(event) =>
+            onChange({
+              ...provider,
+              model: {
+                ...provider.model,
+                isCustomModel: true,
+                customModel: event.target.value,
+              },
+            })
+          }
+        />
+      </Row>
+    </div>
+  )
+}
+
+/**
+ * The glossary: the one place a reader can tell the translator what a term
+ * means in their field. Terms live in the extension database — never uploaded —
+ * and apply to page, selection and subtitle prompts alike.
+ */
+function GlossarySection() {
+  const config = useAtomValue(configAtom)
+  const [glossaryId, setGlossaryId] = React.useState<string | null>(null)
+  const [terms, setTerms] = React.useState<{ id: string; source: string; target: string }[]>([])
+  const [source, setSource] = React.useState("")
+  const [target, setTarget] = React.useState("")
+
+  const refresh = React.useCallback(async (id: string) => {
+    const { listGlossaryTerms } = await import("@/utils/glossary/repository")
+    const rows = await listGlossaryTerms(id)
+    setTerms(rows.map((row) => ({ id: row.id, source: row.source, target: row.target })))
+  }, [])
+
+  React.useEffect(() => {
+    void (async () => {
+      const { createGlossary, listGlossaries } = await import("@/utils/glossary/repository")
+      const glossaries = await listGlossaries()
+      const existing = glossaries[0]
+      if (existing) {
+        setGlossaryId(existing.id)
+        await refresh(existing.id)
+        return
+      }
+      // The first glossary is created here, once, so a reader who never made
+      // one still has somewhere to type a term.
+      const created = await createGlossary("Default")
+      if (created.ok) {
+        setGlossaryId(created.id)
+        await refresh(created.id)
+      }
+    })()
+  }, [refresh])
+
+  const add = async () => {
+    if (!glossaryId || !source.trim()) return
+    const { bumpGlossaryRevision, saveGlossaryTerm } = await import("@/utils/glossary/repository")
+    await saveGlossaryTerm(glossaryId, {
+      source: source.trim(),
+      target: target.trim(),
+      caseSensitive: false,
+      targetLang: config.language.targetCode,
+    })
+    await bumpGlossaryRevision()
+    setSource("")
+    setTarget("")
+    await refresh(glossaryId)
+  }
+
+  const remove = async (id: string) => {
+    const { bumpGlossaryRevision, deleteGlossaryTerm } = await import("@/utils/glossary/repository")
+    await deleteGlossaryTerm(id)
+    await bumpGlossaryRevision()
+    if (glossaryId) await refresh(glossaryId)
+  }
+
+  return (
+    <Section title={t("optionsPage.glossary.title")} hint={t("optionsPage.glossary.hint")}>
+      <div className="flex flex-col gap-2">
+        {terms.length === 0 && (
+          <p className="text-xs text-muted-foreground">{t("optionsPage.glossary.empty")}</p>
+        )}
+        {terms.map((term) => (
+          <div key={term.id} className="flex items-center gap-2 text-sm">
+            <span className="font-mono">{term.source}</span>
+            <span className="text-muted-foreground">→</span>
+            <span className="font-mono">{term.target || "—"}</span>
+            <button
+              type="button"
+              className="ml-auto text-xs text-muted-foreground underline"
+              onClick={() => void remove(term.id)}
+            >
+              {t("optionsPage.glossary.remove")}
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          className="w-48 rounded border bg-background px-2 py-1 text-sm"
+          value={source}
+          placeholder={t("optionsPage.glossary.source")}
+          onChange={(event) => setSource(event.target.value)}
+        />
+        <input
+          className="w-48 rounded border bg-background px-2 py-1 text-sm"
+          value={target}
+          placeholder={t("optionsPage.glossary.target")}
+          onChange={(event) => setTarget(event.target.value)}
+        />
+        <button
+          className="rounded border px-3 py-1 text-sm"
+          type="button"
+          onClick={() => void add()}
+        >
+          {t("optionsPage.glossary.add")}
+        </button>
+      </div>
+    </Section>
+  )
+}

@@ -2,14 +2,11 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import { atom, getDefaultStore, useAtomValue } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-// Renamed because the config mock below declares a `configAtom` of its own.
-import { configAtom as mockedConfigAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import {
-  DEFERRED_SELECTION_OPEN_EVENT,
-  EXTERNAL_SELECTION_OPEN_EVENT,
-} from "@/utils/constants/selection"
+// The config mock below declares a `configAtom` of its own; tests drive it through
+// `configFieldsAtomMap.selectionToolbar`.
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { DEFERRED_SELECTION_OPEN_EVENT } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE } from "@/utils/constants/selection-overlay-layers"
-import { setFeatureOn } from "@/utils/features"
 import { createShadowSelection } from "../../__tests__/composed-selection"
 import { isSelectionToolbarHiddenUntilReloadAtom, selectionSessionAtom } from "../atoms"
 import { SelectionToolbar } from "../index"
@@ -27,49 +24,6 @@ vi.mock("../translate-button", () => ({
   TranslateButton: () => null,
 }))
 
-vi.mock("../speak-button", () => ({
-  SpeakButton: () => null,
-  SelectionSpeechProvider: ({ children }: { children: React.ReactNode }) => children,
-}))
-
-vi.mock("../pinned-items", () => ({
-  SelectionToolbarPinnedItems: () => null,
-}))
-
-vi.mock("../more-menu", () => ({
-  SelectionToolbarMoreMenu: () => <button type="button" data-testid="more-menu" />,
-}))
-
-// The slot follows its switch in the config, like the real hook.
-vi.mock("../../annotation/provider", async () => {
-  const jotai = await import("jotai")
-  const configAtoms = await import("@/utils/atoms/config")
-  return {
-    useAnnotation: () => {
-      const selectionToolbar = jotai.useAtomValue(configAtoms.configFieldsAtomMap.selectionToolbar)
-      return {
-        enabled: selectionToolbar.enabled && (selectionToolbar.annotation?.enabled ?? false),
-        mode: false,
-        setMode: vi.fn<(mode: boolean) => void>(),
-        count: 0,
-        annotate: vi.fn<() => boolean>(),
-      }
-    },
-  }
-})
-
-vi.mock("../../annotation/toolbar-slot", () => ({
-  AnnotateButton: () => null,
-  AnnotateReveal: () => null,
-  useAnnotateReveal: () => ({
-    open: false,
-    placement: "left",
-    openReveal: vi.fn<() => void>(),
-    scheduleClose: vi.fn<() => void>(),
-    cancelClose: vi.fn<() => void>(),
-  }),
-}))
-
 // Mock atoms. The toolbar section is the one the tests set; the toolbar reads it
 // both on its own and as part of the whole config.
 vi.mock("@/utils/atoms/config", async (importOriginal) => {
@@ -83,13 +37,10 @@ vi.mock("@/utils/atoms/config", async (importOriginal) => {
       features: {
         translate: {
           enabled: true,
-          providerId: "google-translate-default",
+          providerId: "openai-compatible-default",
           shortcut: "Alt+T",
         },
-        speak: { enabled: true },
       },
-      annotation: { enabled: true, shortcut: "Alt+Shift+E" },
-      customActions: [],
     } as any,
   })
   return {
@@ -215,11 +166,6 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   const getOverlayRoot = () =>
     document.querySelector<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
 
-  const getToolbarDividers = () =>
-    [...(document.querySelector("[data-slot='selection-toolbar-buttons']")?.children ?? [])].filter(
-      (element) => element.classList.contains("w-px"),
-    )
-
   const expectOverlayCollapsed = () => {
     expect(getOverlayRoot()).toHaveClass("h-0")
     expect(getOverlayRoot()).toHaveClass("w-0")
@@ -262,10 +208,12 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     expectToolbarHidden()
   })
 
-  it("applies configured opacity on the toolbar surface instead of the overlay host", () => {
+  it("applies the configured opacity through a CSS variable, not baked into the element", () => {
     render(<SelectionToolbar />)
 
-    expect(getToolbar()?.style.opacity).toBe("")
+    // The opacity is read from the page's variable at paint time, so a change
+    // reaches a toolbar already on screen.
+    expect(getToolbar()?.style.opacity).toBe("var(--rf-selection-opacity, 1)")
     expect(getToolbarSurface()?.style.opacity).toBe("var(--rf-selection-opacity, 1)")
   })
 
@@ -341,112 +289,6 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
       expect(getOverlayRoot()).not.toHaveClass("inset-0")
     } finally {
       store.set(isSelectionToolbarHiddenUntilReloadAtom, false)
-    }
-  })
-
-  it("keeps the overlay root collapsed when no toolbar item is enabled", async () => {
-    await store.set(configFieldsAtomMap.selectionToolbar, {
-      ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
-      features: {
-        translate: {
-          ...DEFAULT_SELECTION_TOOLBAR_CONFIG.features.translate,
-          enabled: false,
-        },
-        speak: { ...DEFAULT_SELECTION_TOOLBAR_CONFIG.features.speak, enabled: false },
-      },
-      annotation: { enabled: false },
-      builtInActions: {
-        dictionary: {
-          enabled: false,
-          providerId: "google-translate-default",
-        },
-        sentenceAnalysis: {
-          enabled: false,
-          providerId: "google-translate-default",
-        },
-        improveWriting: {
-          enabled: false,
-          providerId: "google-translate-default",
-        },
-      },
-      customActions: [],
-    })
-    render(
-      <div>
-        <SelectionToolbar />
-        <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
-      </div>,
-    )
-
-    await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
-
-    expect(getOverlayRoot()).toHaveClass("h-0", "w-0")
-    expect(getOverlayRoot()).not.toHaveClass("inset-0")
-  })
-
-  it("shows the toolbar with just its more menu when no enabled item is pinned", async () => {
-    await store.set(configFieldsAtomMap.selectionToolbar, {
-      ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
-      unpinned: ["translate", "speak", "default-dictionary", "default-sentence-analysis"],
-    })
-    render(
-      <div>
-        <SelectionToolbar />
-        <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
-      </div>,
-    )
-
-    await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
-
-    await waitFor(() => {
-      expect(getOverlayRoot()).toHaveClass("inset-0")
-    })
-    expectToolbarVisible()
-    expect(screen.getByTestId("more-menu")).toBeInTheDocument()
-  })
-
-  it("draws the annotation button's divider only when something follows it", async () => {
-    const config = store.get(mockedConfigAtom)
-    const { features } = DEFAULT_SELECTION_TOOLBAR_CONFIG
-    // Word annotation alone: Custom AI Actions, Selection translation and Speak are off.
-    store.set(mockedConfigAtom, { ...config, ...setFeatureOn("customActions", false) })
-    await store.set(configFieldsAtomMap.selectionToolbar, {
-      ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
-      features: {
-        translate: { ...features.translate, enabled: false },
-        speak: { ...features.speak, enabled: false },
-      },
-    })
-    try {
-      render(
-        <div>
-          <SelectionToolbar />
-          <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
-        </div>,
-      )
-
-      await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
-
-      await waitFor(() => expectToolbarVisible())
-      expect(screen.queryByTestId("more-menu")).not.toBeInTheDocument()
-      expect(getToolbarDividers()).toHaveLength(0)
-
-      // Speak back on but unpinned: the "more" menu follows the annotation button.
-      await act(async () => {
-        await store.set(configFieldsAtomMap.selectionToolbar, {
-          ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
-          features: {
-            translate: { ...features.translate, enabled: false },
-            speak: { ...features.speak, enabled: true },
-          },
-          unpinned: ["speak"],
-        })
-      })
-
-      expect(screen.getByTestId("more-menu")).toBeInTheDocument()
-      expect(getToolbarDividers()).toHaveLength(1)
-    } finally {
-      store.set(mockedConfigAtom, config)
     }
   })
 
@@ -669,65 +511,6 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
 
     await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
     await waitFor(() => expectToolbarVisible())
-  })
-
-  it("records the page the text was selected on as the session's note origin", async () => {
-    window.history.replaceState(null, "", "/articles/frogs?page=2")
-    document.title = "  Frogs  "
-    render(
-      <div>
-        <SelectionToolbar />
-        <div data-testid="test-element">Some text</div>
-      </div>,
-    )
-
-    await clearToolbarState()
-
-    await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
-    await waitFor(() => expectToolbarVisible())
-
-    expect(getDefaultStore().get(selectionSessionAtom)?.noteOrigin).toEqual({
-      kind: "webpage",
-      url: `${window.location.origin}/articles/frogs?page=2`,
-      title: "Frogs",
-    })
-  })
-
-  it("opens and records the page in Firefox content scripts too (#2470)", async () => {
-    // Firefox content scripts see the page's URL objects through Xray wrappers,
-    // where the iterators `searchParams` methods return have no Symbol.iterator.
-    const searchParamsPrototype = Object.getPrototypeOf(
-      new URL("https://example.com/").searchParams,
-    )
-    const iteratorSpies = (["keys", "values", "entries"] as const).map((method) =>
-      vi.spyOn(searchParamsPrototype, method).mockImplementation(() => ({
-        next: () => ({ done: true, value: undefined }),
-      })),
-    )
-    window.history.replaceState(null, "", "/articles/frogs?token=secret&page=2")
-    document.title = "Frogs"
-
-    try {
-      render(
-        <div>
-          <SelectionToolbar />
-          <div data-testid="test-element">Some text</div>
-        </div>,
-      )
-
-      await clearToolbarState()
-
-      await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
-      await waitFor(() => expectToolbarVisible())
-
-      expect(getDefaultStore().get(selectionSessionAtom)?.noteOrigin).toEqual({
-        kind: "webpage",
-        url: `${window.location.origin}/articles/frogs?page=2`,
-        title: "Frogs",
-      })
-    } finally {
-      for (const spy of iteratorSpies) spy.mockRestore()
-    }
   })
 
   it("should keep the toolbar visible on right-click so context menu translation can reuse the selection", async () => {
@@ -1495,34 +1278,6 @@ describe("selectionToolbar - positioning logic", () => {
     })
 
     expect(toolbar.style.top).toBe("130px")
-  })
-
-  it("pins an ebook selection by the box the reader sends", async () => {
-    await store.set(configFieldsAtomMap.selectionToolbar, {
-      ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
-      placement: "above",
-    })
-    render(<SelectionToolbar />)
-    const toolbar = getToolbarElement()
-    mockToolbarDimensions(toolbar, 200, 50)
-
-    await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent(EXTERNAL_SELECTION_OPEN_EVENT, {
-          detail: {
-            requestId: "req-1",
-            text: "Selected ebook text",
-            contextParagraphs: [],
-            rect: { top: 300, left: 40, width: 400, height: 60 },
-            anchor: { x: 240, y: 350 },
-            direction: "bottom-right",
-          },
-        }),
-      )
-    })
-
-    expect(toolbar.style.left).toBe("240px")
-    expect(toolbar.style.top).toBe("242px")
   })
 
   it("should position toolbar at bottom-left when selecting from top-right to bottom-left", async () => {

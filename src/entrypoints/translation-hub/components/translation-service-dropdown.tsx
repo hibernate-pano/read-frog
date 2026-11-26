@@ -2,9 +2,6 @@ import { IconSettings } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
 import { browser } from "#imports"
 import { ProviderOptionContent } from "@/components/llm-providers/provider-selector"
-import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
-import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
-import ProviderIcon from "@/components/provider-icon"
 import { useTheme } from "@/components/providers/theme-provider"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -17,17 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import {
-  filterEnabledProvidersConfig,
-  getLLMProvidersConfig,
-  getNonAPIProvidersConfig,
-  getPureAPIProvidersConfig,
-  getTranslateProvidersConfig,
-} from "@/utils/config/helpers"
-import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
-import { isSystemProviderSelectorItem } from "@/utils/providers/provider-display"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
 import { selectedProviderIdsAtom } from "../atoms"
 
@@ -36,10 +24,7 @@ const log = createLogger("translation-hub/translation-service-dropdown")
 export function TranslationServiceDropdown() {
   const { theme } = useTheme()
   const [selectedIds, setSelectedIds] = useAtom(selectedProviderIdsAtom)
-  const { models: builtInAiModels } = useBuiltInAiModels()
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
-  const translateProviders = getTranslateProvidersConfig(providersConfig)
-  const filteredProvidersConfig = filterEnabledProvidersConfig(translateProviders)
 
   const handleConfigureAPI = async () => {
     try {
@@ -51,17 +36,13 @@ export function TranslationServiceDropdown() {
     }
   }
 
-  const llmProviders = getLLMProvidersConfig(filteredProvidersConfig)
-  const nonAPIProviders = getNonAPIProvidersConfig(filteredProvidersConfig)
-  const pureAPIProviders = getPureAPIProvidersConfig(filteredProvidersConfig)
+  // Every option is one the reader configured themselves: this build talks to
+  // no Read Frog server, so there is no hosted model list to offer.
   const selectableProviders = getSelectableProvidersForCapability(
     "pageTranslation",
     providersConfig,
-    builtInAiModels,
     selectedIds,
   )
-  const providerOptions = useHostedAiProviderOptions("pageTranslation", selectableProviders)
-  const builtInProviders = providerOptions.filter(isSystemProviderSelectorItem)
 
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -83,41 +64,12 @@ export function TranslationServiceDropdown() {
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {builtInProviders.length > 0 && (
-            <SelectGroup>
-              <SelectLabel>{i18n.t("translateService.builtInModels")}</SelectLabel>
-              {builtInProviders.map((provider) => (
-                <SelectItem key={provider.id} value={provider.id} disabled={provider.disabled}>
-                  <ProviderOptionContent
-                    provider={provider}
-                    providers={builtInProviders}
-                    theme={theme}
-                  />
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          )}
-          {(nonAPIProviders.length > 0 || pureAPIProviders.length > 0) && (
-            <SelectGroup>
-              <SelectLabel>{i18n.t("translateService.normalTranslator")}</SelectLabel>
-              {nonAPIProviders.map(({ id, name, provider }) => (
-                <SelectItem key={id} value={id}>
-                  <ProviderIcon logo={PROVIDER_ITEMS[provider].logo(theme)} name={name} size="sm" />
-                </SelectItem>
-              ))}
-              {pureAPIProviders.map(({ id, name, provider }) => (
-                <SelectItem key={id} value={id}>
-                  <ProviderIcon logo={PROVIDER_ITEMS[provider].logo(theme)} name={name} size="sm" />
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          )}
-          {llmProviders.length > 0 && (
+          {selectableProviders.length > 0 && (
             <SelectGroup>
               <SelectLabel>{i18n.t("translateService.llmModels")}</SelectLabel>
-              {llmProviders.map(({ id, name, provider }) => (
-                <SelectItem key={id} value={id}>
-                  <ProviderIcon logo={PROVIDER_ITEMS[provider].logo(theme)} name={name} size="sm" />
+              {selectableProviders.map((provider) => (
+                <SelectItem key={provider.id} value={provider.id}>
+                  <ProviderOptionContent provider={provider} theme={theme} />
                 </SelectItem>
               ))}
             </SelectGroup>

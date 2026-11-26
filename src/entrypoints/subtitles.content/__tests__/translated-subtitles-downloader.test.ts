@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   getLocalConfig: vi.fn<(...args: any[]) => any>(),
   resolveSubtitlesProviderRef: vi.fn<(...args: any[]) => any>(),
   toastAdd: vi.fn<(...args: any[]) => any>(),
-  translateSubtitles: vi.fn<(...args: any[]) => any>(),
+  translateSubtitleGroup: vi.fn<(...args: any[]) => any>(),
 }))
 
 vi.mock("@/components/ui/base-ui/toast", async (importOriginal) => ({
@@ -32,7 +32,9 @@ vi.mock("@/utils/subtitles/processor/translator", () => ({
   buildSubtitlesSummaryContextHash: () => "summary-hash",
   resolveSubtitlesProviderRef: mocks.resolveSubtitlesProviderRef,
   fetchSubtitlesSummary: mocks.fetchSubtitlesSummary,
-  translateSubtitles: mocks.translateSubtitles,
+}))
+vi.mock("@/utils/subtitles/processor/group-translator", () => ({
+  translateSubtitleGroup: mocks.translateSubtitleGroup,
 }))
 vi.mock("@/utils/subtitles/srt", () => ({ downloadSubtitlesAsSrt: mocks.downloadSubtitlesAsSrt }))
 
@@ -43,7 +45,7 @@ function createConfig({
   aiSegmentation?: boolean
   targetCode?: Config["language"]["targetCode"]
 } = {}): Config {
-  const provider = DEFAULT_PROVIDER_CONFIG.openai
+  const provider = DEFAULT_PROVIDER_CONFIG["openai-compatible"]
   return {
     ...DEFAULT_CONFIG,
     language: { ...DEFAULT_CONFIG.language, sourceCode: "en", targetCode },
@@ -93,6 +95,16 @@ function translated(fragments: SubtitlesFragment[]) {
   return fragments.map((fragment) => ({ ...fragment, translation: `zh:${fragment.text}` }))
 }
 
+interface GroupCue {
+  id: number
+  text: string
+}
+
+/** What the group translator answers for the cues it was sent. */
+function answerGroup(cues: readonly GroupCue[]) {
+  return cues.map((cue) => ({ id: cue.id, text: `zh:${cue.text}` }))
+}
+
 function status() {
   return subtitlesStore.get(translatedSubtitlesDownloadStatusAtom)
 }
@@ -111,17 +123,18 @@ describe("translatedSubtitlesDownloader", () => {
     // a null here would skip the AI path entirely.
     mocks.resolveSubtitlesProviderRef.mockResolvedValue({
       kind: "local",
-      config: DEFAULT_PROVIDER_CONFIG.openai,
+      config: DEFAULT_PROVIDER_CONFIG["openai-compatible"],
     })
     mocks.fetchSubtitlesSummary.mockResolvedValue(null)
-    mocks.translateSubtitles.mockImplementation(async (fragments: SubtitlesFragment[]) =>
-      translated(fragments),
+    mocks.translateSubtitleGroup.mockImplementation(async (input: { cues: GroupCue[] }) =>
+      answerGroup(input.cues),
     )
   })
 
   it("uses one config snapshot while reporting batch progress and downloading the full SRT", async () => {
     const config = createConfig()
-    const fragments = lines(6)
+    // Two groups: the default group size, then the rest.
+    const fragments = lines(10)
     const { downloader } = createDownloader(fragments)
     const statuses: Array<ReturnType<typeof status>> = []
     mocks.getLocalConfig.mockResolvedValue(config)
@@ -137,25 +150,26 @@ describe("translatedSubtitlesDownloader", () => {
     // re-resolving one of its own.
     expect(mocks.fetchSubtitlesSummary).toHaveBeenCalledWith(expect.any(Object), config, {
       kind: "local",
-      config: DEFAULT_PROVIDER_CONFIG.openai,
+      config: DEFAULT_PROVIDER_CONFIG["openai-compatible"],
     })
-    expect(mocks.translateSubtitles).toHaveBeenNthCalledWith(
-      1,
-      fragments.slice(0, 5),
-      expect.any(Object),
-      config,
+    const [firstGroup, secondGroup] = mocks.translateSubtitleGroup.mock.calls.map(
+      ([input]) => input as { cues: GroupCue[]; previousContext: GroupCue[]; config: Config },
     )
-    expect(mocks.translateSubtitles).toHaveBeenNthCalledWith(
-      2,
-      fragments.slice(5),
-      expect.any(Object),
-      config,
+    expect(firstGroup!.cues).toEqual(
+      fragments.slice(0, 8).map((fragment, index) => ({ id: index + 1, text: fragment.text })),
     )
+    expect(firstGroup!.previousContext).toEqual([])
+    expect(firstGroup!.config).toBe(config)
+    expect(secondGroup!.cues).toEqual(
+      fragments.slice(8).map((fragment, index) => ({ id: index + 1, text: fragment.text })),
+    )
+    // Both groups go out in the same window, so neither has a tail to read yet.
+    expect(secondGroup!.previousContext).toEqual([])
     expect(statuses).toEqual(
       expect.arrayContaining([
         { phase: TranslatedDownloadPhase.Checking, progress: null },
         { phase: TranslatedDownloadPhase.Preparing, progress: 0 },
-        { phase: TranslatedDownloadPhase.Translating, progress: 83 },
+        { phase: TranslatedDownloadPhase.Translating, progress: 80 },
         { phase: TranslatedDownloadPhase.Translating, progress: 100 },
         { phase: TranslatedDownloadPhase.Complete, progress: null },
       ]),
@@ -173,52 +187,54 @@ describe("translatedSubtitlesDownloader", () => {
   })
 
   it("translates exported SRT batches with a bounded two-batch window", async () => {
-    const fragments = lines(15)
-    const resolvers: Array<(value: SubtitlesFragment[]) => void> = []
+    // Three groups of the default size, so the window has a third to start.
+    const fragments = lines(24)
+    const pending: Array<{
+      cues: GroupCue[]
+      previousContext: GroupCue[]
+      resolve: (items: { id: number; text: string }[]) => void
+    }> = []
     let activeBatches = 0
     let maxActiveBatches = 0
-    mocks.translateSubtitles.mockImplementation(async () => {
-      activeBatches += 1
-      maxActiveBatches = Math.max(maxActiveBatches, activeBatches)
-      const translatedBatch = await new Promise<SubtitlesFragment[]>((resolve) =>
-        resolvers.push(resolve),
-      )
-      activeBatches -= 1
-      return translatedBatch
-    })
+    mocks.translateSubtitleGroup.mockImplementation(
+      async (input: { cues: GroupCue[]; previousContext?: GroupCue[] }) => {
+        activeBatches += 1
+        maxActiveBatches = Math.max(maxActiveBatches, activeBatches)
+        const items = await new Promise<{ id: number; text: string }[]>((resolve) =>
+          pending.push({ cues: input.cues, previousContext: input.previousContext ?? [], resolve }),
+        )
+        activeBatches -= 1
+        return items
+      },
+    )
     const { downloader } = createDownloader(fragments)
 
     const download = downloader.download()
-    await vi.waitFor(() => expect(mocks.translateSubtitles).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(mocks.translateSubtitleGroup).toHaveBeenCalledTimes(2))
 
     expect(maxActiveBatches).toBe(2)
-    expect(mocks.translateSubtitles).toHaveBeenNthCalledWith(
-      1,
-      fragments.slice(0, 5),
-      expect.any(Object),
-      expect.any(Object),
+    expect(pending[0]!.cues.map((cue) => cue.text)).toEqual(
+      fragments.slice(0, 8).map((fragment) => fragment.text),
     )
-    expect(mocks.translateSubtitles).toHaveBeenNthCalledWith(
-      2,
-      fragments.slice(5, 10),
-      expect.any(Object),
-      expect.any(Object),
+    expect(pending[1]!.cues.map((cue) => cue.text)).toEqual(
+      fragments.slice(8, 16).map((fragment) => fragment.text),
     )
 
-    resolvers[1]!(translated(fragments.slice(5, 10)))
+    pending[1]!.resolve(answerGroup(pending[1]!.cues))
     await vi.waitFor(() => expect(activeBatches).toBe(1))
-    expect(mocks.translateSubtitles).toHaveBeenCalledTimes(2)
+    expect(mocks.translateSubtitleGroup).toHaveBeenCalledTimes(2)
 
-    resolvers[0]!(translated(fragments.slice(0, 5)))
-    await vi.waitFor(() => expect(mocks.translateSubtitles).toHaveBeenCalledTimes(3))
-    expect(mocks.translateSubtitles).toHaveBeenNthCalledWith(
-      3,
-      fragments.slice(10),
-      expect.any(Object),
-      expect.any(Object),
+    pending[0]!.resolve(answerGroup(pending[0]!.cues))
+    await vi.waitFor(() => expect(mocks.translateSubtitleGroup).toHaveBeenCalledTimes(3))
+    expect(pending[2]!.cues.map((cue) => cue.text)).toEqual(
+      fragments.slice(16).map((fragment) => fragment.text),
+    )
+    // The group after the window gets the tail of the one before it as context.
+    expect(pending[2]!.previousContext.map((cue) => cue.text)).toEqual(
+      fragments.slice(14, 16).map((fragment) => fragment.text),
     )
 
-    resolvers[2]!(translated(fragments.slice(10)))
+    pending[2]!.resolve(answerGroup(pending[2]!.cues))
     await download
 
     expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledWith(
@@ -233,41 +249,46 @@ describe("translatedSubtitlesDownloader", () => {
 
   it("fails closed when one concurrent export batch fails", async () => {
     const fragments = lines(10)
-    let finishSlowBatch!: (value: SubtitlesFragment[]) => void
-    mocks.translateSubtitles
+    const slowBatch: {
+      cues: GroupCue[]
+      resolve: (items: { id: number; text: string }[]) => void
+    } = { cues: [], resolve: () => {} }
+    mocks.translateSubtitleGroup
       .mockRejectedValueOnce(new Error("Batch failed"))
       .mockImplementationOnce(
-        async () =>
-          await new Promise<SubtitlesFragment[]>((resolve) => {
-            finishSlowBatch = resolve
+        async (input: { cues: GroupCue[] }) =>
+          await new Promise<{ id: number; text: string }[]>((resolve) => {
+            slowBatch.cues = input.cues
+            slowBatch.resolve = resolve
           }),
       )
     const { downloader } = createDownloader(fragments)
 
     const download = downloader.download()
-    await vi.waitFor(() => expect(mocks.translateSubtitles).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(mocks.translateSubtitleGroup).toHaveBeenCalledTimes(2))
     await download
 
     expect(mocks.downloadSubtitlesAsSrt).not.toHaveBeenCalled()
     expect(mocks.toastAdd).toHaveBeenCalledWith({ type: "error", title: "Batch failed" })
     expect(status()).toEqual({ phase: TranslatedDownloadPhase.Idle, progress: null })
 
-    finishSlowBatch(translated(fragments.slice(5)))
+    slowBatch.resolve(answerGroup(slowBatch.cues))
     await vi.waitFor(() =>
       expect(status()).toEqual({ phase: TranslatedDownloadPhase.Idle, progress: null }),
     )
   })
 
   it.each([
-    ["missing result", (fragments: SubtitlesFragment[]) => translated(fragments.slice(0, -1))],
+    ["missing result", (cues: readonly GroupCue[]) => answerGroup(cues).slice(0, -1)],
     [
       "empty translation",
-      (fragments: SubtitlesFragment[]) =>
-        fragments.map((fragment) => ({ ...fragment, translation: "" })),
+      (cues: readonly GroupCue[]) => cues.map((cue) => ({ id: cue.id, text: "" })),
     ],
-  ])("fails closed for an incomplete batch: %s", async (_, resultFor) => {
+  ])("fails closed for an incomplete batch: %s", async (_, answerFor) => {
     const fragments = lines(5)
-    mocks.translateSubtitles.mockResolvedValue(resultFor(fragments))
+    mocks.translateSubtitleGroup.mockImplementation(async (input: { cues: GroupCue[] }) =>
+      answerFor(input.cues),
+    )
 
     await createDownloader(fragments).downloader.download()
 
@@ -285,7 +306,7 @@ describe("translatedSubtitlesDownloader", () => {
 
     await createDownloader(lines(1), true, "pt-PT").downloader.download()
 
-    expect(mocks.translateSubtitles).not.toHaveBeenCalled()
+    expect(mocks.translateSubtitleGroup).not.toHaveBeenCalled()
     expect(mocks.toastAdd).toHaveBeenCalledWith({
       type: "error",
       title: "subtitles.errors.translatedExportSameLanguage",
@@ -302,7 +323,7 @@ describe("translatedSubtitlesDownloader", () => {
     await createDownloader(lines(1)).downloader.download()
     unsubscribe()
 
-    expect(mocks.translateSubtitles).not.toHaveBeenCalled()
+    expect(mocks.translateSubtitleGroup).not.toHaveBeenCalled()
     expect(mocks.toastAdd).toHaveBeenCalledWith({
       type: "error",
       title: "subtitles.errors.translatedExportSameLanguage",
@@ -315,16 +336,16 @@ describe("translatedSubtitlesDownloader", () => {
 
   it("prevents concurrent duplicate downloads", async () => {
     let finish!: () => void
-    mocks.translateSubtitles.mockImplementation(async (fragments: SubtitlesFragment[]) => {
+    mocks.translateSubtitleGroup.mockImplementation(async (input: { cues: GroupCue[] }) => {
       await new Promise<void>((resolve) => {
         finish = resolve
       })
-      return translated(fragments)
+      return answerGroup(input.cues)
     })
     const { downloader, fetcher } = createDownloader(lines(1))
 
     const first = downloader.download()
-    await vi.waitFor(() => expect(mocks.translateSubtitles).toHaveBeenCalled())
+    await vi.waitFor(() => expect(mocks.translateSubtitleGroup).toHaveBeenCalled())
     const second = downloader.download()
     finish()
     await Promise.all([first, second])
@@ -335,25 +356,28 @@ describe("translatedSubtitlesDownloader", () => {
 
   it("invalidates an in-flight export on dispose and allows a new download", async () => {
     const fragments = lines(10)
-    const finishOldTranslations: Array<(value: SubtitlesFragment[]) => void> = []
-    mocks.translateSubtitles.mockImplementation(async (batch: SubtitlesFragment[]) => {
+    const finishOldTranslations: Array<{
+      cues: GroupCue[]
+      resolve: (items: { id: number; text: string }[]) => void
+    }> = []
+    mocks.translateSubtitleGroup.mockImplementation(async (input: { cues: GroupCue[] }) => {
       if (finishOldTranslations.length < 2) {
-        return await new Promise<SubtitlesFragment[]>((resolve) =>
-          finishOldTranslations.push(resolve),
+        return await new Promise<{ id: number; text: string }[]>((resolve) =>
+          finishOldTranslations.push({ cues: input.cues, resolve }),
         )
       }
-      return translated(batch)
+      return answerGroup(input.cues)
     })
     const { downloader, fetcher } = createDownloader(fragments)
 
     const oldDownload = downloader.download()
-    await vi.waitFor(() => expect(mocks.translateSubtitles).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(mocks.translateSubtitleGroup).toHaveBeenCalledTimes(2))
     downloader.dispose()
     const newDownload = downloader.download()
-    await vi.waitFor(() => expect(mocks.translateSubtitles).toHaveBeenCalledTimes(4))
+    await vi.waitFor(() => expect(mocks.translateSubtitleGroup).toHaveBeenCalledTimes(4))
     await newDownload
-    finishOldTranslations[0]!(translated(fragments.slice(0, 5)))
-    finishOldTranslations[1]!(translated(fragments.slice(5)))
+    finishOldTranslations[0]!.resolve(answerGroup(finishOldTranslations[0]!.cues))
+    finishOldTranslations[1]!.resolve(answerGroup(finishOldTranslations[1]!.cues))
     await oldDownload
 
     expect(fetcher.fetch).toHaveBeenCalledTimes(2)
@@ -380,40 +404,6 @@ describe("translatedSubtitlesDownloader", () => {
         subtitles: [{ text: "zh:Hello. World.", start: 0, end: 2000 }],
       }),
     )
-  })
-
-  it("never sends a translate-only provider on a doomed segmentation prompt", async () => {
-    // Google resolves fine for videoSubtitles — the capability gate is the
-    // wider translate one — but it has no model to prompt, so the export must
-    // take the rule-based path without one aiSegmentBlock round trip per chunk.
-    mocks.getLocalConfig.mockResolvedValue(createConfig({ aiSegmentation: true }))
-    mocks.resolveSubtitlesProviderRef.mockResolvedValue({
-      kind: "local",
-      config: DEFAULT_PROVIDER_CONFIG["google-translate"],
-    })
-
-    await createDownloader(
-      [
-        { text: "Hello.", start: 0, end: 1000 },
-        { text: "World.", start: 1000, end: 2000 },
-      ],
-      false,
-    ).downloader.download()
-
-    expect(mocks.aiSegmentBlock).not.toHaveBeenCalled()
-    // The summary is a generation too: the downloader hands it a null session
-    // ref rather than letting it re-resolve the unpromptable provider.
-    expect(mocks.fetchSubtitlesSummary).toHaveBeenCalledWith(
-      expect.any(Object),
-      expect.any(Object),
-      null,
-    )
-    expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subtitles: [{ text: "zh:Hello. World.", start: 0, end: 2000 }],
-      }),
-    )
-    expect(status().phase).toBe(TranslatedDownloadPhase.Complete)
   })
 
   it("retries unsafe AI segmentation with smaller chunks before falling back", async () => {
@@ -534,10 +524,10 @@ describe("translatedSubtitlesDownloader", () => {
     mocks.fetchSubtitlesSummary.mockRejectedValue(new Error("Summary failed"))
     await createDownloader(lines(1)).downloader.download()
 
-    expect(mocks.translateSubtitles).toHaveBeenCalledWith(
-      expect.any(Array),
-      expect.objectContaining({ summary: null }),
-      expect.any(Object),
+    expect(mocks.translateSubtitleGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        videoContext: expect.objectContaining({ summary: null }),
+      }),
     )
     expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalled()
   })

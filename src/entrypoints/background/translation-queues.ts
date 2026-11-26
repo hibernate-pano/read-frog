@@ -1,4 +1,3 @@
-import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import type { BatchQueueConfig, RequestQueueConfig } from "@/types/config/translate"
@@ -7,54 +6,37 @@ import type { ProviderRequestRouting } from "@/types/hosted-request"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { PromptResolver } from "@/utils/host/translate/api/ai"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
-import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { storage } from "#imports"
 import { isLLMProviderConfig } from "@/types/config/provider"
 import { putBatchRequestRecord } from "@/utils/batch-request-record"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BATCH_SEPARATOR, BATCH_SEPARATOR_LINE_PATTERN } from "@/utils/constants/prompt"
 import { BATCH_TIMEOUT_PER_CHAR_MS, MAX_BATCH_EXTRA_TIMEOUT_MS } from "@/utils/constants/translate"
-import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { Sha256Hex } from "@/utils/hash"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
-import { withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
-import { requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { createLogger } from "@/utils/logging/logger"
-import { getSubtitlesTranslatePrompt } from "@/utils/prompts/subtitles"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
 import { BatchQueue } from "@/utils/request/batch-queue"
 import { CancelledScopeRegistry, isTranslationCancelledError } from "@/utils/request/cancellation"
-import { RequestQueue, RequestQueueTimeoutError } from "@/utils/request/request-queue"
-import { runStreamTextInBackground } from "./background-stream"
+import { RequestQueue } from "@/utils/request/request-queue"
 import { ensureInitializedConfig } from "./config"
 
 const log = createLogger("background/translation-queues")
 
 type QueuedTranslationProvider = ProviderConfig | SerializableProviderRef
 
-type QueuedTranslationRouting =
-  | { provider: QueuedTranslationProvider; hostedFeature: HostedAiTextStreamRoute }
-  | {
-      provider: ProviderConfig | Extract<SerializableProviderRef, { kind: "local" }>
-      hostedFeature?: undefined
-    }
+type QueuedTranslationRouting = { provider: QueuedTranslationProvider }
 
 export function getQueuedTranslationRouting(
   request: ProviderRequestRouting,
 ): QueuedTranslationRouting {
-  if (request.providerRef.kind === "local" && request.hostedFeature === undefined) {
-    return { provider: request.providerRef }
-  }
-  return {
-    provider: request.providerRef,
-    hostedFeature: requireHostedFeature(request.hostedFeature),
-  }
+  return { provider: request.providerRef }
 }
 
 function isSerializedPageProvider(
   provider: QueuedTranslationProvider,
 ): provider is SerializableProviderRef {
-  return "kind" in provider && (provider.kind === "local" || provider.kind === "system")
+  return "kind" in provider
 }
 
 export function getLocalProviderConfig(provider: QueuedTranslationProvider): ProviderConfig | null {
@@ -70,11 +52,7 @@ export function getLocalProviderConfig(provider: QueuedTranslationProvider): Pro
  */
 function getQueuedProviderBatchKey(provider: QueuedTranslationProvider): string {
   const local = getLocalProviderConfig(provider)
-  if (local) {
-    return local.id
-  }
-  const system = provider as Extract<SerializableProviderRef, { kind: "system" }>
-  return `${system.providerId}:${system.reasoning ?? ""}`
+  return local ? local.id : ""
 }
 
 async function executeQueuedTranslation<TContext>(
@@ -88,54 +66,15 @@ async function executeQueuedTranslation<TContext>(
     textFormat?: import("@/types/config/translate").TranslationTextFormat
     preserveLineBreaks?: boolean
     signal?: AbortSignal
-    hostedRequestId?: string
     glossaryTerms?: readonly MatchedTerm[]
   } = {},
 ): Promise<string> {
-  const { provider, hostedFeature } = routing
+  const { provider } = routing
   const local = getLocalProviderConfig(provider)
-  if (local) {
-    return executeTranslate(text, langConfig, local, promptResolver, options)
+  if (!local) {
+    throw new Error("No provider config for a queued translation request")
   }
-
-  const system = provider as Extract<SerializableProviderRef, { kind: "system" }>
-  if (!options.hostedRequestId) {
-    throw new Error("Hosted page translation requires a stable requestId")
-  }
-  const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode]
-  const { systemPrompt, prompt } = await promptResolver(targetLangName, text, {
-    isBatch: options.isBatch,
-    context: options.context,
-    glossaryTerms: options.glossaryTerms,
-  })
-  const result = await runStreamTextInBackground(
-    {
-      providerKind: "system",
-      providerId: system.providerId,
-      builtInAiReasoning: system.reasoning,
-      requestId: options.hostedRequestId,
-      hostedFeature: requireHostedFeature(hostedFeature),
-      instructions: systemPrompt,
-      prompt,
-    },
-    { signal: options.signal },
-  )
-  return result.output.trim()
-}
-
-/**
- * Rethrows a queued Built-in AI request's timeout tagged with the id its attempts shared.
- * The call tags its own failures; a timeout is the one the queue raises for the request
- * itself. Nothing else is tagged here: an error the queue fails its whole backlog with is
- * one object handed to every task, raised by whichever provider's task failed, so it is
- * not this request's to name.
- */
-function rethrowWithHostedRequestId(hostedRequestId: string | undefined) {
-  return (error: unknown): never => {
-    throw hostedRequestId !== undefined && error instanceof RequestQueueTimeoutError
-      ? withBuiltInAiRequestId(error, hostedRequestId)
-      : error
-  }
+  return executeTranslate(text, langConfig, local, promptResolver, options)
 }
 
 export function parseBatchResult(result: string): string[] {
@@ -254,7 +193,6 @@ export async function executeBatchTranslation<TContext>(
   dataList: TranslateBatchData<TContext>[],
   promptResolver: PromptResolver<TContext>,
   signal?: AbortSignal,
-  hostedRequestId?: string,
 ): Promise<string[]> {
   const { langConfig, context } = dataList[0]!
   const texts = dataList.map((d) => d.text)
@@ -269,7 +207,6 @@ export async function executeBatchTranslation<TContext>(
       isBatch: true,
       context,
       signal,
-      hostedRequestId,
       glossaryTerms: mergeBatchGlossaryTerms(dataList),
     },
   )
@@ -359,7 +296,6 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
       return Sha256Hex(
         `${data.langConfig.sourceCode}-${data.langConfig.targetCode}-${getQueuedProviderBatchKey(data.provider)}`,
         data.context ? JSON.stringify(data.context) : "",
-        data.hostedFeature ?? "",
         // Not the terms — the REVISION. The terms differ per paragraph and
         // keying on them would end batching for glossary users; the revision is
         // one global counter that every paragraph of a page carries alike, so
@@ -375,11 +311,6 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
     isScopeCancelled,
     executeBatch: async (dataList, meta) => {
       const { provider } = dataList[0]!
-      // Stable for this RequestQueue task: automatic retries must reuse the
-      // idempotency key because the first hosted response may have been lost.
-      // A BatchQueue retry/fallback invokes this adapter again and gets a new
-      // key for that new real model call.
-      const hostedRequestId = getLocalProviderConfig(provider) ? undefined : getRandomUUID()
       const hash = Sha256Hex(...dataList.map((d) => d.hash))
       const earliestScheduleAt = Math.min(...dataList.map((d) => d.scheduleAt))
       const totalCharacters = dataList.reduce((sum, d) => sum + d.text.length, 0)
@@ -392,21 +323,15 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
             providerConfig: localProvider,
           })
         }
-        // Homogeneous per batch: hostedFeature is part of the batch key.
-        return await executeBatchTranslation(dataList, promptResolver, signal, hostedRequestId)
+        return await executeBatchTranslation(dataList, promptResolver, signal)
       }
 
-      return requestQueue
-        .enqueue(batchThunk, earliestScheduleAt, hash, meta.scopes, {
-          extraTimeoutMs: getBatchExtraTimeoutMs(totalCharacters),
-        })
-        .catch(rethrowWithHostedRequestId(hostedRequestId))
+      return requestQueue.enqueue(batchThunk, earliestScheduleAt, hash, meta.scopes, {
+        extraTimeoutMs: getBatchExtraTimeoutMs(totalCharacters),
+      })
     },
     executeIndividual: async (data) => {
       const { text, langConfig, provider, hash, scheduleAt, context, scope, glossaryTerms } = data
-      // This individual fallback is its own model call, but any automatic
-      // retries of its RequestQueue thunk reuse the same idempotency key.
-      const hostedRequestId = getLocalProviderConfig(provider) ? undefined : getRandomUUID()
       const thunk = async (signal?: AbortSignal) => {
         const localProvider = getLocalProviderConfig(provider)
         if (localProvider) {
@@ -415,7 +340,6 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
         return executeQueuedTranslation(text, langConfig, data, promptResolver, {
           context,
           signal,
-          hostedRequestId,
           // The sender's own terms, NOT the batch union: this is one item again.
           // Dropping them here would let a batch that fell back translate
           // without the glossary and then cache that result under a hash taken
@@ -424,9 +348,7 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
           glossaryTerms,
         })
       }
-      return requestQueue
-        .enqueue(thunk, scheduleAt, hash, scope ? [scope] : undefined)
-        .catch(rethrowWithHostedRequestId(hostedRequestId))
+      return requestQueue.enqueue(thunk, scheduleAt, hash, scope ? [scope] : undefined)
     },
     onError: (error, context) => {
       // Turning page translation off cancels its batches on purpose: no failure to keep.
@@ -538,27 +460,51 @@ export function createWebPageTranslationQueues() {
   return { queuesPromise, cancelledScopes }
 }
 
-const selectSubtitlesQueueConfig = (config: Config) => ({
-  requestQueueConfig: config.videoSubtitles.requestQueueConfig,
-  batchQueueConfig: config.videoSubtitles.batchQueueConfig,
-})
-
 /**
- * Create subtitle translation queues and watch their configuration
+ * The subtitle queue.
+ *
+ * Subtitles no longer go through the batch queue: a group of cues is one
+ * request of its own (design §4.3), built by `getSubtitleGroupPrompt` and
+ * streamed back item by item, so there is nothing for the batch queue to pack.
+ * The request queue is still what paces it — rate, capacity, timeout and
+ * retries are the user's subtitle settings, shared with nothing else.
  */
-export function createSubtitlesTranslationQueues() {
-  const queuesPromise = loadQueueSetupConfig("subtitles", selectSubtitlesQueueConfig).then(
-    ({ requestQueueConfig, batchQueueConfig, configSource }) =>
-      createTranslationQueues({
-        requestQueueConfig,
-        batchQueueConfig,
-        promptResolver: getSubtitlesTranslatePrompt,
-        queueName: "subtitles",
-        configSource,
-      }),
-  )
+export function createSubtitlesTranslationQueue(): Promise<RequestQueue> {
+  const queuePromise = loadQueueSetupConfig("subtitles", (config) => ({
+    requestQueueConfig: config.videoSubtitles.requestQueueConfig,
+    batchQueueConfig: config.videoSubtitles.batchQueueConfig,
+  })).then(({ requestQueueConfig, configSource }) => {
+    const queueLog = log.with({ queue: "subtitles" })
+    queueLog.debug("Queue initialized", {
+      rate: requestQueueConfig.rate,
+      capacity: requestQueueConfig.capacity,
+      timeoutMs: requestQueueConfig.timeoutMs,
+      configSource,
+    })
+    if (configSource === "default") {
+      queueLog.error("Queue running on the default config: the user config was unavailable at init")
+    }
 
-  watchQueueConfig("subtitles", queuesPromise, selectSubtitlesQueueConfig)
+    const requestQueue = new RequestQueue({
+      rate: requestQueueConfig.rate,
+      capacity: requestQueueConfig.capacity,
+      timeoutMs: requestQueueConfig.timeoutMs,
+      maxRetries: 2,
+      baseRetryDelayMs: 1_000,
+    })
 
-  return queuesPromise
+    let lastAppliedJson: string | null = null
+    storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (newConfig) => {
+      if (!newConfig) return
+      const selected = newConfig.videoSubtitles.requestQueueConfig
+      const json = JSON.stringify(selected)
+      if (json === lastAppliedJson) return
+      requestQueue.setQueueOptions(selected)
+      lastAppliedJson = json
+    })
+
+    return requestQueue
+  })
+
+  return queuePromise
 }

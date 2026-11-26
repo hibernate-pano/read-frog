@@ -1,5 +1,4 @@
 import { browser } from "#imports"
-import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 
@@ -83,7 +82,7 @@ const RUBY_ANNOTATION_SELECTOR = "rp, rt"
 // selection toolbar and side panel, the annotation layer, and the React hosts
 // of page translation, subtitles and the diagnosis panel. Not by the
 // notranslate class, which pages put on their own text too.
-const READ_FROG_UI_HOST_SELECTOR = `[${PROTECTED_HOST_ATTRIBUTE}], [${ANNOTATION_HOST_ATTRIBUTE}], .${REACT_SHADOW_HOST_CLASS}`
+const READ_FROG_UI_HOST_SELECTOR = `[${PROTECTED_HOST_ATTRIBUTE}], .${REACT_SHADOW_HOST_CLASS}`
 const NON_NEWLINE_WHITESPACE_REGEX = /[^\S\n]+/g
 const LEADING_SPACES_REGEX = /^ +/
 const TRAILING_SPACES_REGEX = / +$/

@@ -1,23 +1,12 @@
-import type { LanguageTag } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
-import { createElement, useCallback, useEffect, useRef } from "react"
-import { BuiltInAiErrorToastDescription } from "@/components/built-in-ai-request-id"
+import { useCallback, useEffect, useRef } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
-import { classifyFailureReason } from "@/utils/analytics-failure-reason"
-import { classifyResolvedProvider, UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { INPUT_REPLACE_REQUEST_TYPE } from "@/utils/constants/input-injector"
-import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { translateTextForInput } from "@/utils/host/translate/translate-variants"
-import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
-import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
-import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 
 const log = createLogger("selection/input-translation")
 
@@ -26,7 +15,6 @@ const TRIGGER_COUNT = 3
 const LAST_CYCLE_SWAPPED_KEY = "read-frog-input-translation-last-cycle-swapped"
 const SPINNER_ID = "read-frog-input-translation-spinner"
 /** Hammering the hotkey must stack one toast, not one per attempt. */
-const HOSTED_UNAVAILABLE_TOAST_ID = "input-translation-hosted-unavailable"
 const FAILED_TOAST_ID = "input-translation-failed"
 
 function getLastCycleSwapped(): boolean {
@@ -138,41 +126,23 @@ function setTextWithUndo(
 }
 
 /**
- * A Built-in AI refusal is a state the user can act on, not a defect: without a word the
- * spinner just appears and disappears and the feature reads as broken. A guest is asked to
- * log in and a spent pool to upgrade, whether the status check refused before the request
- * or the server during it; either can instead switch to machine translation and type the
- * spaces again. Any other hosted denial, and Ultra's spent pool, says so in a toast. So
- * does a Built-in AI call that failed, with its request id for the user to report it by.
+ * A failed run must say why: without a word the spinner just appears and
+ * disappears and the feature reads as broken. The provider's own message is
+ * shown verbatim — a wrong key, a wrong base URL and a rate limit are three
+ * different fixes, and only the provider knows which one it is.
  */
-async function reportInputTranslationFailure(error: unknown): Promise<void> {
-  const prompted = await promptForBuiltInAiRefusal(error, {
-    feature: "inputTranslation",
-    analyticsFeature: ANALYTICS_FEATURE.INPUT_TRANSLATION,
-    trigger: "user",
-  })
-  if (prompted) {
-    return
-  }
+function reportInputTranslationFailure(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error)
-  if (error instanceof HostedAiProviderUnavailableError || getBuiltInAiRefusalKind(error)) {
-    toastManager.add({ type: "error", title: message, id: HOSTED_UNAVAILABLE_TOAST_ID })
-    return
-  }
-  const requestId = getBuiltInAiRequestId(error)
-  if (requestId) {
-    toastManager.add({
-      type: "error",
-      title: i18n.t("translation.inputTranslationFailed"),
-      description: createElement(BuiltInAiErrorToastDescription, { message, requestId }),
-      id: FAILED_TOAST_ID,
-    })
-  }
+  toastManager.add({
+    type: "error",
+    title: i18n.t("translation.inputTranslationFailed"),
+    description: message,
+    id: FAILED_TOAST_ID,
+  })
 }
 
 export function useInputTranslation() {
   const inputTranslationConfig = useAtomValue(configFieldsAtomMap.inputTranslation)
-  const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const spaceTimestampsRef = useRef<number[]>([])
   const isTranslatingRef = useRef(false)
 
@@ -233,34 +203,9 @@ export function useInputTranslation() {
 
       // Store original text to detect if user edited during translation
       const originalText = text
-      const analyticsContext = createFeatureUsageContext(
-        ANALYTICS_FEATURE.INPUT_TRANSLATION,
-        ANALYTICS_SURFACE.INPUT_TRANSLATION,
-      )
-      let providerAnalytics = UNKNOWN_FEATURE_PROVIDER
-      let targetLanguage: LanguageTag | undefined
 
       try {
-        // Capability-resolved so Built-in AI is not reported as unknown.
-        providerAnalytics = classifyResolvedProvider(
-          resolveProviderRefForCapability(
-            "inputTranslation",
-            providersConfig,
-            inputTranslationConfig.providerId,
-          ),
-        )
-        const translatedText = await translateTextForInput(text, fromLang, toLang, (resolved) => {
-          targetLanguage = resolved
-        })
-        if (targetLanguage) {
-          void trackFeatureUsed({
-            ...analyticsContext,
-            ...providerAnalytics,
-            char_count: text.length,
-            target_language: targetLanguage,
-            outcome: "success",
-          })
-        }
+        const translatedText = await translateTextForInput(text, fromLang, toLang)
 
         // Check if element content changed during translation (user input)
         let currentText: string
@@ -277,17 +222,7 @@ export function useInputTranslation() {
           setTextWithUndo(element, translatedText)
         }
       } catch (error) {
-        if (targetLanguage) {
-          void trackFeatureUsed({
-            ...analyticsContext,
-            ...providerAnalytics,
-            char_count: text.length,
-            target_language: targetLanguage,
-            outcome: "failure",
-            failure_reason: classifyFailureReason(error),
-          })
-        }
-        void reportInputTranslationFailure(error)
+        reportInputTranslationFailure(error)
         log.error("Input translation failed", { error })
       } finally {
         hideSpinner()
@@ -298,8 +233,6 @@ export function useInputTranslation() {
       inputTranslationConfig.fromLang,
       inputTranslationConfig.toLang,
       inputTranslationConfig.enableCycle,
-      inputTranslationConfig.providerId,
-      providersConfig,
     ],
   )
 

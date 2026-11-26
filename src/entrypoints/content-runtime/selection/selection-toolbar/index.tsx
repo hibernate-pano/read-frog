@@ -1,19 +1,12 @@
-import type {
-  EbookBridgeSelectionDirection,
-  EbookBridgeSelectionPayload,
-} from "@read-frog/definitions"
 import type { ModalDialogHostController } from "./modal-dialog-host"
 import type { SelectionVerticalBounds } from "./positioning"
 import type { DeferredSelectionOpenDetail } from "@/utils/constants/selection"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
-import { ANALYTICS_SURFACE } from "@/types/analytics"
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 import { configAtom } from "@/utils/atoms/config"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
 import {
   DEFERRED_SELECTION_OPEN_EVENT,
-  EXTERNAL_SELECTION_CLEAR_EVENT,
-  EXTERNAL_SELECTION_OPEN_EVENT,
   MARGIN,
   SELECTION_TOOLBAR_READY_EVENT,
 } from "@/utils/constants/selection"
@@ -21,32 +14,17 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
-import { getEbookNoteOrigin } from "@/utils/note-origin"
-import {
-  getSelectionToolbarItems,
-  hasSelectionToolbarMoreMenu,
-} from "@/utils/selection-toolbar-items"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
-import { useAnnotation } from "../annotation/provider"
-import {
-  ANNOTATE_REVEAL_WIDTH_PX,
-  AnnotateButton,
-  AnnotateReveal,
-  useAnnotateReveal,
-} from "../annotation/toolbar-slot"
 import { buildContextSnapshot, normalizeSelectedText, readSelectionSnapshot } from "../utils"
 import {
   clearSelectionStateAtom,
-  createSelectionSession,
   isSelectionToolbarHiddenUntilReloadAtom,
   isSelectionToolbarOpenAtom,
   setSelectionStateAtom,
 } from "./atoms"
 import { CloseButton, DropEvent } from "./close-button"
 import { createModalDialogHostController } from "./modal-dialog-host"
-import { SelectionToolbarMoreMenu } from "./more-menu"
-import { SelectionToolbarPinnedItems } from "./pinned-items"
 import {
   collectSelectionScrollTargets,
   createSelectionAnchorTracker,
@@ -57,14 +35,7 @@ import {
   SelectionDirection,
   viewportPointToHostPoint,
 } from "./positioning"
-
-const EXTERNAL_SELECTION_DIRECTION_MAP: Record<EbookBridgeSelectionDirection, SelectionDirection> =
-  {
-    "top-left": SelectionDirection.TOP_LEFT,
-    "top-right": SelectionDirection.TOP_RIGHT,
-    "bottom-left": SelectionDirection.BOTTOM_LEFT,
-    "bottom-right": SelectionDirection.BOTTOM_RIGHT,
-  }
+import { TranslateButton } from "./translate-button"
 
 const SELECTION_GUARD_INTERACTIVE_SELECTOR = [
   "button",
@@ -154,9 +125,9 @@ function isNodeInsideSelectionOverlay(
   overlayContainer: HTMLElement | null,
   overlayShadowRoot: ShadowRoot | null,
 ) {
-  // A shadow root nested inside the overlay (a custom action's layout renders
-  // in one) hides its nodes from `contains`, `closest` and the root check, so
-  // each enclosing shadow host is checked in turn.
+  // A shadow root nested inside the overlay hides its nodes from `contains`,
+  // `closest` and the root check, so each enclosing shadow host is checked in
+  // turn.
   let current = node
   while (current) {
     if (isNodeDirectlyInsideSelectionOverlay(current, overlayContainer, overlayShadowRoot)) {
@@ -258,34 +229,12 @@ export function SelectionToolbar() {
     selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
       urlMatchesPattern(window.location.href, pattern),
     )
-  const annotation = useAnnotation()
-  // With nothing pinned the toolbar still shows its "more" menu; with nothing
-  // shown — and the annotation slot off — there is nothing to show.
-  const shownItems = getSelectionToolbarItems(config).filter((item) => item.shown)
-  const hasAnyShownItem = shownItems.length > 0 || annotation.enabled
-  const hasAnyPinnedItem = shownItems.some((item) => item.pinned)
-  const hasMoreMenu = hasSelectionToolbarMoreMenu(config)
+  // The toolbar has exactly one thing to show in this build: translate the
+  // selection. Switched off, there is nothing to show.
+  const hasAnyShownItem = selectionToolbar.features.translate.enabled
   const isSelectionToolbarVisible =
     isSelectionToolbarOpen && selectionToolbar.enabled && !isHiddenOnPage && hasAnyShownItem
-  const reveal = useAnnotateReveal(tooltipRef, isSelectionToolbarVisible)
-  // In annotation mode a selection is annotated where it is made; the toolbar
-  // never opens for it. Selections in text controls have nothing to annotate.
-  const annotateInMode = useEffectEvent(
-    (snapshot: NonNullable<ReturnType<typeof readSelectionSnapshot>>) => {
-      if (!annotation.mode) return false
-      if (!snapshot.textControl) {
-        annotation.annotate(
-          createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
-          ANALYTICS_SURFACE.ANNOTATION_MODE,
-        )
-      }
-      return true
-    },
-  )
   const dropdownOpenRef = useRef(false)
-  // Bumped per external (ebook bridge) selection so the position is re-applied
-  // even when the toolbar is already visible (visibility doesn't flip then).
-  const [externalSelectionTick, setExternalSelectionTick] = useState(0)
 
   const placeHostForSelection = useCallback(
     (ranges: Parameters<ModalDialogHostController["placeForRanges"]>[0]) => {
@@ -370,7 +319,7 @@ export function SelectionToolbar() {
   useLayoutEffect(() => {
     updatePosition({ remeasureSelection: true })
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the dependencies are re-run triggers, not values the effect body reads
-  }, [updatePosition, externalSelectionTick])
+  }, [updatePosition])
 
   useEffect(() => {
     if (!isSelectionToolbarVisible) {
@@ -473,7 +422,6 @@ export function SelectionToolbar() {
         }
 
         if (selectionSnapshot) {
-          if (annotateInMode(selectionSnapshot)) return
           preserveSelectionStateRef.current = false
           // Enter a native modal's top layer before React measures or shows the toolbar.
           placeHostForSelection(selectionSnapshot.ranges)
@@ -554,8 +502,6 @@ export function SelectionToolbar() {
       // roots can stringify blank (and report isCollapsed) while text is
       // selected, so a blank string is checked by reading the selection. Only
       // then: reading each one would walk a long selection on every change.
-      // `type` can't decide it either: Firefox reports "Caret" for text
-      // selected in a text control or a shadow root.
       // https://github.com/mengxi-ream/read-frog/issues/2385
       if (
         !selection ||
@@ -571,7 +517,6 @@ export function SelectionToolbar() {
         selectionBoundsRef.current = null
         selectionScrollTargetsRef.current = []
         // Don't hide toolbar when dropdown is open to prevent unwanted dismissal
-        // (Firefox clears selection when dropdown gains focus)
         if (!dropdownOpenRef.current) setIsSelectionToolbarOpen(false)
       }
     }
@@ -613,69 +558,6 @@ export function SelectionToolbar() {
     return () => window.removeEventListener(DropEvent, handler)
   }, [])
 
-  // External selections (e.g. the readfrog.app ebook reader) relay in-book
-  // selections that never touch this frame's Selection API, so they enter
-  // through CustomEvents and reuse the same state mutations as handleMouseUp
-  useEffect(() => {
-    const handleExternalSelectionOpen = (e: Event) => {
-      const detail = (e as CustomEvent<EbookBridgeSelectionPayload>).detail
-      if (!detail) {
-        return
-      }
-
-      const paragraphs =
-        detail.contextParagraphs.length > 0 ? detail.contextParagraphs : [detail.text]
-
-      preserveSelectionStateRef.current = false
-      setSelectionState({
-        selection: { text: detail.text, ranges: [], anchor: detail.anchor },
-        context: {
-          text: paragraphs.join("\n\n"),
-          paragraphs,
-        },
-        // The book, not the reader page this toolbar runs on.
-        noteOrigin: getEbookNoteOrigin(detail),
-      })
-      selectionDirectionRef.current = EXTERNAL_SELECTION_DIRECTION_MAP[detail.direction]
-      selectionPositionRef.current = detail.anchor
-      selectionAnchorTrackerRef.current = null
-      // The reader sends the selection's box in this frame's viewport.
-      selectionBoundsRef.current = {
-        top: detail.rect.top,
-        bottom: detail.rect.top + detail.rect.height,
-      }
-      selectionScrollTargetsRef.current = []
-      setIsSelectionToolbarOpen(true)
-      // Force a reposition: the toolbar may already be open, in which case the
-      // updatePosition layout effect would not re-run on its own.
-      setExternalSelectionTick((tick) => tick + 1)
-    }
-
-    const handleExternalSelectionClear = () => {
-      // Bridged clears only fire for in-book actions (mousedown, collapsed
-      // selection, page turn) — the same intent as a top-frame mousedown
-      // outside the overlay, so reset the preserve flag like handleMouseDown
-      // does instead of letting a stale flag swallow the dismissal.
-      preserveSelectionStateRef.current = false
-
-      clearSelectionState()
-      selectionPositionRef.current = null
-      selectionAnchorTrackerRef.current = null
-      selectionBoundsRef.current = null
-      selectionScrollTargetsRef.current = []
-      // Don't hide toolbar when dropdown is open to prevent unwanted dismissal
-      if (!dropdownOpenRef.current) setIsSelectionToolbarOpen(false)
-    }
-
-    window.addEventListener(EXTERNAL_SELECTION_OPEN_EVENT, handleExternalSelectionOpen)
-    window.addEventListener(EXTERNAL_SELECTION_CLEAR_EVENT, handleExternalSelectionClear)
-
-    return () => {
-      window.removeEventListener(EXTERNAL_SELECTION_OPEN_EVENT, handleExternalSelectionOpen)
-      window.removeEventListener(EXTERNAL_SELECTION_CLEAR_EVENT, handleExternalSelectionClear)
-    }
-  }, [clearSelectionState, setIsSelectionToolbarOpen, setSelectionState])
-
   return (
     <div
       ref={tooltipContainerRef}
@@ -701,15 +583,10 @@ export function SelectionToolbar() {
               ? "pointer-events-auto opacity-100"
               : "pointer-events-none opacity-0",
           )}
-          onPointerEnter={reveal.cancelClose}
-          onPointerLeave={reveal.scheduleClose}
-          onBlur={reveal.scheduleClose}
-          style={{ transform: reveal.shift ? `translateX(${reveal.shift}px)` : undefined }}
+          style={{ opacity: "var(--rf-selection-opacity, 1)" }}
         >
           {/* The bar is one box: this element carries its border, background
-              and shadow, and when the annotation slot opens it is this box's
-              left edge that moves out, so there is no seam to hide. The
-              toolbar is measured and placed by the buttons alone. */}
+              and shadow. The toolbar is measured and placed by the buttons alone. */}
           <div
             data-slot="selection-toolbar-surface"
             className="relative"
@@ -718,45 +595,16 @@ export function SelectionToolbar() {
             <div
               data-slot="selection-toolbar-chrome"
               aria-hidden
-              className="absolute inset-y-0 right-0 rounded-lg border border-border/50 bg-popover shadow-md transition-[left] duration-150 ease-out"
-              style={{ left: reveal.open ? -ANNOTATE_REVEAL_WIDTH_PX : 0 }}
+              className="absolute inset-0 rounded-lg border border-border/50 bg-popover shadow-md"
             />
-            {annotation.enabled && <AnnotateReveal open={reveal.open} />}
-            {/* Clips the buttons' hover fills to the bar's rounded ends; with
-                the slot open, its left end is no longer the bar's. The close
-                button is positioned against the wrapper above, so it isn't
-                clipped. */}
             <div
               data-slot="selection-toolbar-buttons"
-              className={cn(
-                "relative flex items-center overflow-hidden rounded-lg transition-[border-radius] duration-150 ease-out",
-                reveal.open && "rounded-l-none",
-              )}
+              className="relative flex items-center overflow-hidden rounded-lg"
             >
-              {annotation.enabled && (
-                <>
-                  <AnnotateButton onPointerEnter={reveal.openReveal} />
-                  {/* Only with something after it: annotation can be all the bar has. */}
-                  {(hasAnyPinnedItem || hasMoreMenu) && (
-                    <div className="w-px shrink-0 self-stretch bg-border" />
-                  )}
-                </>
-              )}
-              <div className="no-scrollbar flex max-w-105 items-center overflow-x-auto overflow-y-hidden scroll-driven:scroll-fade-x">
-                <SelectionToolbarPinnedItems />
-              </div>
-              {hasAnyPinnedItem && hasMoreMenu && (
-                <div className="w-px shrink-0 self-stretch bg-border" />
-              )}
-              {hasMoreMenu && <SelectionToolbarMoreMenu />}
+              <TranslateButton />
             </div>
           </div>
-          {/* Outside the surface, which is positioned now, yet as faded as the
-              bar: the wrapper is not positioned, so the button still sits
-              against the toolbar. */}
-          <div style={{ opacity: "var(--rf-selection-opacity, 1)" }}>
-            <CloseButton />
-          </div>
+          <CloseButton />
         </div>
       )}
     </div>

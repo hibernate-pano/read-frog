@@ -7,11 +7,9 @@ import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { sourceTrackAtom, subtitlesSourceAtom, subtitlesStore, translatedTrackAtom } from "../atoms"
-import { getLoadingMessage } from "./subtitles-starter"
 
 export type SubtitlesFetcherFactories = {
   native: () => SubtitlesFetcher
-  ai?: () => SubtitlesFetcher
 }
 
 type SubtitlesSwitchDeps = Pick<AdapterContext, "lifecycle" | "getScheduler"> & {
@@ -46,10 +44,6 @@ export class SubtitlesSwitch {
   // The start a switch is running: a track check waits for its track, and X keeps its player.
   private pendingStart: Promise<boolean> | null = null
 
-  get supportsAiSubtitles(): boolean {
-    return !!this.fetchers.ai
-  }
-
   constructor({
     lifecycle,
     getScheduler,
@@ -69,15 +63,6 @@ export class SubtitlesSwitch {
     this.hasPendingNavigationReset = hasPendingNavigationReset
     this.startTranslation = startTranslation
     this.fetcher = fetchers.native()
-  }
-
-  // From the switch until its start settles, translation included; a refusal or turning off ends it.
-  isAwaitingAiSubtitles(): boolean {
-    return (
-      this.source === SUBTITLES_SOURCE.AI &&
-      !!this.pendingStart &&
-      !!this.getScheduler()?.isActive()
-    )
   }
 
   async handleSourceTrackChanged(): Promise<void> {
@@ -129,26 +114,21 @@ export class SubtitlesSwitch {
     }
   }
 
+  /**
+   * There is one source in this build — the video's own caption track — so a
+   * switch is always the native load; the name stays because callers still say
+   * which source they want.
+   */
   async switchSubtitlesFetcher(
-    next: SubtitlesSource,
+    _next: SubtitlesSource = SUBTITLES_SOURCE.NATIVE,
     options: SubtitlesStartOptions = {},
   ): Promise<void> {
-    const make = this.fetchers[next]
-    if (!make || this.lifecycle.destroyed) {
+    if (this.lifecycle.destroyed) {
       return
     }
 
     const operationId = this.lifecycle.switchGeneration.next()
     this.trackChangeRefreshPromise = null
-
-    if (next !== this.source) {
-      this.fetcher.cleanup()
-      this.source = next
-      subtitlesStore.set(subtitlesSourceAtom, next)
-      this.fetcher = make()
-      this.sourceCache.clearSourceCache()
-      this.session.clearRuntimeSession()
-    }
 
     // Showing first would flash the toggle ON on every captionless video.
     if (options.quiet) {
@@ -166,33 +146,10 @@ export class SubtitlesSwitch {
     this.getScheduler()?.show()
     this.nativeCaptions.hideNativeSubtitles()
 
-    const message = getLoadingMessage(next)
-    if (message) {
-      this.getScheduler()?.setState("loading", { message })
-    }
-
     const start = this.startTranslation(options)
     this.pendingStart = start
-    const succeeded = await start
+    await start
     if (this.pendingStart === start) this.pendingStart = null
-    if (!this.lifecycle.switchGeneration.isCurrent(operationId)) {
-      return
-    }
-    if (!succeeded && next !== SUBTITLES_SOURCE.NATIVE) {
-      this.revertToNativeSource()
-    }
-  }
-
-  private revertToNativeSource() {
-    // A track check that waited on the failed start would lay a session over the native captions.
-    this.lifecycle.switchGeneration.next()
-    this.fetcher.cleanup()
-    this.source = SUBTITLES_SOURCE.NATIVE
-    this.fetcher = this.fetchers.native()
-    subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.NATIVE)
-    this.sourceCache.clearSourceCache()
-    this.session.clearRuntimeSession()
-    this.nativeCaptions.showNativeSubtitles()
   }
 
   private async refreshSourceTrackIfNeeded(): Promise<void> {

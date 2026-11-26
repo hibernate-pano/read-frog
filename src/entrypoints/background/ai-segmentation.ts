@@ -1,5 +1,4 @@
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
-import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { db } from "@/utils/db/dexie/db"
 import { Sha256Hex } from "@/utils/hash"
 import { createLogger } from "@/utils/logging/logger"
@@ -80,12 +79,8 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
   try {
     const segmentedVtt = await generateTextForProviderRef({
       providerRef,
-      // Its own route, not videoSubtitles: segmentation emits a whole WebVTT
-      // block and needs the wider output budget that route reserves.
-      hostedFeature: "videoSubtitlesSegmentation",
       instructions: systemPrompt,
       prompt,
-      requestId: getRandomUUID(),
     })
 
     const result = cleanVttResponse(segmentedVtt)

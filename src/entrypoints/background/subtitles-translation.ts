@@ -1,147 +1,97 @@
 import type { SubtitlePromptContext } from "@/types/content"
+import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { isLLMProviderConfig } from "@/types/config/provider"
 import { normalizeLanguageConfig } from "@/utils/config/languages"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { cleanText } from "@/utils/content/utils"
-import { db } from "@/utils/db/dexie/db"
 import { Sha256Hex } from "@/utils/hash"
-import { executeTranslate } from "@/utils/host/translate/execute-translate"
+import { aiTranslateSubtitleGroup } from "@/utils/host/translate/api/ai-group"
 import { normalizePromptContextValue } from "@/utils/host/translate/translate-text"
-import { onMessage } from "@/utils/message"
-import { getSubtitlesTranslatePrompt } from "@/utils/prompts/subtitles"
-import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
-import { RequestQueue } from "@/utils/request/request-queue"
+import { createLogger } from "@/utils/logging/logger"
+import { onMessage, sendMessage } from "@/utils/message"
+import { getSubtitleGroupPrompt } from "@/utils/prompts/subtitles"
+import {
+  canProviderRefGenerateText,
+  getProviderCacheIdentity,
+} from "@/utils/providers/provider-ref"
 import { getOrGenerateTranslationContextSummary } from "./translation-context-summary"
 import {
-  createSubtitlesTranslationQueues,
+  createSubtitlesTranslationQueue,
+  getBatchExtraTimeoutMs,
   getLocalProviderConfig,
-  shouldUseBatchQueue,
 } from "./translation-queues"
 
-/**
- * Machine translations stand in for lines the AI has not returned yet, one per
- * line as it is about to show: a request every few seconds at most, a few
- * after a seek. Their own queue, as a rate-limit pause on the AI provider's
- * would hold them too, and a late one is worthless: one attempt, no retries.
- */
-function createMachinePlaceholderQueue() {
-  return new RequestQueue({
-    rate: 5,
-    capacity: 10,
-    timeoutMs: 5_000,
-    maxRetries: 0,
-    baseRetryDelayMs: 0,
-    retryPolicy: { decide: () => ({ action: "fail" }) },
-  })
-}
+const log = createLogger("background/subtitles-translation")
 
 /** Register handlers synchronously while queue initialization runs in the background. */
 export function setupSubtitlesTranslationHandlers(): void {
-  const queuesPromise = createSubtitlesTranslationQueues()
-  const machineQueue = createMachinePlaceholderQueue()
+  const queuePromise = createSubtitlesTranslationQueue()
 
-  onMessage("enqueueSubtitlesTranslateRequest", async (message) => {
-    const { requestQueue, batchQueue } = await queuesPromise
-    const {
-      data: {
-        text,
-        langConfig: sentLangConfig,
-        providerRef,
-        scheduleAt,
-        hash,
-        webTitle,
-        webDescription,
-        summary,
-        glossaryTerms,
-        glossaryRevision,
-      },
-    } = message
-    const langConfig = normalizeLanguageConfig(sentLangConfig)
+  onMessage("translateSubtitleGroup", async (message) => {
+    const requestQueue = await queuePromise
+    const { data, sender } = message
 
-    if (hash) {
-      const cached = await db.translationCache.get(hash)
-      if (cached) {
-        return cached.translation
-      }
+    const providerConfig = getLocalProviderConfig(data.providerRef)
+    if (!providerConfig || !isLLMProviderConfig(providerConfig)) {
+      // The content script picks the provider from the subtitle settings, which
+      // only offer promotable ones; a message that gets here is from a stale tab.
+      throw new Error("Subtitle translation needs a provider that can be prompted")
     }
 
-    let result: string
+    const cues = data.cues
+    const requestedIds = new Set(cues.map((cue) => cue.id))
+    const langConfig = normalizeLanguageConfig(data.langConfig)
+    const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode] ?? langConfig.targetCode
     const context: SubtitlePromptContext = {
-      webTitle: normalizePromptContextValue(webTitle),
-      webDescription: normalizePromptContextValue(webDescription),
-      videoSummary: normalizePromptContextValue(summary),
+      webTitle: normalizePromptContextValue(data.webTitle),
+      webDescription: normalizePromptContextValue(data.webDescription),
+      videoSummary: normalizePromptContextValue(data.summary),
     }
 
-    if (shouldUseBatchQueue(providerRef)) {
-      const data = {
-        text,
-        langConfig,
-        provider: providerRef,
-        hostedFeature: "videoSubtitles" as const,
-        hash,
-        scheduleAt,
-        context,
-        // Kept off `context`, which is part of the batch key — see
-        // `mergeBatchGlossaryTerms`.
-        glossaryTerms,
-        glossaryRevision,
-      }
-      result = await batchQueue.enqueue(data)
-    } else {
-      // Unreachable for system refs — shouldUseBatchQueue always batches them —
-      // but it must fail loudly rather than silently mistranslate if that ever
-      // changes, since executeTranslate only understands a local config.
-      const localConfig = getLocalProviderConfig(providerRef)
-      if (!localConfig) {
-        throw new Error("Built-in AI subtitle translation must use the batch queue")
-      }
-      const thunk = (signal?: AbortSignal) =>
-        executeTranslate(text, langConfig, localConfig, getSubtitlesTranslatePrompt, {
-          signal,
-          glossaryTerms,
-        })
-      result = await requestQueue.enqueue(thunk, scheduleAt, hash)
-    }
+    const prompts = getSubtitleGroupPrompt({
+      targetLangName,
+      cues,
+      previousContext: data.previousContext,
+      context,
+      glossaryTerms: data.glossaryTerms,
+    })
 
-    if (result && hash) {
-      await db.translationCache.put({
-        key: hash,
-        translation: result,
-        createdAt: new Date(),
-      })
-    }
-
-    return result
-  })
-
-  onMessage("translateSubtitleWithMachine", async (message) => {
-    const { text, langConfig: sentLangConfig, hash } = message.data
-    const cached = await db.translationCache.get(hash)
-    if (cached) {
-      return cached.translation
-    }
-
-    const langConfig = normalizeLanguageConfig(sentLangConfig)
-    const result = await machineQueue.enqueue(
-      (signal) =>
-        executeTranslate(
-          text,
-          langConfig,
-          DEFAULT_PROVIDER_CONFIG["microsoft-translate"],
-          getSubtitlesTranslatePrompt,
-          { signal },
-        ),
-      Date.now(),
-      hash,
+    // What the queue dedupes on: the same group asked twice while the first is
+    // still in flight must not pay twice. This is NOT the group cache key and
+    // writes nothing — M1's grouped path does not cache (ADR-004).
+    const groupHash = Sha256Hex(
+      getProviderCacheIdentity(data.providerRef),
+      langConfig.sourceCode,
+      langConfig.targetCode,
+      prompts.systemPrompt,
+      prompts.prompt,
+      `glossaryRevision:${data.glossaryRevision ?? 0}`,
     )
 
-    if (result) {
-      await db.translationCache.put({ key: hash, translation: result, createdAt: new Date() })
-    }
-    return result
+    const tabId = sender?.tab?.id
+    const totalCharacters = cues.reduce((sum, cue) => sum + cue.text.length, 0)
+
+    const thunk = (signal?: AbortSignal) =>
+      aiTranslateSubtitleGroup(providerConfig, prompts, requestedIds, {
+        signal,
+        onItems: (items) => {
+          if (tabId === undefined) return
+          // The tab may have navigated away mid-group; its own bookkeeping
+          // discards items for a session it no longer runs.
+          void sendMessage("subtitleGroupItems", { requestId: data.requestId, items }, tabId).catch(
+            (error) => {
+              log.debug("Could not push subtitle items to the tab", { error })
+            },
+          )
+        },
+      })
+
+    return await requestQueue.enqueue(thunk, data.scheduleAt, groupHash, undefined, {
+      extraTimeoutMs: getBatchExtraTimeoutMs(totalCharacters),
+    })
   })
 
   onMessage("getSubtitlesSummary", async (message) => {
-    const { requestQueue } = await queuesPromise
+    const requestQueue = await queuePromise
     const { videoTitle, subtitlesContext, providerRef } = message.data
 
     // Guarded on both sides: the content script should not send this for a
@@ -155,7 +105,6 @@ export function setupSubtitlesTranslationHandlers(): void {
       title: videoTitle,
       textContent: subtitlesContext,
       providerRef,
-      hostedFeature: "videoSubtitles",
       // Deliberately without the title, matching the previous key: a video's
       // transcript identifies it, and including a title that players mutate
       // would miss the cache on every re-render.

@@ -35,6 +35,22 @@ vi.mock("../translation-queues", () => ({
 
 const PARAGRAPH = "Changelog entry that came back untranslated"
 
+const PROVIDER_REF = {
+  kind: "local" as const,
+  config: {
+    id: "openai-compatible-default",
+    name: "OpenAI compatible",
+    enabled: true,
+    provider: "openai-compatible" as const,
+    baseURL: "https://api.example.com/v1",
+    model: {
+      model: "use-custom-model" as const,
+      isCustomModel: true as const,
+      customModel: "my-model",
+    },
+  },
+}
+
 async function translate() {
   const { setupPageTranslationHandlers } = await import("../page-translation")
   setupPageTranslationHandlers()
@@ -42,12 +58,7 @@ async function translate() {
     data: {
       text: PARAGRAPH,
       langConfig: DEFAULT_CONFIG.language,
-      providerRef: {
-        kind: "system",
-        providerId: "read-frog",
-        modelTier: "standard",
-        modelRevision: "1",
-      },
+      providerRef: PROVIDER_REF,
       scheduleAt: 0,
       hash: "hash",
       sessionId: "session",
@@ -91,8 +102,8 @@ describe("page translation verdict logs", () => {
     expect(logs).toEqual([
       logRecord("debug", "The model found no translation needed", {
         text: expect.objectContaining({ preview: PARAGRAPH }),
-        provider: "read-frog",
-        modelTier: "standard",
+        provider: "openai-compatible",
+        model: "my-model",
       }),
     ])
   })

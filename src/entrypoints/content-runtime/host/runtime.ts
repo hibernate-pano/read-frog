@@ -1,4 +1,3 @@
-import type { LanguageTag } from "@read-frog/definitions"
 import type { ContentScriptContext } from "#imports"
 import type { Config } from "@/types/config/config"
 import { storage } from "#imports"
@@ -13,7 +12,6 @@ import { clearEffectiveSiteControlUrl } from "@/utils/site-control"
 import { areSamePageTranslationOrigin } from "@/utils/url"
 import { bindTranslationHubShortcutKey } from "./bind-translation-hub-shortcut"
 import { setupUrlChangeListener } from "./listen"
-import { closePageDiagnosisPanel, togglePageDiagnosisPanel } from "./page-diagnosis"
 import { bindTranslationModeShortcutKey } from "./translation-control/bind-translation-mode-shortcut"
 import { bindTranslationShortcutKey } from "./translation-control/bind-translation-shortcut"
 import { registerNodeTranslationTriggers } from "./translation-control/node-translation"
@@ -35,16 +33,11 @@ export async function bootstrapHostContent(
 
   const preloadConfig =
     initialConfig?.pageTranslation.page.preload ?? DEFAULT_CONFIG.pageTranslation.page.preload
-  let detectedPageLanguage: { url: string; code: LanguageTag | "und" } | undefined
-  let detectionGeneration = 0
-  const manager = new PageTranslationManager(
-    {
-      root: null,
-      rootMargin: `${preloadConfig.margin}px`,
-      threshold: preloadConfig.threshold,
-    },
-    (url) => (detectedPageLanguage?.url === url ? detectedPageLanguage.code : undefined),
-  )
+  const manager = new PageTranslationManager({
+    root: null,
+    rootMargin: `${preloadConfig.margin}px`,
+    threshold: preloadConfig.threshold,
+  })
 
   const cleanupPageTranslationTriggers = manager.registerPageTranslationTriggers()
 
@@ -77,12 +70,7 @@ export async function bootstrapHostContent(
   const cleanupTranslationHubShortcut = await bindTranslationHubShortcutKey()
 
   const detectAndReportPageLanguage = async (url: string) => {
-    const generation = ++detectionGeneration
-    detectedPageLanguage = undefined
     const { detectedCodeOrUnd } = await detectPageLanguageLightweight()
-    if (generation === detectionGeneration && url === window.location.href) {
-      detectedPageLanguage = { url, code: detectedCodeOrUnd }
-    }
     void sendMessage("reportDetectedPageLanguage", { url, detectedCodeOrUnd })
   }
 
@@ -100,8 +88,6 @@ export async function bootstrapHostContent(
 
   const handleUrlChange = async (from: string, to: string) => {
     if (from !== to) {
-      detectionGeneration += 1
-      detectedPageLanguage = undefined
       log.debug("URL changed", { from, to })
       if (manager.isActive) {
         if (areSamePageTranslationOrigin(from, to)) {
@@ -130,10 +116,10 @@ export async function bootstrapHostContent(
 
   // Listen for translation state changes from background
   const cleanupTranslationStateListener = onMessage("askManagerToTogglePageTranslation", (msg) => {
-    const { enabled, analyticsContext } = msg.data
+    const { enabled } = msg.data
     if (enabled === manager.isActive) return
     if (enabled) {
-      void manager.start(window === window.top ? analyticsContext : undefined)
+      void manager.start()
     } else {
       // Invariant: every sender of askManagerToTogglePageTranslation with
       // enabled=false is a user surface (popup button, floating button,
@@ -163,13 +149,6 @@ export async function bootstrapHostContent(
         })
       : () => {}
 
-  // The popup sends this to the top frame only. Frames translate on their own and
-  // keep their own verdicts, so the panel covers the top frame and says so.
-  const cleanupPageDiagnosisListener =
-    window === window.top
-      ? onMessage("togglePageTranslationDiagnostics", () => togglePageDiagnosisPanel())
-      : () => {}
-
   ctx.onInvalidated(() => {
     cleanupUrlListener()
     teardownNodeTranslation()
@@ -181,8 +160,6 @@ export async function bootstrapHostContent(
     cleanupTranslationStateListener()
     cleanupFrameTranslationStateListener()
     cleanupDetectedLanguageRefreshListener()
-    cleanupPageDiagnosisListener()
-    closePageDiagnosisPanel()
     window.removeEventListener("extension:URLChange", handleExtensionUrlChange)
     window.__READ_FROG_HOST_INJECTED__ = false
     clearEffectiveSiteControlUrl()

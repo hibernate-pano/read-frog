@@ -1,11 +1,12 @@
 import { createEnv } from "@t3-oss/env-core"
 import { createExtensionClientEnvSchema, resolveExtensionEnv } from "./shared"
 
-const shouldSkipRequiredProductionEnv = import.meta.env.WXT_SKIP_ENV_VALIDATION === "true"
-const extensionClientEnvSchema = createExtensionClientEnvSchema(
-  import.meta.env.PROD,
-  shouldSkipRequiredProductionEnv,
-)
+/**
+ * The env surface is empty of hosted-service settings: this build needs no
+ * `.env`, no API key of the upstream's and no client id. Everything it talks
+ * to is the user's own endpoint, configured in the options page.
+ */
+const extensionClientEnvSchema = createExtensionClientEnvSchema()
 
 export const env = createEnv({
   clientPrefix: "WXT_",

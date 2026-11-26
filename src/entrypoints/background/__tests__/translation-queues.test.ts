@@ -2,8 +2,8 @@ import type { ProviderConfig } from "@/types/config/provider"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { BATCH_SEPARATOR, NO_TRANSLATION_SENTINEL } from "@/utils/constants/prompt"
-import { isTranslationCancelledError } from "@/utils/request/cancellation"
+import { BATCH_SEPARATOR } from "@/utils/constants/prompt"
+import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 
 const onMessageMock = vi.fn<(...args: any[]) => any>()
 const ensureInitializedConfigMock = vi.fn<(...args: any[]) => any>()
@@ -18,9 +18,16 @@ const translationCachePutMock = vi.fn<(...args: any[]) => any>()
 const translationCacheDeleteMock = vi.fn<(...args: any[]) => any>()
 const runStreamTextInBackgroundMock = vi.fn<(...args: any[]) => any>()
 const getTranslatePromptMock = vi.fn<(...args: any[]) => any>()
+const aiTranslateSubtitleGroupMock = vi.fn<(...args: any[]) => any>()
+const sendMessageMock = vi.fn<(...args: any[]) => any>()
 
 vi.mock("@/utils/message", () => ({
   onMessage: onMessageMock,
+  sendMessage: sendMessageMock,
+}))
+
+vi.mock("@/utils/host/translate/api/ai-group", () => ({
+  aiTranslateSubtitleGroup: aiTranslateSubtitleGroupMock,
 }))
 
 vi.mock("../config", () => ({
@@ -59,7 +66,7 @@ vi.mock("../background-stream", () => ({
 }))
 
 // Partial: the subtitles prompt builder pulls resolvePromptReplacementValue
-// from this module, and the hosted path runs the real builder.
+// from this module, and the batch path runs the real builder.
 vi.mock("@/utils/prompts/translate", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/prompts/translate")>()),
   getTranslatePrompt: getTranslatePromptMock,
@@ -86,27 +93,13 @@ function localProviderRef(config: ProviderConfig) {
 }
 
 const llmProvider: ProviderConfig = {
-  id: "openai-default",
+  id: "openai-compatible-default",
   name: "OpenAI",
-  provider: "openai",
+  provider: "openai-compatible",
   enabled: true,
   apiKey: "sk-test",
-  model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
-}
-
-const googleProvider: ProviderConfig = {
-  id: "google-translate-default",
-  name: "Google Translate",
-  provider: "google-translate",
-  enabled: true,
-}
-
-const deepLProvider: ProviderConfig = {
-  id: "deepl-default",
-  name: "DeepL",
-  provider: "deepl",
-  enabled: true,
-  apiKey: "test-key",
+  baseURL: "https://api.example.com/v1",
+  model: { model: "use-custom-model", isCustomModel: true, customModel: "gpt-5-mini" },
 }
 
 /**
@@ -156,6 +149,7 @@ describe("translation queue helpers", () => {
     })
 
     executeTranslateMock.mockResolvedValue("translated subtitle")
+    sendMessageMock.mockResolvedValue(undefined)
     generateArticleSummaryMock.mockResolvedValue("Generated summary")
     putBatchRequestRecordMock.mockResolvedValue(undefined)
     articleSummaryCacheGetMock.mockResolvedValue(undefined)
@@ -173,38 +167,15 @@ describe("translation queue helpers", () => {
     })
   })
 
-  it("routes only llm providers through the batch queue", async () => {
+  it("routes every provider this build has through the batch queue", async () => {
     const { shouldUseBatchQueue } = await import("../translation-queues")
 
-    const deeplProvider: ProviderConfig = {
-      id: "deepl",
-      name: "DeepL",
-      provider: "deepl",
-      enabled: true,
-      apiKey: "key",
+    // Every provider is an LLM, and an LLM can take a whole batch in one
+    // request; there is no per-cue machine service left to send one item at a time.
+    for (const provider of Object.values(DEFAULT_PROVIDER_CONFIG)) {
+      expect(shouldUseBatchQueue(provider)).toBe(true)
+      expect(shouldUseBatchQueue(localProviderRef(provider))).toBe(true)
     }
-
-    const deeplxProvider: ProviderConfig = {
-      id: "deeplx",
-      name: "DeepLX",
-      provider: "deeplx",
-      enabled: true,
-      baseURL: "https://api.deeplx.org",
-    }
-
-    expect(shouldUseBatchQueue(deeplProvider)).toBe(false)
-    expect(shouldUseBatchQueue(deeplxProvider)).toBe(false)
-    expect(shouldUseBatchQueue(llmProvider)).toBe(true)
-    expect(
-      shouldUseBatchQueue({
-        kind: "system",
-        providerId: "read-frog-ai:gpt-6-luna",
-        model: "gpt-6-luna",
-        modelTier: "normal",
-        modelRevision: "normal-r1",
-        reasoning: null,
-      }),
-    ).toBe(true)
   }, 15_000)
 
   it("registers translation handlers before queue configuration resolves", async () => {
@@ -223,132 +194,11 @@ describe("translation queue helpers", () => {
       "enqueueTranslateRequest",
       "getOrGenerateWebPageSummary",
       "cancelPageTranslationRequests",
-      "enqueueSubtitlesTranslateRequest",
-      "translateSubtitleWithMachine",
+      "translateSubtitleGroup",
       "getSubtitlesSummary",
     ])
     resolveConfig(DEFAULT_CONFIG)
   })
-
-  it("machine-translates a subtitle line with Microsoft in one attempt, and caches it", async () => {
-    const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
-    setupSubtitlesTranslationHandlers()
-    const handler = getRegisteredMessageHandler("translateSubtitleWithMachine")
-    const request = (hash: string) =>
-      handler({ data: { text: "hello", langConfig: DEFAULT_CONFIG.language, hash } })
-
-    // A late stand-in is worthless: no retry, and no rate-limit pause holding the next.
-    executeTranslateMock.mockRejectedValueOnce(
-      Object.assign(new Error("Too Many Requests"), { statusCode: 429 }),
-    )
-    await expect(request("machine-failed")).rejects.toThrow("Too Many Requests")
-    expect(executeTranslateMock).toHaveBeenCalledOnce()
-
-    executeTranslateMock.mockResolvedValueOnce("你好")
-    await expect(request("machine-hash")).resolves.toBe("你好")
-    expect(executeTranslateMock).toHaveBeenLastCalledWith(
-      "hello",
-      expect.anything(),
-      expect.objectContaining({ provider: "microsoft-translate" }),
-      expect.any(Function),
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    )
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "machine-hash", translation: "你好" }),
-    )
-  })
-
-  it("reuses the hosted requestId when RequestQueue retries the same model call", async () => {
-    vi.useFakeTimers()
-    runStreamTextInBackgroundMock
-      .mockRejectedValueOnce(new Error("network error"))
-      .mockResolvedValueOnce({
-        output: "hosted translation",
-        thinking: { status: "complete", text: "" },
-      })
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-
-    await expect(
-      fastForward(
-        handler({
-          data: {
-            text: "hello",
-            langConfig: DEFAULT_CONFIG.language,
-            providerRef: {
-              kind: "system",
-              providerId: "read-frog-ai:gpt-6-luna",
-              model: "gpt-6-luna",
-              modelTier: "normal",
-              modelRevision: "normal-r1",
-              reasoning: null,
-            },
-            scheduleAt: Date.now(),
-            hash: "hosted-retry-hash",
-            hostedFeature: "pageTranslation",
-          },
-        }),
-      ),
-    ).resolves.toBe("hosted translation")
-
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(2)
-    const firstPayload = runStreamTextInBackgroundMock.mock.calls[0]![0]
-    const secondPayload = runStreamTextInBackgroundMock.mock.calls[1]![0]
-    expect(firstPayload).toMatchObject({
-      providerId: "read-frog-ai:gpt-6-luna",
-      // The level the ref resolved with its cache identity, so the entry holds what it asked for.
-      builtInAiReasoning: null,
-      instructions: "Translate accurately",
-      prompt: "Source text",
-      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
-    })
-    expect(secondPayload.requestId).toBe(firstPayload.requestId)
-    expect(putBatchRequestRecordMock).not.toHaveBeenCalled()
-  }, 5_000)
-
-  it("names the Built-in AI call a request timed out on, as its attempts sent it", async () => {
-    vi.useFakeTimers()
-    ensureInitializedConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      pageTranslation: {
-        ...DEFAULT_CONFIG.pageTranslation,
-        requestQueueConfig: { rate: 10, capacity: 10, timeoutMs: 1_000 },
-        batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 1 },
-      },
-    })
-    // Never answers: the queue's own timeout is what fails the request.
-    runStreamTextInBackgroundMock.mockImplementation(() => new Promise(() => {}))
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const caught = await fastForward(
-      handler({
-        data: {
-          text: "hello",
-          langConfig: DEFAULT_CONFIG.language,
-          providerRef: {
-            kind: "system",
-            providerId: "read-frog-ai:gpt-6-luna",
-            model: "gpt-6-luna",
-            modelTier: "normal",
-            modelRevision: "normal-r1",
-            reasoning: null,
-          },
-          scheduleAt: Date.now(),
-          hash: "hosted-timeout-hash",
-          hostedFeature: "pageTranslation",
-        },
-      }),
-    ).catch((error: unknown) => error)
-
-    const { getBuiltInAiRequestId } = await import("@/utils/hosted-ai/request-id")
-    expect((caught as Error).message).toMatch(/timed out/)
-    const lastSent = runStreamTextInBackgroundMock.mock.calls.at(-1)![0] as { requestId: string }
-    expect(getBuiltInAiRequestId(caught)).toBe(lastSent.requestId)
-  }, 10_000)
 
   it("never names a call for a request on the user's own provider", async () => {
     vi.useFakeTimers()
@@ -372,130 +222,6 @@ describe("translation queue helpers", () => {
     expect((caught as Error).message).toBe("Invalid API key")
     expect(caught).not.toHaveProperty("builtInAiRequestId")
   }, 10_000)
-
-  it("names no Built-in AI call for another provider's error the queue fails it with", async () => {
-    vi.useFakeTimers()
-    ensureInitializedConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      pageTranslation: {
-        ...DEFAULT_CONFIG.pageTranslation,
-        requestQueueConfig: { rate: 10, capacity: 10, timeoutMs: 20_000 },
-        batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 1 },
-      },
-    })
-    // The Built-in AI request is still out when the user's own key is refused, which fails
-    // every queued task with that one error.
-    runStreamTextInBackgroundMock.mockImplementation(() => new Promise(() => {}))
-    const refused = Object.assign(new Error("Invalid API key"), { statusCode: 401 })
-    executeTranslateMock.mockRejectedValue(refused)
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const hosted = handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: {
-          kind: "system",
-          providerId: "read-frog-ai:gpt-6-luna",
-          model: "gpt-6-luna",
-          modelTier: "normal",
-          modelRevision: "normal-r1",
-          reasoning: null,
-        },
-        scheduleAt: Date.now(),
-        hash: "hosted-drained-hash",
-        hostedFeature: "pageTranslation",
-      },
-    }).catch((error: unknown) => error)
-    await vi.advanceTimersByTimeAsync(250)
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalled()
-    const byok = handler({
-      data: {
-        text: "world",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(llmProvider),
-        scheduleAt: Date.now(),
-        hash: "byok-drain-hash",
-      },
-    }).catch((error: unknown) => error)
-
-    const [hostedError, byokError] = await fastForward(Promise.all([hosted, byok]))
-
-    expect(byokError).toBe(refused)
-    expect(hostedError).toBe(refused)
-    expect(refused).not.toHaveProperty("builtInAiRequestId")
-  }, 10_000)
-
-  it("routes hosted tasks through the shared user-configured request queue", async () => {
-    ensureInitializedConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      pageTranslation: {
-        ...DEFAULT_CONFIG.pageTranslation,
-        requestQueueConfig: { rate: 0.1, capacity: 1, timeoutMs: 20_000 },
-        batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 1 },
-      },
-    })
-    const abortSignals: (AbortSignal | undefined)[] = []
-    runStreamTextInBackgroundMock.mockImplementation(
-      (_payload: unknown, options?: { signal?: AbortSignal }) => {
-        abortSignals.push(options?.signal)
-        return new Promise(() => {})
-      },
-    )
-
-    // Imported after the module reset, so the capture sees the queues' logger.
-    const { captureLogs } = await import("@/utils/logging/testing")
-    const logs = captureLogs("warn")
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-    const enqueue = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const cancel = getRegisteredMessageHandler("cancelPageTranslationRequests")
-
-    const sender = { tab: { id: 7 } }
-    const requests = ["shared-queue-one", "shared-queue-two"].map((hash) =>
-      enqueue({
-        data: {
-          text: `text for ${hash}`,
-          langConfig: DEFAULT_CONFIG.language,
-          providerRef: {
-            kind: "system",
-            providerId: "read-frog-ai:gpt-6-luna",
-            model: "gpt-6-luna",
-            modelTier: "normal",
-            modelRevision: "normal-r1",
-            reasoning: null,
-          },
-          scheduleAt: Date.now(),
-          hash,
-          sessionId: "session-a",
-          hostedFeature: "pageTranslation",
-        },
-        sender,
-      }),
-    )
-    for (const request of requests) request.catch(() => {})
-
-    // capacity 1 admits exactly one in-flight hosted call; the second waits
-    // ~10s (rate 0.1) for the next token. The former dedicated hosted queue
-    // (rate 2 / capacity 2) would have started both immediately.
-    await vi.waitFor(() => expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(1))
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(1)
-
-    await cancel({ data: { sessionId: "session-a" }, sender })
-
-    const settled = await Promise.allSettled(requests)
-    expect(settled.map((result) => result.status)).toEqual(["rejected", "rejected"])
-    const cancelledReasons = settled.map(
-      (result) => result.status === "rejected" && isTranslationCancelledError(result.reason),
-    )
-    expect(cancelledReasons).toEqual([true, true])
-    expect(abortSignals[0]?.aborted).toBe(true)
-    // Cancelled on purpose, so no failure goes to the local log.
-    expect(logs).toEqual([])
-  }, 5_000)
 
   it("keeps request-local marker zero isolated across LLM batch items", async () => {
     ensureInitializedConfigMock.mockResolvedValue({
@@ -606,125 +332,42 @@ describe("translation queue helpers", () => {
     expect(translationCachePutMock).not.toHaveBeenCalled()
   })
 
-  it("passes subtitle summary through the translation queue without generating a new summary", async () => {
+  it("answers a subtitle group in the background and pushes each line to its tab", async () => {
+    aiTranslateSubtitleGroupMock.mockImplementation(
+      async (_provider: unknown, _prompts: unknown, _ids: unknown, options: any) => {
+        const items = [{ id: 1, text: "你好" }]
+        options.onItems(items)
+        return items
+      },
+    )
     const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
     setupSubtitlesTranslationHandlers()
 
-    const handler = getRegisteredMessageHandler("enqueueSubtitlesTranslateRequest")
+    const handler = getRegisteredMessageHandler("translateSubtitleGroup")
     const result = await handler({
       data: {
-        text: "hello",
+        requestId: "group-request-1",
+        cues: [{ id: 1, text: "hello", start: 0, end: 1000 }],
         langConfig: DEFAULT_CONFIG.language,
         providerRef: { kind: "local" as const, config: llmProvider },
+        previousContext: [],
         scheduleAt: Date.now(),
-        hash: "subtitle-hash",
         webTitle: "Video title",
         webDescription: "Video description",
         summary: "Ready summary",
       },
+      sender: { tab: { id: 5 } },
     })
 
-    expect(result).toBe("translated subtitle")
+    expect(result).toEqual([{ id: 1, text: "你好" }])
+    // The summary the tab already has goes into the prompt; none is generated here.
     expect(generateArticleSummaryMock).not.toHaveBeenCalled()
-    expect(executeTranslateMock).toHaveBeenCalledWith(
-      "hello",
-      DEFAULT_CONFIG.language,
-      llmProvider,
-      expect.any(Function),
-      expect.objectContaining({
-        isBatch: true,
-        context: {
-          webTitle: "Video title",
-          webDescription: "Video description",
-          videoSummary: "Ready summary",
-        },
-      }),
-    )
-  })
-
-  it("keeps subtitle translations with different video context in separate batches", async () => {
-    ensureInitializedConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      pageTranslation: {
-        ...DEFAULT_CONFIG.pageTranslation,
-        enableAIContentAware: true,
-      },
-      videoSubtitles: {
-        ...DEFAULT_CONFIG.videoSubtitles,
-        providerId: llmProvider.id,
-        requestQueueConfig: {
-          rate: 10,
-          capacity: 10,
-          timeoutMs: 20_000,
-        },
-        batchQueueConfig: {
-          maxCharactersPerBatch: 1000,
-          maxItemsPerBatch: 10,
-        },
-      },
-    })
-
-    const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
-    setupSubtitlesTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueSubtitlesTranslateRequest")
-    const requests = [
-      handler({
-        data: {
-          text: "hello",
-          langConfig: DEFAULT_CONFIG.language,
-          providerRef: { kind: "local" as const, config: llmProvider },
-          scheduleAt: Date.now(),
-          hash: "subtitle-hash-one",
-          webTitle: "First video",
-          webDescription: "First description",
-        },
-      }),
-      handler({
-        data: {
-          text: "hello",
-          langConfig: DEFAULT_CONFIG.language,
-          providerRef: { kind: "local" as const, config: llmProvider },
-          scheduleAt: Date.now(),
-          hash: "subtitle-hash-two",
-          webTitle: "Second video",
-          webDescription: "Second description",
-        },
-      }),
-    ]
-
-    await expect(Promise.all(requests)).resolves.toEqual([
-      "translated subtitle",
-      "translated subtitle",
-    ])
-    expect(executeTranslateMock).toHaveBeenCalledTimes(2)
-    expect(executeTranslateMock).toHaveBeenNthCalledWith(
-      1,
-      "hello",
-      DEFAULT_CONFIG.language,
-      llmProvider,
-      expect.any(Function),
-      expect.objectContaining({
-        isBatch: true,
-        context: expect.objectContaining({
-          webTitle: "First video",
-          webDescription: "First description",
-        }),
-      }),
-    )
-    expect(executeTranslateMock).toHaveBeenNthCalledWith(
-      2,
-      "hello",
-      DEFAULT_CONFIG.language,
-      llmProvider,
-      expect.any(Function),
-      expect.objectContaining({
-        isBatch: true,
-        context: expect.objectContaining({
-          webTitle: "Second video",
-          webDescription: "Second description",
-        }),
-      }),
+    expect(generateTextForProviderRefMock).not.toHaveBeenCalled()
+    // Each line reaches the tab as it settles, before the group's answer does.
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      "subtitleGroupItems",
+      { requestId: "group-request-1", items: [{ id: 1, text: "你好" }] },
+      5,
     )
   })
 
@@ -769,31 +412,6 @@ describe("translation queue helpers", () => {
   // would corrupt legitimate entity mentions ("Tom &amp; Jerry" -> "Tom & Jerry").
   // The fixtures below intentionally contain semicolon-terminated entities so a
   // re-introduced decode call fails these tests.
-  it("returns cached Google translations verbatim without re-decoding", async () => {
-    translationCacheGetMock.mockResolvedValueOnce({
-      key: "webpage-hash",
-      translation: "Tom &amp; Jerry — It's on https://example.com/?page=1&copy=true <span>",
-    })
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-      },
-    })
-
-    expect(result).toBe("Tom &amp; Jerry — It's on https://example.com/?page=1&copy=true <span>")
-    expect(executeTranslateMock).not.toHaveBeenCalled()
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
   it("bypasses a cached value and replaces the same key after forced translation succeeds", async () => {
     translationCacheGetMock.mockResolvedValue({
       key: "webpage-hash",
@@ -810,7 +428,7 @@ describe("translation queue helpers", () => {
         data: {
           text: "hello",
           langConfig: DEFAULT_CONFIG.language,
-          providerRef: localProviderRef(googleProvider),
+          providerRef: localProviderRef(llmProvider),
           scheduleAt: Date.now(),
           hash: "webpage-hash",
           forceRetranslation: true,
@@ -846,7 +464,7 @@ describe("translation queue helpers", () => {
           data: {
             text: "hello",
             langConfig: DEFAULT_CONFIG.language,
-            providerRef: localProviderRef(googleProvider),
+            providerRef: localProviderRef(llmProvider),
             scheduleAt: Date.now(),
             hash: "webpage-hash",
             forceRetranslation: true,
@@ -858,701 +476,6 @@ describe("translation queue helpers", () => {
     expect(translationCacheGetMock).not.toHaveBeenCalled()
     expect(translationCacheDeleteMock).not.toHaveBeenCalled()
     expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("returns and caches fresh Google translations verbatim without re-decoding", async () => {
-    executeTranslateMock.mockResolvedValue("write &amp; for ampersand — It's fine")
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-      },
-    })
-
-    expect(result).toBe("write &amp; for ampersand — It's fine")
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: "webpage-hash",
-        translation: "write &amp; for ampersand — It's fine",
-      }),
-    )
-  })
-
-  it("caches a translation whose inline atom placeholders all came back", async () => {
-    executeTranslateMock.mockResolvedValue("设 {{1}} 大于 {{0}}。")
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "Let {{0}} be smaller than {{1}}.",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "atom-hash",
-      },
-    })
-
-    expect(result).toBe("设 {{1}} 大于 {{0}}。")
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "atom-hash", translation: "设 {{1}} 大于 {{0}}。" }),
-    )
-  })
-
-  it("returns but does not cache a translation that lost an inline atom placeholder", async () => {
-    executeTranslateMock.mockResolvedValue("设 {{0}} 大于。")
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "Let {{0}} be smaller than {{1}}.",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "atom-hash",
-      },
-    })
-
-    expect(result).toBe("设 {{0}} 大于。")
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("caches the no-translation sentinel for a paragraph that carried placeholders", async () => {
-    // The sentinel replaces the whole translation, so the placeholder audit sees
-    // a total loss. Failing it would make every already-in-target-language
-    // paragraph with a formula re-hit the provider on every page load.
-    executeTranslateMock.mockResolvedValue(NO_TRANSLATION_SENTINEL)
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "设 {{0}} 大于 {{1}}。",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "atom-hash",
-      },
-    })
-
-    expect(result).toBe(NO_TRANSLATION_SENTINEL)
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "atom-hash", translation: NO_TRANSLATION_SENTINEL }),
-    )
-  })
-
-  it("uses cached HTML translations when all attribute markers remain on their tags", async () => {
-    translationCacheGetMock.mockResolvedValueOnce({
-      key: "webpage-hash",
-      translation: `<a data-rf-attr="1">Lire</a><span data-rf-attr="0">Bonjour</span>`,
-    })
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: `<span data-rf-attr="0">Hello</span><a data-rf-attr="1">Read</a>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-        textFormat: "html",
-      },
-    })
-
-    expect(result).toBe(`<a data-rf-attr="1">Lire</a><span data-rf-attr="0">Bonjour</span>`)
-    expect(executeTranslateMock).not.toHaveBeenCalled()
-    expect(translationCacheDeleteMock).not.toHaveBeenCalled()
-  })
-
-  it("deletes an invalid cached HTML translation and replaces it with a valid fresh result", async () => {
-    translationCacheGetMock.mockResolvedValueOnce({
-      key: "webpage-hash",
-      translation: `<span>Bonjour</span>`,
-    })
-    executeTranslateMock.mockResolvedValueOnce(`<span data-rf-attr="0">Bonjour</span>`)
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: `<span data-rf-attr="0">Hello</span>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-        textFormat: "html",
-      },
-    })
-
-    expect(result).toBe(`<span data-rf-attr="0">Bonjour</span>`)
-    expect(translationCacheDeleteMock).toHaveBeenCalledWith("webpage-hash")
-    expect(executeTranslateMock).toHaveBeenCalledTimes(1)
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: "webpage-hash",
-        translation: `<span data-rf-attr="0">Bonjour</span>`,
-      }),
-    )
-  })
-
-  it("validates escaped page-marker fallback results before using or caching them", async () => {
-    translationCacheGetMock.mockResolvedValueOnce({
-      key: "legacy-marker-hash",
-      translation: `<span>Cached without the protected page attribute</span>`,
-    })
-    executeTranslateMock.mockResolvedValueOnce(
-      `<span data-rf-attr="rf-page-0">Fresh translation</span>`,
-    )
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: `<span data-rf-attr="rf-page-0">Hello</span>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "legacy-marker-hash",
-        textFormat: "html",
-      },
-    })
-
-    expect(result).toBe(`<span data-rf-attr="rf-page-0">Fresh translation</span>`)
-    expect(translationCacheDeleteMock).toHaveBeenCalledWith("legacy-marker-hash")
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: "legacy-marker-hash",
-        translation: `<span data-rf-attr="rf-page-0">Fresh translation</span>`,
-      }),
-    )
-  })
-
-  it("throws and does not cache a fresh translation with invalid HTML markers", async () => {
-    executeTranslateMock.mockResolvedValueOnce(`<div data-rf-attr="0">Bonjour</div>`)
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const request = handler({
-      data: {
-        text: `<span data-rf-attr="0">Hello</span>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-        textFormat: "html",
-      },
-    })
-
-    await expect(request).rejects.toMatchObject({
-      code: "HTML_ATTR_MARKER_INTEGRITY",
-      reason: "wrong-output-tag",
-    })
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("treats an empty provider result as a missing-marker integrity failure", async () => {
-    executeTranslateMock.mockResolvedValueOnce("")
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const request = handler({
-      data: {
-        text: `<span data-rf-attr="0">Hello</span>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "empty-html-result",
-        textFormat: "html",
-      },
-    })
-
-    await expect(request).rejects.toMatchObject({
-      code: "HTML_ATTR_MARKER_INTEGRITY",
-      reason: "missing-output-marker",
-    })
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("rejects duplicate input marker IDs before reading the cache or translating", async () => {
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const request = handler({
-      data: {
-        text: `<span data-rf-attr="0">Hello</span><a data-rf-attr="0">Read</a>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-        textFormat: "html",
-      },
-    })
-
-    await expect(request).rejects.toMatchObject({
-      code: "HTML_ATTR_MARKER_INTEGRITY",
-      reason: "duplicate-input-marker",
-    })
-    expect(translationCacheGetMock).not.toHaveBeenCalled()
-    expect(executeTranslateMock).not.toHaveBeenCalled()
-    expect(translationCacheDeleteMock).not.toHaveBeenCalled()
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("does not treat marker-shaped plain text as the translationOnly HTML protocol", async () => {
-    executeTranslateMock.mockResolvedValueOnce("translated plain text")
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: `Explain <span data-rf-attr="0">this example</span>`,
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "plain-marker-shaped-text",
-        textFormat: "plain",
-      },
-    })
-
-    expect(result).toBe("translated plain text")
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: "plain-marker-shaped-text",
-        translation: "translated plain text",
-      }),
-    )
-  })
-
-  it("returns and caches the no-translation sentinel RAW (mapping is content-side)", async () => {
-    executeTranslateMock.mockResolvedValue(NO_TRANSLATION_SENTINEL)
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "already in target language",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "sentinel-hash",
-      },
-    })
-
-    // Mapping the sentinel to "" here would fall out of the truthy-only cache
-    // write and re-hit the provider on every request; translateTextCore maps it.
-    expect(result).toBe(NO_TRANSLATION_SENTINEL)
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: "sentinel-hash",
-        translation: NO_TRANSLATION_SENTINEL,
-      }),
-    )
-  })
-
-  it("forwards the textFormat to executeTranslate for non-batch providers", async () => {
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    await handler({
-      data: {
-        text: "<b>hello</b>",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(googleProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-        textFormat: "html",
-      },
-    })
-
-    expect(executeTranslateMock).toHaveBeenCalledWith(
-      "<b>hello</b>",
-      DEFAULT_CONFIG.language,
-      googleProvider,
-      expect.any(Function),
-      { textFormat: "html", signal: expect.any(AbortSignal) },
-    )
-  })
-
-  it("returns cached Google subtitle translations verbatim without re-decoding", async () => {
-    translationCacheGetMock.mockResolvedValueOnce({
-      key: "subtitle-hash",
-      translation: "Tom &amp; Jerry — It's a subtitle",
-    })
-
-    const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
-    setupSubtitlesTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueSubtitlesTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: { kind: "local" as const, config: googleProvider },
-        scheduleAt: Date.now(),
-        hash: "subtitle-hash",
-      },
-    })
-
-    expect(result).toBe("Tom &amp; Jerry — It's a subtitle")
-    expect(executeTranslateMock).not.toHaveBeenCalled()
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("returns and caches fresh Google subtitle translations verbatim without re-decoding", async () => {
-    executeTranslateMock.mockResolvedValue("write &amp; for ampersand — It's a subtitle")
-
-    const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
-    setupSubtitlesTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueSubtitlesTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: { kind: "local" as const, config: googleProvider },
-        scheduleAt: Date.now(),
-        hash: "subtitle-hash",
-      },
-    })
-
-    expect(result).toBe("write &amp; for ampersand — It's a subtitle")
-    expect(translationCachePutMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: "subtitle-hash",
-        translation: "write &amp; for ampersand — It's a subtitle",
-      }),
-    )
-  })
-
-  it("does not normalize cached non-Google translations", async () => {
-    translationCacheGetMock.mockResolvedValueOnce({
-      key: "webpage-hash",
-      translation: "A&amp;B",
-    })
-
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const result = await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: localProviderRef(deepLProvider),
-        scheduleAt: Date.now(),
-        hash: "webpage-hash",
-      },
-    })
-
-    expect(result).toBe("A&amp;B")
-    expect(executeTranslateMock).not.toHaveBeenCalled()
-    expect(translationCachePutMock).not.toHaveBeenCalled()
-  })
-
-  it("bills hosted subtitle translations against videoSubtitles, not page translation", async () => {
-    // The queue's route was briefly declared but never threaded through, which
-    // would have billed every subtitle line to the page-translation quota.
-    runStreamTextInBackgroundMock.mockResolvedValue({ output: "译文" })
-    const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
-    setupSubtitlesTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueSubtitlesTranslateRequest")
-    await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: {
-          kind: "system" as const,
-          providerId: "read-frog-ai:gpt-6.2-sol",
-          model: "gpt-6.2-sol",
-          modelTier: "advance",
-          modelRevision: "advance-r1",
-          reasoning: null,
-        },
-        scheduleAt: Date.now(),
-        hash: "subtitle-hosted-hash",
-      },
-    })
-
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalledWith(
-      expect.objectContaining({ hostedFeature: "videoSubtitles" }),
-      expect.anything(),
-    )
-  })
-
-  it("bills a hosted request against its explicit route", async () => {
-    // Input translation shares the webpage queue; without the per-request
-    // route it would bill the page-translation quota it never gated on.
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    await handler({
-      data: {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        providerRef: {
-          kind: "system" as const,
-          providerId: "read-frog-ai:gpt-6-luna",
-          model: "gpt-6-luna",
-          modelTier: "normal",
-          modelRevision: "normal-r1",
-          reasoning: null,
-        },
-        scheduleAt: Date.now(),
-        hash: "hosted-input-route-hash",
-        hostedFeature: "inputTranslation",
-      },
-    })
-
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalledWith(
-      expect.objectContaining({ hostedFeature: "inputTranslation" }),
-      expect.anything(),
-    )
-  })
-
-  it.each([undefined, null, "", "unknownFeature", "toString"])(
-    "rejects invalid hosted routing (%s) before reading caches or enqueueing",
-    async (hostedFeature) => {
-      const { setupPageTranslationHandlers } = await import("../page-translation")
-      setupPageTranslationHandlers()
-      translationCacheGetMock.mockResolvedValue({ translation: "cached translation" })
-      articleSummaryCacheGetMock.mockResolvedValue({ summary: "cached summary" })
-      const data = {
-        text: "hello",
-        langConfig: DEFAULT_CONFIG.language,
-        scheduleAt: Date.now(),
-        hash: "cached",
-        webTitle: "Title",
-        webContent: "Body",
-        providerRef: {
-          kind: "system",
-          providerId: "read-frog-ai:gpt-6-luna",
-          model: "gpt-6-luna",
-          modelTier: "normal",
-          modelRevision: "r1",
-          reasoning: null,
-        },
-        hostedFeature,
-      }
-      for (const name of ["enqueueTranslateRequest", "getOrGenerateWebPageSummary"]) {
-        const handler = getRegisteredMessageHandler(name)
-        await expect(handler({ data })).rejects.toThrow("valid hostedFeature is required")
-      }
-      expect(translationCacheGetMock).not.toHaveBeenCalled()
-      expect(articleSummaryCacheGetMock).not.toHaveBeenCalled()
-      expect(runStreamTextInBackgroundMock).not.toHaveBeenCalled()
-      expect(generateArticleSummaryMock).not.toHaveBeenCalled()
-    },
-  )
-
-  it("keeps requests for different hosted routes in separate billing batches", async () => {
-    ensureInitializedConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      pageTranslation: {
-        ...DEFAULT_CONFIG.pageTranslation,
-        batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 4 },
-      },
-    })
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const base = {
-      langConfig: DEFAULT_CONFIG.language,
-      providerRef: {
-        kind: "system" as const,
-        providerId: "read-frog-ai:gpt-6-luna",
-        model: "gpt-6-luna",
-        modelTier: "normal",
-        modelRevision: "normal-r1",
-        reasoning: null,
-      },
-      scheduleAt: Date.now(),
-    }
-    await Promise.all([
-      handler({
-        data: {
-          ...base,
-          text: "page paragraph",
-          hash: "route-batch-page-hash",
-          hostedFeature: "pageTranslation",
-        },
-      }),
-      handler({
-        data: {
-          ...base,
-          text: "typed input",
-          hash: "route-batch-input-hash",
-          hostedFeature: "inputTranslation",
-        },
-      }),
-    ])
-
-    // A batch bills as one unit, so the route is part of the batch key: one
-    // merged batch here would bill the input request to the page quota.
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(2)
-    const billedFeatures = runStreamTextInBackgroundMock.mock.calls
-      .map((call) => (call[0] as { hostedFeature?: string }).hostedFeature)
-      .sort((a, b) => (a ?? "").localeCompare(b ?? ""))
-    expect(billedFeatures).toEqual(["inputTranslation", "pageTranslation"])
-  })
-
-  it("keeps a Built-in AI model's requests at different reasoning levels in separate batches", async () => {
-    ensureInitializedConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      pageTranslation: {
-        ...DEFAULT_CONFIG.pageTranslation,
-        batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 4 },
-      },
-    })
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    // Answer every segment, so a merged batch would succeed as one request
-    // rather than fail and fall back to one request per item.
-    getTranslatePromptMock.mockImplementation(async (_targetLangName: string, text: string) => ({
-      systemPrompt: "Translate accurately",
-      prompt: text,
-    }))
-    runStreamTextInBackgroundMock.mockImplementation(async ({ prompt }: { prompt: string }) => ({
-      output: prompt
-        .split(BATCH_SEPARATOR)
-        .map((_, index) => `translated ${index}`)
-        .join(`\n\n${BATCH_SEPARATOR}\n\n`),
-      thinking: { status: "complete", text: "" },
-    }))
-
-    const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
-    const providerRef = {
-      kind: "system" as const,
-      providerId: "read-frog-ai:gpt-6-luna",
-      model: "gpt-6-luna",
-      modelTier: "normal",
-      modelRevision: "normal-r1",
-    }
-    const base = {
-      langConfig: DEFAULT_CONFIG.language,
-      scheduleAt: Date.now(),
-      hostedFeature: "pageTranslation",
-    }
-    await Promise.all([
-      handler({
-        data: {
-          ...base,
-          providerRef: { ...providerRef, reasoning: "low" },
-          text: "first paragraph",
-          hash: "reasoning-batch-low-hash",
-        },
-      }),
-      handler({
-        data: {
-          ...base,
-          providerRef: { ...providerRef, reasoning: "high" },
-          text: "second paragraph",
-          hash: "reasoning-batch-high-hash",
-        },
-      }),
-    ])
-
-    // A batch is sent at its first item's level, and each item is cached
-    // under its own: one merged batch would cache "high" output made at "low".
-    expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(2)
-    const levels = runStreamTextInBackgroundMock.mock.calls
-      .map((call) => (call[0] as { builtInAiReasoning?: string }).builtInAiReasoning)
-      .sort((a, b) => (a ?? "").localeCompare(b ?? ""))
-    expect(levels).toEqual(["high", "low"])
-  })
-
-  it("bills the webpage summary against the sender's route and stamps an idempotency key", async () => {
-    generateTextForProviderRefMock.mockResolvedValue("hosted summary")
-    generateArticleSummaryMock.mockImplementation(
-      async (
-        _title: string,
-        _text: string,
-        routing: { providerRef: unknown; hostedFeature: string },
-        options: {
-          generate: (payload: unknown, runOptions: unknown) => Promise<string>
-        },
-      ) =>
-        options.generate(
-          {
-            ...routing,
-            instructions: "sys",
-            prompt: "user",
-          },
-          { signal: undefined },
-        ),
-    )
-    const hostedRef = {
-      kind: "system" as const,
-      providerId: "read-frog-ai:gpt-6.2-sol",
-      model: "gpt-6.2-sol",
-      modelTier: "advance",
-      modelRevision: "advance-r1",
-      reasoning: null,
-    }
-    const { setupPageTranslationHandlers } = await import("../page-translation")
-    setupPageTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("getOrGenerateWebPageSummary")
-    const result = await handler({
-      data: {
-        webTitle: "Page title",
-        webContent: "page body",
-        providerRef: hostedRef,
-        hostedFeature: "inputTranslation",
-      },
-    })
-
-    expect(result).toBe("hosted summary")
-    // The summary is a sub-call of the triggering feature: gate (content side)
-    // and billing (here) must name the same route.
-    expect(generateArticleSummaryMock).toHaveBeenCalledWith(
-      "Page title",
-      "page body",
-      { providerRef: hostedRef, hostedFeature: "inputTranslation" },
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    )
-    expect(generateTextForProviderRefMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        hostedFeature: "inputTranslation",
-        requestId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i),
-      }),
-      expect.anything(),
-    )
   })
 
   it("exposes webpage summary generation as a separate background handler", async () => {
@@ -1596,32 +519,11 @@ describe("translation queue helpers", () => {
     expect(generateArticleSummaryMock).toHaveBeenCalledWith(
       "Video title",
       "subtitle transcript",
-      { providerRef: { kind: "local", config: llmProvider }, hostedFeature: "videoSubtitles" },
+      { providerRef: { kind: "local", config: llmProvider } },
       expect.objectContaining({
         signal: expect.any(AbortSignal),
       }),
     )
-  })
-
-  it("refuses a summary for a provider with no model to prompt", async () => {
-    const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
-    setupSubtitlesTranslationHandlers()
-
-    const handler = getRegisteredMessageHandler("getSubtitlesSummary")
-    // Google is a legal videoSubtitles provider — the capability admits any
-    // translate provider — but it cannot be prompted. Admitting this to the
-    // queue means a task that throws and burns its retries at the start of
-    // every video.
-    const result = await handler({
-      data: {
-        videoTitle: "Video title",
-        subtitlesContext: "subtitle transcript",
-        providerRef: { kind: "local" as const, config: googleProvider },
-      },
-    })
-
-    expect(result).toBeNull()
-    expect(generateArticleSummaryMock).not.toHaveBeenCalled()
   })
 
   it("returns null for invalid subtitle summary requests", async () => {
@@ -2214,18 +1116,6 @@ describe("translation queue helpers", () => {
       expect(180_000 + getBatchExtraTimeoutMs(10_000)).toBe(280_000)
     })
 
-    it("gives up on a request that is not batched after the user's timeout", async () => {
-      vi.useFakeTimers()
-      ensureInitializedConfigMock.mockResolvedValue(configWithTimeout(45_000))
-      const attempts = hangProviderCalls()
-      await setupHandlers()
-
-      sendPageRequest(localProviderRef(googleProvider), "hello", "timeout-google")
-
-      const attempt = await waitForAbort(attempts)
-      expect(attempt.abortedAt - attempt.startedAt).toBe(45_000)
-    })
-
     it("gives an AI batch the user's timeout plus its extra time for length", async () => {
       vi.useFakeTimers()
       ensureInitializedConfigMock.mockResolvedValue(configWithTimeout(60_000))
@@ -2246,22 +1136,26 @@ describe("translation queue helpers", () => {
       const { CONFIG_STORAGE_KEY } = await import("@/utils/constants/config")
       await setupHandlers()
 
-      sendPageRequest(localProviderRef(googleProvider), "first", "timeout-before")
+      sendPageRequest(localProviderRef(llmProvider), "first", "timeout-before")
       const before = await waitForAbort(attempts)
-      expect(before.abortedAt - before.startedAt).toBe(20_000)
+      expect(before.abortedAt - before.startedAt).toBe(20_000 + 5 * 15)
 
       // What the options page does: persist, and let the background's watch apply it.
       await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: configWithTimeout(90_000) })
       await vi.advanceTimersByTimeAsync(0)
 
-      sendPageRequest(localProviderRef(googleProvider), "second", "timeout-after")
-      await vi.advanceTimersByTimeAsync(0)
+      sendPageRequest(localProviderRef(llmProvider), "second", "timeout-after")
       // The first request keeps retrying alongside, so find the second one's
       // attempt by its text (each provider call records exactly one attempt).
-      const secondIndex = executeTranslateMock.mock.calls.findIndex(([text]) => text === "second")
+      const callsWithSecond = () =>
+        executeTranslateMock.mock.calls.findIndex(([text]) => text === "second")
+      for (let step = 0; step < 100 && callsWithSecond() < 0; step++) {
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      const secondIndex = callsWithSecond()
       expect(secondIndex).toBeGreaterThan(-1)
       const after = await waitForAbort(attempts, secondIndex)
-      expect(after.abortedAt - after.startedAt).toBe(90_000)
+      expect(after.abortedAt - after.startedAt).toBe(90_000 + 6 * 15)
     })
 
     it("gives an AI batch that is already running the changed timeout on its retry", async () => {

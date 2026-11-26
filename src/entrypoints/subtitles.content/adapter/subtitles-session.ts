@@ -1,6 +1,5 @@
 import type { AdapterContext } from "./adapter-context"
 import type { SourceSubtitlesCache } from "./source-subtitles-cache"
-import type { BuiltInAiPromptTrigger } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
@@ -9,13 +8,11 @@ import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
 import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
-import { promptForSubtitlesRefusal } from "@/utils/subtitles/built-in-ai-refusal"
 import {
   buildSubtitlesSummaryContextHash,
-  resolveSubtitlesProvider,
   fetchSubtitlesSummary,
   getSubtitlesPassLimits,
-  shouldUseMachinePlaceholder,
+  resolveSubtitlesProvider,
 } from "@/utils/subtitles/processor/translator"
 import { currentTimeMsAtom, sourceLanguageAtom, sourceTrackAtom, subtitlesStore } from "../atoms"
 import { SegmentationPipeline } from "../segmentation-pipeline"
@@ -39,8 +36,6 @@ export class SubtitlesSession {
   sessionVideoId: string | null = null
   segmentationPipeline: SegmentationPipeline | null = null
   translationCoordinator: TranslationCoordinator | null = null
-  // Whether the running translation was asked for or started on its own; analytics only.
-  translationTrigger: BuiltInAiPromptTrigger = "user"
   private subtitlesSummaryContextHash: string | null = null
 
   constructor({ config, lifecycle, getScheduler, getFetcher, sourceCache }: SubtitlesSessionDeps) {
@@ -187,15 +182,6 @@ export class SubtitlesSession {
       onTranslated: (fragments) => scheduler.supplementSubtitles(fragments),
       onStateChange: (state, data) => scheduler.setState(state, data),
       batchLimits: config ? getSubtitlesPassLimits(config) : undefined,
-      machinePlaceholder: !!config && shouldUseMachinePlaceholder(config),
-      onMachineTranslationsDropped: () => scheduler.removeMachineTranslations(),
-      onBuiltInAiRefused: (error) => {
-        promptForSubtitlesRefusal(error, {
-          videoKey: this.config.getVideoId?.() ?? window.location.href,
-          trigger: this.translationTrigger,
-          retry: () => this.translationCoordinator?.retryFailed(),
-        })
-      },
     })
     this.translationCoordinator.start(videoContext)
     // The hash and the summary must share one ref — the promptable one — or

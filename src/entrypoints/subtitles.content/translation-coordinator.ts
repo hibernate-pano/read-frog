@@ -1,28 +1,28 @@
 import type { SegmentationPipeline } from "./segmentation-pipeline"
 import type { Config } from "@/types/config/config"
 import type { BatchQueueConfig } from "@/types/config/translate"
+import type { SubtitleGroupItem } from "@/types/subtitles-group"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
+import { getLocalConfig } from "@/utils/config/storage"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   FAILED_BATCH_RETRY_MS,
-  MACHINE_PLACEHOLDER_LEAD_MS,
   SEEK_SETTLE_MS,
+  SUBTITLE_GROUP_CONTEXT_WINDOW,
+  SUBTITLE_GROUP_MAX_FAILURES,
   TRANSLATE_LOOK_AHEAD_MS,
 } from "@/utils/constants/subtitles"
 import { DEFAULT_BATCH_CONFIG } from "@/utils/constants/translate"
-import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
-import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { createLogger } from "@/utils/logging/logger"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
+import { translateSubtitleGroup } from "@/utils/subtitles/processor/group-translator"
 import {
   getSubtitlesPassLimits,
-  shouldUseMachinePlaceholder,
-  translateSubtitles,
-  translateSubtitleWithMachine,
+  resolveSubtitlesProvider,
 } from "@/utils/subtitles/processor/translator"
 import { adPlayingAtom, subtitlesStore } from "./atoms"
 
@@ -35,24 +35,20 @@ export interface TranslationCoordinatorOptions {
   segmentationPipeline: SegmentationPipeline | null
   onTranslated: (fragments: SubtitlesFragment[]) => void
   onStateChange: (state: SubtitlesState, data?: Omit<StateData, "state">) => void
-  /** Limits for one pass (see `getSubtitlesPassLimits`); kept current from config while running. */
+  /** Limits for one group (see `getSubtitlesPassLimits`); kept current from config while running. */
   batchLimits?: BatchQueueConfig
-  /**
-   * Whether a line about to show without its translation gets a machine one meanwhile (see
-   * `shouldUseMachinePlaceholder`). Kept current from config while running.
-   */
-  machinePlaceholder?: boolean
-  /** Translation holds: every machine translation goes, the one on screen included. */
-  onMachineTranslationsDropped?: () => void
-  /** Built-in AI refused a cue batch, a guest or a spent pool: translation holds (`hold`). */
-  onBuiltInAiRefused?: (error: unknown) => void
 }
 
 function fragmentIdentity(fragment: Pick<SubtitlesFragment, "end" | "text">): string {
   return `${fragment.end}\0${fragment.text}`
 }
 
-/** Leading cues that fit the limits; always at least one, so an oversized cue still goes. */
+/**
+ * Leading cues that fit the limits; always at least one, so an oversized cue
+ * still goes. The cut itself is deliberately unchanged (ADR-004): what M1
+ * changed is what happens to a group once it is cut — one request for the whole
+ * group instead of one per cue.
+ */
 function takeBatch(pending: SubtitlesFragment[], limits: BatchQueueConfig): SubtitlesFragment[] {
   const batch: SubtitlesFragment[] = []
   let characters = 0
@@ -66,41 +62,52 @@ function takeBatch(pending: SubtitlesFragment[], limits: BatchQueueConfig): Subt
 }
 
 /**
- * Every batch after would fail the same way: Built-in AI refused, or the error is one no
- * retry gets past — an access denial, a wrong key, an empty balance, no permission, a
+ * Every group after would fail the same way: the error is one no retry gets
+ * past — an access denial, a wrong key, an empty balance, no permission, a
  * wrong model (`isPermanentRequestError`).
  */
-function failsEveryBatch(error: unknown): boolean {
-  return getBuiltInAiRefusalKind(error) !== null || isPermanentRequestError(error)
+function failsEveryGroup(error: unknown): boolean {
+  return isPermanentRequestError(error)
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function groupKey(group: readonly SubtitlesFragment[]): string {
+  return `${group[0]?.start ?? 0}:${group.at(-1)?.start ?? 0}`
+}
+
 export class TranslationCoordinator {
   /** Starts sent to the provider and not back yet. */
   private translatingStarts = new Set<number>()
   private translatedStarts = new Set<number>()
-  /** Starts a machine translation was asked for: once a line. */
-  private machineStarts = new Set<number>()
   /** Identity of the cue (end+text) associated with a booked start. */
   private knownIdentities = new Map<number, string>()
   /**
-   * Cues that failed since a batch last came back, with the error, and whether they still
-   * wait out their 10 s: see `handleFailedBatch`. A batch coming back clears them all.
+   * Cues that failed since a group last came back, with the error, and whether
+   * they still wait out their 10 s: see `handleFailedGroup`. A group coming back
+   * clears them all.
    */
   private failedCues = new Map<number, { error: unknown; waiting: boolean }>()
+  /**
+   * How many times one group has failed in a row. At
+   * `SUBTITLE_GROUP_MAX_FAILURES` its cues are given up on: they show the
+   * original text and are not asked for again, instead of every cue on screen
+   * reporting an error for the whole video.
+   */
+  private groupFailures = new Map<string, number>()
+  /** The previous group's tail: read-only context for the next request. */
+  private previousGroupTail: SubtitlesFragment[] = []
   /** Set by `hold`: nothing is sent until `retryFailed`. */
   private held = false
   /** False after stop(); blocks chained ticks and in-flight result application. */
   private active = false
-  /** Bumped on stop() so in-flight batches cannot apply after stop/start. */
+  /** Bumped on stop() so in-flight groups cannot apply after stop/start. */
   private runId = 0
   private lastEmittedState: SubtitlesState = "idle"
   /** The error last shown for a failed cue: another cue's error replaces it. */
   private lastEmittedMessage: string | undefined
-  private lastEmittedRequestId: string | undefined
   private videoContext: SubtitlesVideoContext = { videoTitle: "", subtitlesTextContent: "" }
   private listenersAttached = false
   /** Pending while a seek settles: see `handleSeeking`. */
@@ -112,23 +119,17 @@ export class TranslationCoordinator {
   private segmentationPipeline: SegmentationPipeline | null
   private onTranslated: (fragments: SubtitlesFragment[]) => void
   private onStateChange: (state: SubtitlesState, data?: Omit<StateData, "state">) => void
-  private onMachineTranslationsDropped: (() => void) | undefined
-  private onBuiltInAiRefused: ((error: unknown) => void) | undefined
   private batchLimits: BatchQueueConfig
-  private machinePlaceholder: boolean
   private unwatchConfig: (() => void) | null = null
 
   constructor(options: TranslationCoordinatorOptions) {
     this.batchLimits = options.batchLimits ?? DEFAULT_BATCH_CONFIG
-    this.machinePlaceholder = options.machinePlaceholder ?? false
     this.getFragments = options.getFragments
     this.getVideoElement = options.getVideoElement
     this.getCurrentState = options.getCurrentState
     this.segmentationPipeline = options.segmentationPipeline
     this.onTranslated = options.onTranslated
     this.onStateChange = options.onStateChange
-    this.onMachineTranslationsDropped = options.onMachineTranslationsDropped
-    this.onBuiltInAiRefused = options.onBuiltInAiRefused
   }
 
   start(videoContext?: SubtitlesVideoContext) {
@@ -155,7 +156,6 @@ export class TranslationCoordinator {
     this.runId += 1
     // What was on its way is void now (runId): a subsequent start() asks again.
     this.translatingStarts.clear()
-    this.machineStarts.clear()
     this.detachVideoListeners()
     this.unwatchProviderSettings()
     this.segmentationPipeline?.stop()
@@ -174,28 +174,27 @@ export class TranslationCoordinator {
     this.unwatchProviderSettings()
     this.translatingStarts.clear()
     this.translatedStarts.clear()
-    this.machineStarts.clear()
     this.knownIdentities.clear()
     this.failedCues.clear()
+    this.groupFailures.clear()
+    this.previousGroupTail = []
     this.held = false
     this.lastEmittedState = "idle"
     this.videoContext = { videoTitle: "", subtitlesTextContent: "" }
   }
 
   /**
-   * Batch limits and Microsoft stand-ins as `config` has them. The watcher below keeps them
-   * current while running; a session resumed after subtitles were off passes the config it
-   * resumes with, as a change made in between reached no watcher.
+   * Group limits as `config` has them. The watcher below keeps them current
+   * while running; a session resumed after subtitles were off passes the config
+   * it resumes with, as a change made in between reached no watcher.
    */
   applyConfig(config: Config) {
     this.batchLimits = getSubtitlesPassLimits(config)
-    this.machinePlaceholder = shouldUseMachinePlaceholder(config)
   }
 
   /**
-   * Settings apply mid-video, as they already do for the background queue. A new provider
-   * also lifts a hold, such as one on every cue Built-in AI refused: the reader may have
-   * switched just for them.
+   * Settings apply mid-video, as they already do for the background queue. A new
+   * provider also lifts a hold: the reader may have switched just for it.
    */
   private watchProviderSettings() {
     if (this.unwatchConfig) return
@@ -244,8 +243,8 @@ export class TranslationCoordinator {
   }
 
   /**
-   * Log in, Upgrade, or fixing a key all happen in another tab, and nothing tells this one
-   * when the reader has done it there: coming back is the cue to try the held cues again.
+   * Fixing a key happens in another tab, and nothing tells this one when the
+   * reader has done it there: coming back is the cue to try the held cues again.
    * Still failing, they hold again, and the video isn't asked about twice.
    */
   private handleVisibilityChange = () => {
@@ -267,6 +266,7 @@ export class TranslationCoordinator {
    */
   retryFailed() {
     this.clearFailed()
+    this.groupFailures.clear()
     this.requestTick()
   }
 
@@ -292,7 +292,6 @@ export class TranslationCoordinator {
     this.knownIdentities.delete(start)
     this.translatingStarts.delete(start)
     this.translatedStarts.delete(start)
-    this.machineStarts.delete(start)
     this.failedCues.delete(start)
   }
 
@@ -340,20 +339,17 @@ export class TranslationCoordinator {
       this.segmentationPipeline.restart()
     }
 
-    this.sendNearbyBatches(currentTimeMs, fragments, video.playbackRate)
-    if (this.machinePlaceholder) {
-      this.sendMachineTranslations(currentTimeMs, fragments, video.playbackRate)
-    }
+    this.sendNearbyGroups(currentTimeMs, fragments, video.playbackRate)
   }
 
   /**
-   * Every untranslated cue in the look-ahead window goes now, in full batches, and the
+   * Every untranslated cue in the look-ahead window goes now, in full groups, and the
    * queue paces them: once a seek settles the new place is asked for at once, whatever the
-   * old one still waits on. The window decides when to request, not how much — a batch takes
+   * old one still waits on. The window decides when to request, not how much — a group takes
    * the cues after the window too, as topping up only the cues that just scrolled into it
    * sent one line per request during playback. A failed cue waits out its 10 s first.
    */
-  private sendNearbyBatches(
+  private sendNearbyGroups(
     currentTimeMs: number,
     fragments: SubtitlesFragment[],
     playbackRate: number | undefined,
@@ -368,75 +364,175 @@ export class TranslationCoordinator {
     )
 
     while (pending.length > 0 && pending[0]!.start <= windowEndMs) {
-      const batch = takeBatch(pending, this.batchLimits)
-      pending.splice(0, batch.length)
-      void this.translateBatch(batch)
+      const group = takeBatch(pending, this.batchLimits)
+      pending.splice(0, group.length)
+      void this.translateGroup(group)
     }
   }
 
-  private async translateBatch(batch: SubtitlesFragment[]) {
+  /**
+   * One group of cues, one request (design §4.3).
+   *
+   * The ids are the cues' positions in the live fragment list, which makes them
+   * unique across the video and lets one answer be matched back exactly. Items
+   * are applied as they stream in — the first line renders while the rest of
+   * the group is still being written — and each one is checked against the
+   * current cue before it lands, so a recut cannot take another line's answer.
+   */
+  private async translateGroup(group: SubtitlesFragment[]) {
     const runId = this.runId
-    batch.forEach((f) => {
-      this.translatingStarts.add(f.start)
-      this.rememberIdentity(f)
+    const previousContext = this.previousGroupTail
+    this.previousGroupTail = group.slice(-SUBTITLE_GROUP_CONTEXT_WINDOW)
+    const key = groupKey(group)
+
+    group.forEach((fragment) => {
+      this.translatingStarts.add(fragment.start)
+      this.rememberIdentity(fragment)
     })
 
     try {
-      const failures: { lines: SubtitlesFragment[]; error: Error }[] = []
-      const translated = await translateSubtitles(
-        batch,
-        this.videoContext,
-        undefined,
-        (lines, error) => {
-          failures.push({ lines, error })
-        },
-      )
+      const config = await getLocalConfig()
+      if (!config) {
+        this.handleGroupFailure(group, key, new Error("No configuration loaded"))
+        return
+      }
+      const resolution = await resolveSubtitlesProvider(config, "lineTranslation")
+      if (resolution.status !== "ok") {
+        // Nothing to prompt: the same verdict for every group after, so hold
+        // rather than ask again per group.
+        if (!this.held) {
+          this.hold(
+            new Error(
+              resolution.status === "none"
+                ? "No subtitle provider is selected"
+                : "The subtitle provider cannot be prompted",
+            ),
+          )
+        }
+        return
+      }
       if (!this.isCurrentRun(runId)) return
 
-      // The provider works: the failed cues go again at once (the tick below).
-      this.failedCues.clear()
-      // Only accept results whose cue identity still matches the current fragment list.
-      const failedStarts = new Set(failures.flatMap(({ lines }) => lines.map((f) => f.start)))
-      const stillValid = this.filterIdentityValid(translated).filter(
-        (f) => !failedStarts.has(f.start),
+      const indexByStart = new Map(
+        this.getFragments().map((fragment, index) => [fragment.start, index]),
       )
-      stillValid.forEach((f) => this.translatedStarts.add(f.start))
-      this.onTranslated(stillValid)
-      // Lines that failed while the rest came back have failed all the same.
-      failures.forEach(({ lines, error }) => this.handleFailedBatch(lines, error))
+      const byId = new Map<number, SubtitlesFragment>()
+      const idByStart = new Map<number, number>()
+      const cues: SubtitleGroupItem[] = group.map((fragment) => {
+        // 1-based, so id 0 never appears in an answer.
+        const id = (indexByStart.get(fragment.start) ?? 0) + 1
+        byId.set(id, fragment)
+        idByStart.set(fragment.start, id)
+        return { id, text: fragment.text }
+      })
+      const contextCues: SubtitleGroupItem[] = previousContext.map((fragment) => ({
+        id: (indexByStart.get(fragment.start) ?? 0) + 1,
+        text: fragment.text,
+      }))
+
+      const items = await translateSubtitleGroup({
+        cues,
+        previousContext: contextCues,
+        videoContext: this.videoContext,
+        config,
+        providerRef: resolution.ref,
+        onItems: (streamed) => {
+          if (!this.isCurrentRun(runId)) return
+          this.applyGroupItems(streamed, byId)
+        },
+      })
+      if (!this.isCurrentRun(runId)) return
+
+      this.failedCues.clear()
+      this.groupFailures.delete(key)
+
+      const answered = new Set(items.map((item) => item.id))
+      const missing = group.filter((fragment) => {
+        const id = idByStart.get(fragment.start)
+        return id === undefined || !answered.has(id)
+      })
+      if (missing.length > 0) {
+        // Lines the model skipped even after the retry: they failed, and go
+        // again with the next pass rather than sitting blank forever.
+        this.handleFailedGroup(
+          missing,
+          new Error(`No translation came back for ${missing.length} line(s)`),
+        )
+      }
     } catch (error) {
       if (!this.isCurrentRun(runId)) return
-      this.handleFailedBatch(batch, error)
+      this.handleGroupFailure(group, key, error)
     } finally {
-      // Only the current generation may touch the bookkeeping or chain another tick.
       if (this.isCurrentRun(runId)) {
-        this.releaseBatch(batch)
+        this.releaseGroup(group)
         // Sooner than the next timeupdate, which a paused video never sends: the cue on
-        // screen may be resolved now, or have failed, and after a batch that came back, the
+        // screen may be resolved now, or have failed, and after a group that came back, the
         // failed cues go again.
         this.requestTick()
       }
     }
   }
 
+  /** Land the streamed items on their cues, if the cues are still the ones that were sent. */
+  private applyGroupItems(
+    items: readonly SubtitleGroupItem[],
+    byId: Map<number, SubtitlesFragment>,
+  ) {
+    const translated: SubtitlesFragment[] = []
+    for (const item of items) {
+      const fragment = byId.get(item.id)
+      if (!fragment) continue
+      if (this.filterIdentityValid([fragment]).length === 0) continue
+      if (this.translatedStarts.has(fragment.start)) continue
+      translated.push({ ...fragment, translation: item.text })
+    }
+    if (translated.length === 0) return
+    translated.forEach((fragment) => this.translatedStarts.add(fragment.start))
+    this.onTranslated(translated)
+  }
+
   /**
-   * A failed batch's cues go again 10 s on, or as soon as another batch comes back, so a
-   * provider that is down is asked every 10 s rather than in a loop. Meanwhile a failed cue
-   * on screen shows the error in place of the captions (`updateLoadingStateAt`), and a batch
-   * coming back takes it down. An error every batch after would repeat holds translation at
-   * once instead (`hold`).
+   * A group that failed: its cues go again 10 s on, or as soon as another group
+   * comes back, so a provider that is down is asked every 10 s rather than in a
+   * loop. After `SUBTITLE_GROUP_MAX_FAILURES` failures in a row the group is
+   * given up on — its cues keep the original text on screen and are not asked
+   * for again, which is what a line with no translation has always looked like.
+   * An error every group after would repeat holds translation at once instead
+   * (`hold`).
    */
-  private handleFailedBatch(batch: SubtitlesFragment[], error: unknown) {
-    if (failsEveryBatch(error)) {
+  private handleGroupFailure(group: SubtitlesFragment[], key: string, error: unknown) {
+    if (failsEveryGroup(error)) {
       if (!this.held) {
         this.hold(error)
       }
       return
     }
-    // A cue recut while its batch was out is a new one, with nothing failed yet.
-    const failures = this.filterIdentityValid(batch).map((f) => {
+
+    const failures = (this.groupFailures.get(key) ?? 0) + 1
+    this.groupFailures.set(key, failures)
+    if (failures >= SUBTITLE_GROUP_MAX_FAILURES) {
+      this.groupFailures.delete(key)
+      for (const fragment of this.filterIdentityValid(group)) {
+        // Resolved with no translation: the source track already carries the
+        // original line, and this stops the group from being asked again.
+        this.translatedStarts.add(fragment.start)
+        this.failedCues.delete(fragment.start)
+      }
+      log.debug("Giving up on a group; its lines keep the original text", {
+        group,
+        error: errorMessage(error),
+      })
+      return
+    }
+
+    this.handleFailedGroup(group, error)
+  }
+
+  private handleFailedGroup(group: SubtitlesFragment[], error: unknown) {
+    // A cue recut while its group was out is a new one, with nothing failed yet.
+    const failures = this.filterIdentityValid(group).map((fragment) => {
       const failure = { error, waiting: true }
-      this.failedCues.set(f.start, failure)
+      this.failedCues.set(fragment.start, failure)
       return failure
     })
     // The timer ends the wait, and the next pass sends them, even if the video is paused by
@@ -450,74 +546,23 @@ export class TranslationCoordinator {
   }
 
   /**
-   * An error every batch after would repeat, such as a spent balance or a wrong key: machine
-   * translations would cover it up for as long as the video plays. So nothing is sent until
-   * the reader retries — back to the tab, or another provider — the machine translations go
-   * at once, and the error stays up in place of the captions. The AI's lines are kept for
-   * when translation goes on.
+   * An error every group after would repeat, such as a spent balance or a wrong key: the
+   * error stays up in place of the captions until the reader retries — back to the tab, or
+   * another provider. The translations already on screen are kept for when it goes on.
    */
   private hold(error: unknown) {
     this.held = true
-    this.machineStarts.clear()
-    this.onMachineTranslationsDropped?.()
     this.lastEmittedState = "error"
     this.lastEmittedMessage = errorMessage(error)
-    this.lastEmittedRequestId = getBuiltInAiRequestId(error)
     this.onStateChange("error", {
       message: this.lastEmittedMessage,
-      requestId: this.lastEmittedRequestId,
       persistent: true,
     })
-    if (getBuiltInAiRefusalKind(error)) {
-      this.onBuiltInAiRefused?.(error)
-    }
   }
 
-  /**
-   * A cue on screen, or about to be, without its translation gets a machine one meanwhile:
-   * once a cue, and only filling the gap — the AI's replaces it (see the scheduler).
-   */
-  private sendMachineTranslations(
-    currentTimeMs: number,
-    fragments: SubtitlesFragment[],
-    playbackRate: number | undefined,
-  ) {
-    const leadEndMs =
-      currentTimeMs + effectiveLookAheadMs(MACHINE_PLACEHOLDER_LEAD_MS, playbackRate)
-    for (const fragment of fragments) {
-      if (fragment.start > leadEndMs) break
-      if (
-        fragment.end <= currentTimeMs ||
-        this.translatedStarts.has(fragment.start) ||
-        this.machineStarts.has(fragment.start)
-      ) {
-        continue
-      }
-      this.machineStarts.add(fragment.start)
-      this.rememberIdentity(fragment)
-      void this.translateWithMachine(fragment)
-    }
-  }
-
-  private async translateWithMachine(fragment: SubtitlesFragment) {
-    const runId = this.runId
-    let translation: string
-    try {
-      translation = await translateSubtitleWithMachine(fragment.text)
-    } catch (error) {
-      // The cue waits for the AI's translation instead.
-      log.debug("Machine translation failed", { error })
-      return
-    }
-    // Late for a hold, which took the machine translations down, or for a recut cue.
-    if (!this.isCurrentRun(runId) || this.held || !translation) return
-    if (this.filterIdentityValid([fragment]).length === 0) return
-    this.onTranslated([{ ...fragment, translation, placeholder: "machine" }])
-  }
-
-  /** Unbooks the batch's cues, unless a recut booked their start for another cue meanwhile. */
-  private releaseBatch(batch: SubtitlesFragment[]) {
-    for (const fragment of batch) {
+  /** Unbooks the group's cues, unless a recut booked their start for another cue meanwhile. */
+  private releaseGroup(group: SubtitlesFragment[]) {
+    for (const fragment of group) {
       if (this.knownIdentities.get(fragment.start) === fragmentIdentity(fragment)) {
         this.translatingStarts.delete(fragment.start)
       }
@@ -549,26 +594,19 @@ export class TranslationCoordinator {
   private updateLoadingStateAt(timeMs: number, fragments: SubtitlesFragment[]) {
     const activeCue = this.findActiveCue(timeMs, fragments)
 
-    // A failed cue shows the error until a batch comes back. Between two cues, the next one
+    // A failed cue shows the error until a group comes back. Between two cues, the next one
     // decides, so the error does not flicker off and on at every gap.
     const cue = activeCue ?? fragments.find((f) => f.start > timeMs)
     const failure =
       cue && !this.isCueResolved(cue.start) ? this.failedCues.get(cue.start) : undefined
     if (failure) {
       const message = errorMessage(failure.error)
-      // Each batch has an id of its own: the cue on screen shows its batch's.
-      const requestId = getBuiltInAiRequestId(failure.error)
-      if (
-        this.lastEmittedState === "error" &&
-        this.lastEmittedMessage === message &&
-        this.lastEmittedRequestId === requestId
-      ) {
+      if (this.lastEmittedState === "error" && this.lastEmittedMessage === message) {
         return
       }
       this.lastEmittedState = "error"
       this.lastEmittedMessage = message
-      this.lastEmittedRequestId = requestId
-      this.onStateChange("error", { message, requestId, persistent: true })
+      this.onStateChange("error", { message, persistent: true })
       return
     }
 

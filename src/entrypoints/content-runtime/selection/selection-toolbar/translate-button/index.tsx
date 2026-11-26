@@ -1,25 +1,16 @@
 import { RiTranslate } from "@remixicon/react"
-import { useAtomValue } from "jotai"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
-import { ShortcutTooltipLabel } from "../shortcut-hint"
 import { useSelectionTranslationPopover } from "./provider"
 
 export function TranslateButton() {
   const { prepareToolbarOpen } = useSelectionTranslationPopover()
-  const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const triggerLabel = i18n.t("action.translation")
 
   return (
     <SelectionToolbarTooltip
-      content={
-        <ShortcutTooltipLabel
-          label={triggerLabel}
-          shortcut={selectionToolbar.features.translate.shortcut}
-        />
-      }
+      content={triggerLabel}
       render={
         <SelectionPopover.Trigger
           aria-label={triggerLabel}

@@ -6,7 +6,6 @@ import {
   getEffectiveSiteControlUrl,
   isSiteEnabled,
 } from "@/utils/site-control"
-import { ensureRemoteSiteRulesLoaded } from "@/utils/site-rules/active"
 import { bootstrapHostContent } from "./runtime"
 
 declare global {
@@ -31,9 +30,7 @@ export async function runHostContent(ctx: ContentScriptContext) {
     return
   }
 
-  // Site rules resolve synchronously during translation, so the remote ones
-  // must be in place before anything can start it.
-  await Promise.all([initI18n(initialConfig?.uiLanguage), ensureRemoteSiteRulesLoaded()])
+  await initI18n(initialConfig?.uiLanguage)
 
   await bootstrapHostContent(ctx, initialConfig)
 }

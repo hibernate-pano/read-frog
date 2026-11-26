@@ -1,5 +1,4 @@
 import { useAtom, useAtomValue } from "jotai"
-import { getPageTranslatePromptSelectItems } from "@/components/prompt-configurator/built-in-prompts"
 import {
   Select,
   SelectContent,
@@ -13,7 +12,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import { i18n } from "@/utils/i18n"
 import { selectedProvidersAtom } from "../atoms"
-import { getHubPromptConfig } from "../prompt"
+import { getHubPromptConfig, getHubPromptItems } from "../prompt"
 
 export function PromptSelector() {
   const selectedProviders = useAtomValue(selectedProvidersAtom)
@@ -21,8 +20,8 @@ export function PromptSelector() {
   const translateConfig = useAtomValue(configFieldsAtomMap.pageTranslation)
 
   // Only show when at least one LLM provider is selected
-  const hasLLMProvider = selectedProviders.some(
-    (provider) => provider.kind === "system" || isLLMProvider(provider.config.provider),
+  const hasLLMProvider = selectedProviders.some((provider) =>
+    isLLMProvider(provider.config.provider),
   )
   if (!hasLLMProvider) return null
 
@@ -32,7 +31,7 @@ export function PromptSelector() {
       DEFAULT_TRANSLATE_PROMPT_ID,
     translateConfig.customPromptsConfig,
   )
-  const items = getPageTranslatePromptSelectItems(patterns)
+  const items = getHubPromptItems(patterns)
   const selectedItem = items.find(({ value }) => value === promptId) ?? items[0]
 
   return (

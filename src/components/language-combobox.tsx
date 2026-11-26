@@ -86,7 +86,12 @@ export function LanguageCombobox<T extends string = LanguageTag | "auto">({
             directly in the trigger's flex row. */}
         <ComboboxValue placeholder={placeholder ?? i18n.t("translationHub.searchLanguages")}>
           {(item: LanguageItem<T> | null) => (
-            <span className="min-w-0 flex-1 truncate text-left">
+            /* The text is the full name either way; truncation is visual only. The title is
+               there for the pointer when the label is cut. */
+            <span
+              className="min-w-0 flex-1 truncate text-left"
+              title={item ? item.label : undefined}
+            >
               {item?.label ?? placeholder ?? i18n.t("translationHub.searchLanguages")}
             </span>
           )}

@@ -16,6 +16,23 @@
    those browsers should get no fade at all. Write `scroll-driven:scroll-fade`, never bare. */
 @custom-variant scroll-driven (@supports (animation-timeline: scroll()));
 
+/* The language pair's row state. The threshold is one line written twice: the container query
+   asks for ≥360px of container, while the fallback asks for ≥408px of viewport = 360 + the
+   page's px-6 on both sides. They agree at every viewport width because Container keeps px-6
+   below md; from md up it switches to px-8, and the container is already ≥704px at the
+   narrowest md viewport, so 408 never decides anything up there. A browser without container
+   queries drops the @container block and keeps the media one. */
+@custom-variant language-pair-row {
+  @container language-pair (width >= 360px) {
+    @slot;
+  }
+  @supports not (container-type: inline-size) {
+    @media (min-width: 408px) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   /* Use read-frog-prefixed theme tokens to avoid collisions with host-page custom properties inside shadow roots. */
   --font-sans: var(--rf-font-sans);

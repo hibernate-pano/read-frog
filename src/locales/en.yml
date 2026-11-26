@@ -8,7 +8,6 @@ account:
   logout: Log out
   logoutError: Failed to log out. Please try again.
   grantAccess: Grant access
-  grantAccessHint: Needs access to readfrog.app
   grantAccessError: Failed to grant access. Please try again.
 dataTypes:
   string: Text
@@ -90,6 +89,42 @@ errorRecovery:
     description: This will replace your current settings with the default values.
     confirm: Reset
     cancel: Cancel
+optionsPage:
+  title: Read Frog Lite
+  subtitle: Everything here is stored in this browser and sent only to the provider you configure.
+  providers:
+    title: Providers
+    hint: The endpoint, key and model for each provider. Only the ones you enable are offered by the features below.
+    baseURL: Base URL
+    apiKey: API key
+    model: Model
+  translation:
+    title: Translation
+    sourceLanguage: Source language
+    targetLanguage: Target language
+    autoDetect: Detect automatically
+    pageMode: Page display
+    modeBilingual: Original and translation
+    modeTranslationOnly: Translation only
+    provider: Provider
+  subtitles:
+    title: Video subtitles
+    enabled: Translate subtitles
+    displayMode: Display
+    modeOriginalOnly: Original only
+    provider: Provider
+  otherFeatures:
+    title: Other features
+    selection: Selection translation
+    inputTranslation: Input box translation
+  glossary:
+    title: Glossary
+    hint: Terms the translator must render your way, on pages, in selections and in subtitles.
+    empty: No terms yet.
+    source: Term in the source language
+    target: Your wording
+    add: Add
+    remove: Remove
 options:
   autosave:
     invalid: Please correct the highlighted fields before leaving.
@@ -125,9 +160,6 @@ options:
     tutorial:
       title: Tutorial
       description: Read the docs and learn how to use Read Frog
-    email:
-      title: Email us
-      description: Reach the team directly at contact@readfrog.app
     featureRequest:
       title: Feature request
       description: Suggest an idea and vote on what the team builds next
@@ -840,7 +872,6 @@ options:
           title: Notebase connection
           description: Save this action's structured results to a remote notebase.
           loginRequiredTitle: Log in to configure Notebase
-          loginRequiredDescription: Sign in on readfrog.app before choosing a notebase or editing mappings.
           loginRequiredConnectedDescription: This connection was created by the account below. If you log in as the same account, field mappings will be restored. If you log in as another account, the previous mappings will be cleared when you create or connect a Notebase.
           loginAction: Log in
           connectedAccountLabel: Connected account
@@ -852,7 +883,6 @@ options:
           clearConnectionAction: Clear connection
           refreshAction: Refresh
           emptyTitle: No notebases yet
-          emptyDescription: Create a notebase on readfrog.app, then come back here to map fields.
           openNotebaseAction: Open Notebase
           accessDeniedTitle: Cannot access Notebase
           accessDeniedDescription: This account does not have permission to load Notebase data.
@@ -1421,7 +1451,6 @@ options:
       communityPrompts: Get or share prompts from community
       communityPromptsUrl: https://github.com/mengxi-ream/read-frog/discussions/821
       variableReference: Variable reference
-      variableReferenceUrl: https://readfrog.app/en/docs/page-translation/prompts/variables
       addPrompt: Add prompt
       default: Default
       builtIn: Built-in
@@ -1859,7 +1888,6 @@ action:
   saveToNotebaseSaving: Saving...
   saveToNotebaseSuccess: Saved to Notebase
   saveToNotebaseFailed: Failed to save to Notebase
-  saveToNotebaseLoginRequired: Log in on readfrog.app to save to Notebase
   saveToNotebaseAccessDenied: This account cannot access the selected Notebase
   saveToNotebaseLimitExceeded: Upgrade is required to save more Notebase notes
   saveToNotebaseTableUnavailable: The selected Notebase is no longer available
@@ -2053,3 +2081,16 @@ translationHub:
   translationFailed: Translation Failed
   translationFailedFallback: Translation failed
   retryTranslation: Retry translation
+popupSetup:
+  title: Read Frog Lite
+  settings: Settings
+  stepEndpoint: Your provider's endpoint
+  stepKey: Its API key
+  stepModel: The model to ask
+  keyHint: Stored in this browser only, and sent only to the endpoint above.
+  test: Test
+  testing: Testing…
+  testOk: Connected
+  testFailed: Failed
+  testEmpty: The provider answered with nothing.
+  openSettings: Open settings

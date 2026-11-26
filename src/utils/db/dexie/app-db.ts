@@ -6,7 +6,6 @@ import AiSegmentationCache from "./tables/ai-segmentation-cache"
 import ArticleSummaryCache from "./tables/article-summary-cache"
 import BatchRequestRecord from "./tables/batch-request-record"
 import Glossary from "./tables/glossary"
-import GlossarySyncSnapshot from "./tables/glossary-sync-snapshot"
 import GlossaryTerm from "./tables/glossary-term"
 import LogRecordEntry from "./tables/log-record"
 import TranslationCache from "./tables/translation-cache"
@@ -24,8 +23,6 @@ export default class AppDB extends Dexie {
   glossary!: EntityTable<Glossary, "id">
 
   glossaryTerm!: EntityTable<GlossaryTerm, "id">
-
-  glossarySyncSnapshot!: EntityTable<GlossarySyncSnapshot, "id">
 
   logRecord!: EntityTable<LogRecordEntry, "id">
 
@@ -239,7 +236,6 @@ export default class AppDB extends Dexie {
     this.aiSegmentationCache.mapToClass(AiSegmentationCache)
     this.glossary.mapToClass(Glossary)
     this.glossaryTerm.mapToClass(GlossaryTerm)
-    this.glossarySyncSnapshot.mapToClass(GlossarySyncSnapshot)
     this.logRecord.mapToClass(LogRecordEntry)
   }
 }

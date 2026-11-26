@@ -6,14 +6,12 @@ import { DEFAULT_UI_LOCALE, SUPPORTED_UI_LOCALES } from "./resources"
 const SUPPORTED = new Set<string>(SUPPORTED_UI_LOCALES)
 
 // Regions written in Traditional Chinese; everything else zh-* falls back to Simplified.
-const TRADITIONAL_CHINESE_REGIONS = new Set(["tw", "hk", "mo", "hant"])
-
 /**
  * Resolve the stored `uiLanguage` config value to a concrete supported locale.
  *
  * - explicit locale (e.g. "ja", "zh-TW") → passed through
  * - "auto" → nearest match for the browser UI language:
- *     zh-*  → zh-TW (traditional regions) or zh-CN
+ *     zh-*  → zh-CN
  *     exact → e.g. "es" stays "es"
  *     prefix→ e.g. "en-US" → "en", "pt-BR" → (no match) → "en"
  *     else  → "en"
@@ -37,10 +35,10 @@ function resolveBrowserLocale(): SupportedUiLocale {
   }
 
   const lower = uiLanguage.toLowerCase()
-  const [prefix, region] = lower.split("-")
+  const [prefix] = lower.split("-")
 
   if (prefix === "zh") {
-    return region && TRADITIONAL_CHINESE_REGIONS.has(region) ? "zh-TW" : "zh-CN"
+    return "zh-CN"
   }
 
   // Exact match against a supported locale (case-insensitive).

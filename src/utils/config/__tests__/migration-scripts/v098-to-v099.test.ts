@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { API_PROVIDER_TYPES } from "@/types/config/provider"
+import { LLM_PROVIDER_TYPES } from "@/types/config/provider"
 import { migrate } from "../../migration-scripts/v098-to-v099"
 
 /**
@@ -74,14 +74,9 @@ describe("v098 to v099 migration", () => {
     expect(twice).toBe(once)
   })
 
-  it("covers every API provider type, so no type can be seeded without a description", () => {
-    // A type added after v099 cannot be in a config this migration sees, and the migration is
-    // frozen, so the check stops at the types v099 knew.
-    const typesAddedAfterV099 = new Set<string>(["ifapi"])
+  it("covers every provider type this build has, so no type can be seeded without a description", () => {
     const config = {
-      providersConfig: API_PROVIDER_TYPES.filter(
-        (provider) => !typesAddedAfterV099.has(provider),
-      ).map((provider, index) => ({
+      providersConfig: LLM_PROVIDER_TYPES.map((provider, index) => ({
         id: `p${index}`,
         name: provider,
         enabled: true,

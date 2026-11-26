@@ -24,7 +24,7 @@ vi.mock("@/utils/i18n/resources", async () => ({
         },
       },
     },
-    ru: {
+    "zh-CN": {
       translation: {
         noAPIKeyConfig: { warningWithLink: { page: "" } },
       },
@@ -41,7 +41,7 @@ describe("i18n.t", () => {
   })
 
   it("keeps a sentence fragment a locale leaves empty instead of filling it in from English", async () => {
-    await setUiLanguage("ru")
+    await setUiLanguage("zh-CN")
     expect(i18n.t("noAPIKeyConfig.warningWithLink.page")).toBe("")
   })
 

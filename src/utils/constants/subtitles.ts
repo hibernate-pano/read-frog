@@ -21,13 +21,23 @@ export const SENTENCE_END_PATTERN = /[,.。?？！!；;…؟۔\n]$/
 export const MIN_STANDALONE_CUE_DURATION_MS = 1000
 
 // On-demand translation constants
-export const TRANSLATION_BATCH_SIZE = 5
 export const TRANSLATE_LOOK_AHEAD_MS = 30_000
 export const PROCESS_LOOK_AHEAD_MS = 60_000
 export const MAX_LOOKAHEAD_RATE = 4
-// A line this close to showing (scaled with playback rate) without its translation gets a
-// machine one meanwhile; a few hundred milliseconds of Microsoft land before it shows.
-export const MACHINE_PLACEHOLDER_LEAD_MS = 1_500
+// One group of cues is one request (design §4.3): a group of up to 8 cues costs roughly half
+// the requests the old 4-cue batches did, and keeps terminology consistent inside the group.
+// The cut itself is unchanged (ADR-004) — this is the default `maxItemsPerBatch` the options
+// page and `takeBatch` read.
+export const DEFAULT_SUBTITLE_GROUP_SIZE = 8
+// Room for a group of eight lines where two of them run long; past this the group is cut
+// short, exactly as `takeBatch` has always cut it.
+export const DEFAULT_SUBTITLE_GROUP_MAX_CHARACTERS = 2_000
+// How many cues of the previous group ride along as read-only context: enough to resolve a
+// pronoun or a term split across the boundary, few enough not to double the prompt.
+export const SUBTITLE_GROUP_CONTEXT_WINDOW = 2
+// A group that failed this many times in a row keeps the original text instead of asking
+// again: a provider that is down must not turn the whole video into error toasts.
+export const SUBTITLE_GROUP_MAX_FAILURES = 3
 // A failed batch goes again this long after it failed, or as soon as another batch comes back:
 // a provider that is down is asked every 10 s instead of in a loop, and a paused or short
 // video, which sends no new batch, still gets its lines once the provider is back.

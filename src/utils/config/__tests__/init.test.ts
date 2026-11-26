@@ -2,7 +2,7 @@ import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { isAPIProviderConfig } from "@/types/config/provider"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@/utils/constants/providers"
 
 const getItemMock = vi.fn<(...args: any[]) => any>()
 const getMetaMock = vi.fn<(...args: any[]) => any>()
@@ -34,8 +34,6 @@ vi.mock("../migration", () => ({
 
 function buildStableConfig(): Config {
   const config = structuredClone(DEFAULT_CONFIG)
-  // In DEV mode, beta experience is enabled. Keep it true so no extra write is introduced.
-  config.betaExperience.enabled = true
   config.providersConfig = config.providersConfig.map((providerConfig) => {
     if (!isAPIProviderConfig(providerConfig)) {
       return providerConfig
@@ -99,11 +97,19 @@ describe("initializeConfig", () => {
     expect(setItemMock).toHaveBeenCalledTimes(1)
     expect(setItemMock).toHaveBeenCalledWith("local:config", expect.any(Object))
     const freshConfig = setItemMock.mock.calls[0]?.[1] as Config
-    for (const providerId of ["openai-default", "jalapenocloud-default", "deepseek-default"]) {
+    for (const providerId of [
+      "openai-compatible-default",
+      "anthropic-default",
+      "google-default",
+      "ollama-default",
+    ]) {
       expect(freshConfig.providersConfig.find((provider) => provider.id === providerId)).toEqual(
-        expect.objectContaining({ description: expect.any(String) }),
+        expect.objectContaining({ name: expect.any(String) }),
       )
     }
+    // Exactly one provider ships enabled: the reader's own OpenAI-compatible
+    // endpoint. The other three are there to be filled in.
+    expect(freshConfig.providersConfig.filter((provider) => provider.enabled)).toHaveLength(1)
     expect(setMetaMock).toHaveBeenCalledTimes(1)
     expect(setMetaMock).toHaveBeenCalledWith(
       "local:config",
@@ -114,7 +120,7 @@ describe("initializeConfig", () => {
     )
   })
 
-  it("starts every translate feature on Built-in AI's default model", async () => {
+  it("starts every translate feature on the reader's own provider", async () => {
     getItemMock.mockResolvedValueOnce(null)
     getMetaMock.mockResolvedValueOnce(null)
 
@@ -124,10 +130,10 @@ describe("initializeConfig", () => {
     expect(isFreshInstall).toBe(true)
     const freshConfig = setItemMock.mock.calls[0]?.[1] as Config
     expect(translateProviderIdsOf(freshConfig)).toEqual([
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      OPENAI_COMPATIBLE_PROVIDER_ID,
+      OPENAI_COMPATIBLE_PROVIDER_ID,
+      OPENAI_COMPATIBLE_PROVIDER_ID,
+      OPENAI_COMPATIBLE_PROVIDER_ID,
     ])
   })
 
@@ -187,14 +193,13 @@ describe("initializeConfig", () => {
     })
   })
 
-  it("stores the migrated config as parsed, with the toolbar's order and pins in step", async () => {
+  it("stores the migrated config as parsed by the schema", async () => {
     const config = buildStableConfig()
     const migrated = {
       ...config,
-      selectionToolbar: {
-        ...config.selectionToolbar,
-        order: ["speak", "gone"],
-        unpinned: ["gone", "speak"],
+      contextMenu: {
+        ...config.contextMenu,
+        enabled: false,
       },
     }
     getItemMock.mockResolvedValueOnce(config)
@@ -208,14 +213,11 @@ describe("initializeConfig", () => {
     await initializeConfig()
 
     const stored = setItemMock.mock.calls[0]?.[1] as Config
-    expect(stored.selectionToolbar.order).toEqual([
-      "speak",
-      "translate",
-      "default-dictionary",
-      "default-sentence-analysis",
-      "default-improve-writing",
-    ])
-    expect(stored.selectionToolbar.unpinned).toEqual(["speak"])
+    expect(stored.contextMenu.enabled).toBe(false)
+    // The parsed config is what is stored, so the defaults the schema fills in
+    // are on disk too — not only in memory.
+    expect(stored.siteRules).toEqual({ userRules: [], disabledBuiltInRules: [] })
+    expect(stored.useOnlyMyKey).toEqual({ enabled: true })
   })
 
   it("only updates meta when config is unchanged but lastModifiedAt is missing", async () => {

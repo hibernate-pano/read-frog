@@ -4,7 +4,6 @@ import {
   getProviderOptionsWithOverride,
   getRecommendedProviderOptionsMatch,
 } from "../../providers/options"
-import { LLM_PROVIDER_MODELS } from "../models"
 
 describe("getProviderOptions", () => {
   describe("model pattern matching", () => {
@@ -118,89 +117,6 @@ describe("getProviderOptions", () => {
 
       const mixedCaseO4MiniOptions = getProviderOptions("O4-Mini", "openai")
       expect(mixedCaseO4MiniOptions.openai?.reasoningEffort).toBe("minimal")
-    })
-
-    it("should expose the supported OpenAI GPT-5.5 and GPT-5.4 model ids", () => {
-      expect(LLM_PROVIDER_MODELS.openai).toEqual(
-        expect.arrayContaining([
-          "gpt-5.5",
-          "gpt-5.4-pro",
-          "gpt-5.4",
-          "gpt-5.4-mini",
-          "gpt-5.4-nano",
-        ]),
-      )
-    })
-
-    it("should expose Azure shortcut deployment names for GPT, DeepSeek, and Grok", () => {
-      expect(LLM_PROVIDER_MODELS.azure).toEqual(
-        expect.arrayContaining([
-          "gpt-5.4-mini",
-          "gpt-5.4",
-          "DeepSeek-V4-Flash",
-          "DeepSeek-V4-Pro",
-          "grok-4.3",
-          "grok-4-20-non-reasoning",
-          "grok-4-20-reasoning",
-        ]),
-      )
-    })
-
-    it("should expose the current xAI Grok chat model ids", () => {
-      expect(LLM_PROVIDER_MODELS.xai).toEqual([
-        "grok-4.3",
-        "grok-4.7",
-        "grok-4.6",
-        "grok-4.5",
-        "grok-4.20-non-reasoning",
-        "grok-4.20-reasoning",
-        "grok-4.20-0309-non-reasoning",
-        "grok-4.20-0309-reasoning",
-      ])
-    })
-
-    it("should prioritize the Jalapeno Cloud GLM models", () => {
-      expect(LLM_PROVIDER_MODELS.jalapenocloud.slice(0, 3)).toEqual([
-        "GLM-5.3",
-        "GLM-5.3-Flash",
-        "GLM-5.1",
-      ])
-    })
-
-    it("should not list the retired, delisted or superseded models", () => {
-      for (const model of ["GLM-5.2", "Hy3", "Qwen3-Next-80B-A3B-Instruct"]) {
-        expect(LLM_PROVIDER_MODELS.jalapenocloud).not.toContain(model)
-      }
-      for (const model of ["deepseek-chat", "deepseek-reasoner"]) {
-        expect(LLM_PROVIDER_MODELS.deepseek).not.toContain(model)
-      }
-    })
-
-    it("should expose current Ollama recommended model ids", () => {
-      expect(LLM_PROVIDER_MODELS.ollama).toEqual([
-        "gemma4:e2b",
-        "gemma4:e4b",
-        "gemma3:4b",
-        "llama3.2:3b",
-      ])
-    })
-
-    it("should expose the supported Anthropic Fable model ids", () => {
-      expect(LLM_PROVIDER_MODELS.anthropic).toContain("claude-fable-5")
-      expect(LLM_PROVIDER_MODELS.bedrock).toContain("us.anthropic.claude-fable-5")
-    })
-
-    it("should expose the live Cohere Command model ids and none of the retired ones", () => {
-      expect(LLM_PROVIDER_MODELS.cohere).toEqual([
-        "command-a-plus-05-2026",
-        "command-a-03-2025",
-        "command-a-reasoning-08-2025",
-        "command-a-vision-07-2025",
-        "command-a-translate-08-2025",
-        "command-r-plus-08-2024",
-        "command-r-08-2024",
-        "command-r7b-12-2024",
-      ])
     })
 
     it("should return the documented floor for GPT-5 model-specific reasoning", () => {
@@ -369,10 +285,6 @@ describe("getProviderOptions", () => {
     })
 
     it("should return low/default-compatible reasoning settings for gpt-oss models", () => {
-      expect(LLM_PROVIDER_MODELS.bedrock).toEqual(
-        expect.arrayContaining(["openai.gpt-oss-20b", "openai.gpt-oss-120b"]),
-      )
-
       const groqOptions = getProviderOptions("openai/gpt-oss-120b", "groq")
       expect(groqOptions.groq?.reasoningEffort).toBe("low")
 
@@ -509,30 +421,6 @@ describe("getProviderOptions", () => {
       }
     })
 
-    it("should list the new models after each provider's default", () => {
-      expect(LLM_PROVIDER_MODELS.openai.slice(0, 3)).toEqual([
-        "gpt-6-luna",
-        "gpt-6.2-sol",
-        "gpt-6.2-astra",
-      ])
-      expect(LLM_PROVIDER_MODELS.google.slice(0, 5)).toEqual([
-        "gemini-3.5-flash-lite",
-        "gemini-4-neon",
-        "gemini-4-hydrogen",
-        "gemini-4-carbon",
-        "gemini-4-argon",
-      ])
-      expect(LLM_PROVIDER_MODELS.anthropic).toContain("claude-fable-5-2")
-      expect(LLM_PROVIDER_MODELS.bedrock).toEqual(
-        expect.arrayContaining(["us.anthropic.claude-fable-5-2", "us.amazon.nova-2-lite-v1:0"]),
-      )
-      expect(LLM_PROVIDER_MODELS.mistral.slice(0, 3)).toEqual([
-        "mistral-small-latest",
-        "zai-glm-5-3",
-        "zai-glm-5-3-flash",
-      ])
-    })
-
     it("should disable thinking for DeepSeek point releases and dated snapshots", () => {
       const hosted: Array<[model: string, provider: string]> = [
         ["deepseek-ai/deepseek-v4.1-flash", "atlascloud"],
@@ -555,96 +443,6 @@ describe("getProviderOptions", () => {
       // Other DeepSeek-named models keep falling through to their own rules (or none).
       expect(getProviderOptions("deepseek-v4-flash-vision-exp", "deepseek")).toEqual({})
       expect(getProviderOptions("deepseek-v4.1-flash-preview", "deepseek")).toEqual({})
-    })
-
-    it("should list DeepSeek V4.1 Flash on the hosts that serve it", () => {
-      // deepseek-v4-flash stays listed until v128-to-v129 has moved configs off it.
-      expect(LLM_PROVIDER_MODELS.deepseek).toEqual([
-        "deepseek-flash",
-        "deepseek-v4-flash",
-        "deepseek-v4-pro",
-      ])
-      expect(LLM_PROVIDER_MODELS.atlascloud.slice(0, 3)).toEqual([
-        "deepseek-ai/deepseek-v4-flash",
-        "deepseek-ai/deepseek-v4.1-flash",
-        "deepseek-ai/deepseek-v4.1-flash-1017",
-      ])
-      for (const provider of ["deepinfra", "huggingface"] as const) {
-        expect(LLM_PROVIDER_MODELS[provider]).toEqual(
-          expect.arrayContaining([
-            "deepseek-ai/DeepSeek-V4.1-Flash",
-            "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-          ]),
-        )
-      }
-      expect(LLM_PROVIDER_MODELS.openrouter).toEqual(
-        expect.arrayContaining([
-          "deepseek/deepseek-v4.1-flash",
-          "deepseek/deepseek-v4.1-flash-1017",
-        ]),
-      )
-      expect(LLM_PROVIDER_MODELS.alibaba).toEqual(
-        expect.arrayContaining(["deepseek-v4.1-flash", "deepseek-v4.1-flash-1017"]),
-      )
-    })
-
-    it("should only list the models GroqCloud, Cerebras and Kimi still serve", () => {
-      expect(LLM_PROVIDER_MODELS.groq).toEqual([
-        "openai/gpt-oss-20b",
-        "openai/gpt-oss-120b",
-        "qwen/qwen3.8-27b",
-      ])
-      expect(LLM_PROVIDER_MODELS.cerebras).toEqual(["gpt-oss-120b"])
-      expect(LLM_PROVIDER_MODELS.moonshotai).toEqual([
-        "kimi-k3",
-        "kimi-k3.1-pro",
-        "kimi-k3.1-pro-highspeed",
-        "kimi-k2.6",
-      ])
-    })
-
-    it("should not list the models v128-to-v129 moves off", () => {
-      const removed: Partial<Record<keyof typeof LLM_PROVIDER_MODELS, string[]>> = {
-        openai: [
-          "gpt-4.1-nano",
-          "gpt-5-chat-latest",
-          "gpt-5.1-chat-latest",
-          "gpt-5.2-chat-latest",
-          "gpt-5.3-chat-latest",
-          "gpt-5-codex",
-          "gpt-5.1-codex",
-          "gpt-5.1-codex-mini",
-        ],
-        anthropic: ["claude-opus-4-0", "claude-opus-4-1", "claude-sonnet-4-0", "claude-sonnet-4-5"],
-        google: [
-          "gemini-3-pro-preview",
-          "gemini-3.1-flash-lite-preview",
-          "gemini-2.0-flash",
-          "gemini-3.1-flash-image-preview",
-          "gemini-3-pro-image-preview",
-        ],
-        mistral: [
-          "zai-glm-5-2",
-          "mistral-medium-2505",
-          "mistral-medium-2508",
-          "magistral-medium-2506",
-          "magistral-medium-2507",
-          "magistral-small-2506",
-          "magistral-small-2507",
-          "pixtral-large-latest",
-          "pixtral-12b-2409",
-          "open-mistral-7b",
-          "open-mixtral-8x7b",
-          "open-mixtral-8x22b",
-        ],
-      }
-
-      for (const [provider, models] of Object.entries(removed)) {
-        const listed: readonly string[] = LLM_PROVIDER_MODELS[provider as keyof typeof removed]
-        for (const model of models) {
-          expect(listed).not.toContain(model)
-        }
-      }
     })
   })
 
@@ -688,18 +486,10 @@ describe("getProviderOptions", () => {
       expect(options).toEqual({ alibaba: { foo: "bar" } })
     })
 
-    it("should skip reasoning-only recommendations when top-level reasoning is explicit", () => {
-      const options = getProviderOptionsWithOverride("gpt-5-mini", "openai", undefined, "minimal")
-      expect(options).toBeUndefined()
-    })
-
-    it("should preserve explicit user provider options when top-level reasoning is explicit", () => {
-      const options = getProviderOptionsWithOverride(
-        "gpt-5-mini",
-        "openai",
-        { reasoningEffort: "high" },
-        "minimal",
-      )
+    it("should preserve explicit user provider options as they are", () => {
+      const options = getProviderOptionsWithOverride("gpt-5-mini", "openai", {
+        reasoningEffort: "high",
+      })
       expect(options).toEqual({ openai: { reasoningEffort: "high" } })
     })
 
@@ -720,7 +510,7 @@ describe("getProviderOptions", () => {
     })
 
     it("should prefer canonical OpenAI-compatible keys when both forms are present", () => {
-      const options = getProviderOptionsWithOverride("glm-4-flash", "volcengine", {
+      const options = getProviderOptionsWithOverride("glm-4-flash", "openai-compatible", {
         reasoning_effort: "high",
         reasoningEffort: "minimal",
         verbosity: "high",
@@ -728,32 +518,32 @@ describe("getProviderOptions", () => {
       })
 
       expect(options).toEqual({
-        volcengine: {
+        "openai-compatible": {
           reasoningEffort: "minimal",
           textVerbosity: "low",
         },
       })
     })
 
-    it("should preserve Open Responses option names exactly as entered", () => {
-      const options = getProviderOptionsWithOverride("gpt-5-mini", "open-responses", {
+    it("should preserve option names exactly as entered for a provider that is not OpenAI-compatible", () => {
+      const options = getProviderOptionsWithOverride("gpt-5-mini", "anthropic", {
         reasoning_effort: "minimal",
         verbosity: "low",
       })
 
       expect(options).toEqual({
-        "open-responses": {
+        anthropic: {
           reasoning_effort: "minimal",
           verbosity: "low",
         },
       })
     })
 
-    it("should continue recommending provider options for Open Responses", () => {
-      const options = getProviderOptionsWithOverride("qwen3-max", "open-responses")
+    it("should keep recommending provider options for a dedicated provider", () => {
+      const options = getProviderOptionsWithOverride("qwen3-max", "anthropic")
 
       expect(options).toEqual({
-        "open-responses": { enableThinking: false },
+        anthropic: { enableThinking: false },
       })
     })
   })

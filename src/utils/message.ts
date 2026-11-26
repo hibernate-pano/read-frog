@@ -1,62 +1,35 @@
 import type { LanguageTag } from "@read-frog/definitions"
-import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
-import type {
-  BuiltInAiPromptEvent,
-  FeatureUsageContext,
-  FeatureUsedEventProperties,
-} from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
   BackgroundGenerateTextResponse,
 } from "@/types/background-generate-text"
 import type { Config } from "@/types/config/config"
 import type { TranslationTextFormat } from "@/types/config/translate"
-import type {
-  EdgeTTSHealthStatus,
-  EdgeTTSSynthesizeRequest,
-  EdgeTTSSynthesizeWireResponse,
-} from "@/types/edge-tts"
 import type { ProviderRequestRouting } from "@/types/hosted-request"
 import type { ProxyRequest, ProxyResponse } from "@/types/proxy-fetch"
 import type {
-  TTSPlaybackStartRequest,
-  TTSPlaybackStartResponse,
-  TTSPlaybackStopRequest,
-} from "@/types/tts-playback"
-import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
-import type { DiagnosticsReport } from "@/utils/diagnostics/report"
+  SubtitleGroupItem,
+  SubtitleGroupItemsData,
+  SubtitleGroupRequestData,
+} from "@/types/subtitles-group"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
-import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
-import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
-import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
+import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
+/**
+ * The extension's message protocol. This build has no hosted service and no
+ * account, so there is no analytics, TTS, diagnostics, guide or auth route
+ * left: every message here serves translation or configuration.
+ */
 interface ProtocolMap {
   // navigation
   openPage: (data: { url: string; active?: boolean }) => void
   openOptionsPage: (data?: { route?: `/${string}` }) => void
-  toggleSidePanel: (data?: { source?: "content-script" | "extension-user-action" }) => Promise<
-    | { ok: true; action: "opened" | "closed" }
-    | {
-        ok: false
-        reason:
-          | "missing-window"
-          | "unsupported"
-          | "toggle-failed"
-          | "requires-extension-user-action"
-      }
-  >
   // config
   getInitialConfig: () => Config | null
-  // The machine translator a guest can use instead of Built-in AI: Google where this
-  // network reaches it, Microsoft otherwise. Probed in the background, once a session.
-  getFreeTranslateProviderId: () => FreeTranslateProviderId
-  // Automatic page translation may ask to upgrade in a dialog once a browser session; the
-  // first ask gets true. Kept in the background: content scripts can't read session storage.
-  claimBuiltInAiAutoPrompt: () => boolean
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left
@@ -68,15 +41,8 @@ interface ProtocolMap {
   // translation state
   getEnablePageTranslationByTabId: (data: { tabId: number }) => boolean | undefined
   getEnablePageTranslationFromContentScript: () => Promise<boolean>
-  tryToSetEnablePageTranslationByTabId: (data: {
-    tabId: number
-    enabled: boolean
-    analyticsContext?: FeatureUsageContext<"page_translation">
-  }) => void
-  tryToSetEnablePageTranslationOnContentScript: (data: {
-    enabled: boolean
-    analyticsContext?: FeatureUsageContext<"page_translation">
-  }) => void
+  tryToSetEnablePageTranslationByTabId: (data: { tabId: number; enabled: boolean }) => void
+  tryToSetEnablePageTranslationOnContentScript: (data: { enabled: boolean }) => void
   setAndNotifyPageTranslationStateChangedByManager: (data: {
     enabled: boolean
     url?: string
@@ -97,40 +63,12 @@ interface ProtocolMap {
   getDetectedCode: () => LanguageTag
   detectedPageLanguageChanged: (data: { detectedCode: LanguageTag }) => void
   // ask host to start page translation
-  askManagerToTogglePageTranslation: (data: {
-    enabled: boolean
-    analyticsContext?: FeatureUsageContext<"page_translation">
-  }) => void
-  // `fromEbookSection`: the menu was opened in a book section of the ebook
-  // reader, which relays its selection to the receiving top frame.
-  openSelectionTranslationFromContextMenu: (data: {
-    selectionText: string
-    fromEbookSection?: boolean
-  }) => void
-  openSelectionCustomActionFromContextMenu: (data: {
-    actionId: string
-    selectionText: string
-    fromEbookSection?: boolean
-  }) => void
-  readAloudSelectionFromContextMenu: (data: {
-    selectionText: string
-    fromEbookSection?: boolean
-  }) => void
+  askManagerToTogglePageTranslation: (data: { enabled: boolean }) => void
+  openSelectionTranslationFromContextMenu: (data: { selectionText: string }) => void
   // The selection toolbar's "Until I reload this page", kept for the whole tab
   hideSelectionToolbarUntilReload: () => void
   isSelectionToolbarHiddenUntilReload: () => boolean
   selectionToolbarHiddenUntilReload: () => void
-  // popup → the tab's top frame: open or close the "Diagnose this page" panel
-  togglePageTranslationDiagnostics: () => void
-  // analytics
-  trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
-  trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
-  // user guide
-  pinStateChanged: (data: { isPinned: boolean }) => void
-  getPinState: () => boolean
-  returnPinState: (data: { isPinned: boolean }) => void
-  guideDictionaryNotebaseStateChanged: (data: { completed: boolean }) => void
-  completeGuideDictionaryNotebase: (data: GuideDictionaryNotebaseCompletionInput) => void
   // request
   enqueueTranslateRequest: (
     data: ProviderRequestRouting & {
@@ -176,26 +114,15 @@ interface ProtocolMap {
       webContent: string
     },
   ) => Promise<string | null>
-  enqueueSubtitlesTranslateRequest: (data: {
-    text: string
-    langConfig: Config["language"]
-    providerRef: SerializableProviderRef
-    scheduleAt: number
-    hash: string
-    webTitle?: string | null
-    webDescription?: string | null
-    summary?: string | null
-    // See `enqueueTranslateRequest`.
-    glossaryTerms?: MatchedTerm[]
-    glossaryRevision?: number
-  }) => Promise<string>
-  // A machine translation of one line, shown until the AI one arrives; its own
-  // queue, so a pause on the AI provider's does not hold it.
-  translateSubtitleWithMachine: (data: {
-    text: string
-    langConfig: Config["language"]
-    hash: string
-  }) => Promise<string>
+  // Subtitles are translated one GROUP at a time (design §4.3): several cues in
+  // one request, answered by id, with the previous group's tail as read-only
+  // context. The background streams the items it has parsed so far back to the
+  // sender's tab as `subtitleGroupItems`, so the first line renders before the
+  // last one exists; the promise settles with the whole group, and the caller
+  // asks again for any id that is missing.
+  translateSubtitleGroup: (data: SubtitleGroupRequestData) => Promise<SubtitleGroupItem[]>
+  /** Incremental items of one group. Background → the tab that asked. */
+  subtitleGroupItems: (data: SubtitleGroupItemsData) => void
   getSubtitlesSummary: (data: {
     videoTitle: string
     subtitlesContext: string
@@ -220,36 +147,14 @@ interface ProtocolMap {
     jsonContent: string
     providerRef: PromptableProviderRef
   }) => Promise<string>
-  // Hosted AI availability. Owned by the background because one response covers
-  // every feature and tier — so it can be cached and shared across tabs — and
-  // because content scripts cannot read the session storage that cache lives in.
-  // Null means "no verdict" (fetch failed); callers fail open on it.
-  getHostedAiStatus: () => Promise<HostedAiStatus | null>
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
   // local log — the background owns it; every other context hands it its
   // records (utils/logging/sinks/forward.ts)
   storeLogRecords: (data: { context: ForwardingLogContext; records: LogRecord[] }) => void
-  getDiagnosticsReport: () => Promise<DiagnosticsReport>
   // cache management
   clearAllTranslationRelatedCache: () => Promise<void>
   clearAiSegmentationCache: () => Promise<void>
-  // Drops the cached session verdict. Granting a host permission changes no
-  // cookie, so the background's cookie listener never fires — without this the
-  // "signed out" entry cached while the permission was missing would outlive
-  // the grant. Awaiting it before refetching keeps the two ordered.
-  invalidateAuthCache: () => Promise<void>
-  // edge tts
-  edgeTtsSynthesize: (data: EdgeTTSSynthesizeRequest) => Promise<EdgeTTSSynthesizeWireResponse>
-  edgeTtsListVoices: () => Promise<EdgeTTSVoice[]>
-  edgeTtsHealthCheck: () => Promise<EdgeTTSHealthStatus>
-  // tts playback
-  ttsPlaybackPrepare: () => Promise<{ ok: true }>
-  ttsPlaybackStart: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
-  ttsPlaybackStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
-  // offscreen internal
-  ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
-  ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>()

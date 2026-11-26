@@ -7,17 +7,18 @@ import { i18n } from "@/utils/i18n"
 /**
  * Providers whose translate endpoint has no markup-preserving mode. translationOnly
  * page mode re-renders provider output via innerHTML, so the pairing would corrupt
- * pages (Microsoft's unauthenticated endpoint eats tags and translates attribute
- * names — see api/microsoft.ts). The combination is blocked from forming instead:
- * provider pickers hide these while translationOnly is active, mode controls refuse
- * to enter translationOnly while one is active, and migration v093 rewrites configs
- * that already contain the pairing.
+ * pages. The combination is blocked from forming instead: provider pickers hide these
+ * while translationOnly is active, mode controls refuse to enter translationOnly while
+ * one is active, and migration v093 rewrites configs that already contain the pairing.
  *
  * This list is the whole knob. Every mode control renders its reason through
  * `getTranslationOnlyBlockedReason`, which names the provider from PROVIDER_ITEMS,
  * so adding one here needs no UI change and no new copy.
+ *
+ * It is empty in this build: every provider here speaks to an endpoint the reader
+ * named themselves, and each of them keeps the markup it was given.
  */
-const PROVIDERS_WITHOUT_MARKUP_SUPPORT: readonly AllProviderTypes[] = ["microsoft-translate"]
+const PROVIDERS_WITHOUT_MARKUP_SUPPORT: readonly AllProviderTypes[] = []
 
 const providersWithoutMarkupSupport: ReadonlySet<string> = new Set(PROVIDERS_WITHOUT_MARKUP_SUPPORT)
 

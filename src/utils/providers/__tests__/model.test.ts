@@ -6,42 +6,31 @@ let getStorageItemMock: ReturnType<typeof vi.fn>
 
 const {
   anthropicLanguageModelMock,
-  azureChatModelMock,
-  azureLanguageModelMock,
+  googleLanguageModelMock,
   openAICompatibleLanguageModelMock,
-  openResponsesLanguageModelMock,
   ollamaLanguageModelMock,
   createAnthropicMock,
-  createAzureMock,
+  createGoogleMock,
   createOllamaMock,
   createOpenAICompatibleMock,
-  createOpenResponsesMock,
 } = vi.hoisted(() => {
   const innerAnthropicLanguageModelMock = vi.fn<(...args: any[]) => any>()
-  const innerAzureChatModelMock = vi.fn<(...args: any[]) => any>()
-  const innerAzureLanguageModelMock = vi.fn<(...args: any[]) => any>()
+  const innerGoogleLanguageModelMock = vi.fn<(...args: any[]) => any>()
   const innerOpenAICompatibleLanguageModelMock = vi.fn<(...args: any[]) => any>()
-  const innerOpenResponsesLanguageModelMock = vi.fn<(...args: any[]) => any>()
   const innerOllamaLanguageModelMock = vi.fn<(...args: any[]) => any>()
   const innerCreateAnthropicMock = vi.fn<(...args: any[]) => any>(
     (_options?: Record<string, unknown>) => ({
       languageModel: innerAnthropicLanguageModelMock,
     }),
   )
-  const innerCreateAzureMock = vi.fn<(...args: any[]) => any>(
+  const innerCreateGoogleMock = vi.fn<(...args: any[]) => any>(
     (_options?: Record<string, unknown>) => ({
-      chat: innerAzureChatModelMock,
-      languageModel: innerAzureLanguageModelMock,
+      languageModel: innerGoogleLanguageModelMock,
     }),
   )
   const innerCreateOpenAICompatibleMock = vi.fn<(...args: any[]) => any>(
     (_options?: Record<string, unknown>) => ({
       languageModel: innerOpenAICompatibleLanguageModelMock,
-    }),
-  )
-  const innerCreateOpenResponsesMock = vi.fn<(...args: any[]) => any>(
-    (_options?: Record<string, unknown>) => ({
-      languageModel: innerOpenResponsesLanguageModelMock,
     }),
   )
   const innerCreateOllamaMock = vi.fn<(...args: any[]) => any>(
@@ -52,16 +41,13 @@ const {
 
   return {
     anthropicLanguageModelMock: innerAnthropicLanguageModelMock,
-    azureChatModelMock: innerAzureChatModelMock,
-    azureLanguageModelMock: innerAzureLanguageModelMock,
+    googleLanguageModelMock: innerGoogleLanguageModelMock,
     openAICompatibleLanguageModelMock: innerOpenAICompatibleLanguageModelMock,
-    openResponsesLanguageModelMock: innerOpenResponsesLanguageModelMock,
     ollamaLanguageModelMock: innerOllamaLanguageModelMock,
     createAnthropicMock: innerCreateAnthropicMock,
-    createAzureMock: innerCreateAzureMock,
+    createGoogleMock: innerCreateGoogleMock,
     createOllamaMock: innerCreateOllamaMock,
     createOpenAICompatibleMock: innerCreateOpenAICompatibleMock,
-    createOpenResponsesMock: innerCreateOpenResponsesMock,
   }
 })
 
@@ -69,16 +55,12 @@ vi.mock("@ai-sdk/anthropic", () => ({
   createAnthropic: createAnthropicMock,
 }))
 
-vi.mock("@ai-sdk/azure", () => ({
-  createAzure: createAzureMock,
+vi.mock("@ai-sdk/google", () => ({
+  createGoogleGenerativeAI: createGoogleMock,
 }))
 
 vi.mock("@ai-sdk/openai-compatible", () => ({
   createOpenAICompatible: createOpenAICompatibleMock,
-}))
-
-vi.mock("@ai-sdk/open-responses", () => ({
-  createOpenResponses: createOpenResponsesMock,
 }))
 
 vi.mock("ai-sdk-ollama", () => ({
@@ -92,29 +74,28 @@ function createAnthropicProviderConfig(headers?: Record<string, unknown>) {
     enabled: true,
     provider: "anthropic",
     apiKey: "test-key",
+    baseURL: "https://api.anthropic.com/v1",
     model: {
-      model: "claude-haiku-4-5",
-      isCustomModel: false,
-      customModel: null,
+      model: "use-custom-model",
+      isCustomModel: true,
+      customModel: "claude-haiku-4-5",
     },
     ...(headers !== undefined && { headers }),
   }
 }
 
-function createOpenRouterProviderConfig(headers?: Record<string, unknown>) {
+function createGoogleProviderConfig() {
   return {
-    id: "openrouter-default",
-    name: "OpenRouter",
+    id: "google-default",
+    name: "Google",
     enabled: true,
-    provider: "openrouter",
-    apiKey: "test-key",
-    baseURL: "https://openrouter.ai/api/v1",
+    provider: "google",
+    apiKey: "google-key",
     model: {
-      model: "x-ai/grok-4-fast:free",
-      isCustomModel: false,
-      customModel: null,
+      model: "use-custom-model",
+      isCustomModel: true,
+      customModel: "gemini-2.5-flash",
     },
-    ...(headers !== undefined && { headers }),
   }
 }
 
@@ -126,9 +107,9 @@ function createOllamaProviderConfig(providerOptions?: Record<string, unknown>) {
     provider: "ollama",
     baseURL: "http://127.0.0.1:11434/",
     model: {
-      model: "gemma3:4b",
-      isCustomModel: false,
-      customModel: null,
+      model: "use-custom-model",
+      isCustomModel: true,
+      customModel: "gemma3:4b",
     },
     ...(providerOptions !== undefined && { providerOptions }),
   }
@@ -138,16 +119,14 @@ describe("getModelById", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     anthropicLanguageModelMock.mockReturnValue("anthropic-model")
-    azureChatModelMock.mockReturnValue("azure-chat-model")
-    azureLanguageModelMock.mockReturnValue("azure-model")
+    googleLanguageModelMock.mockReturnValue("google-model")
     openAICompatibleLanguageModelMock.mockReturnValue("custom-model")
-    openResponsesLanguageModelMock.mockReturnValue("custom-responses-model")
     ollamaLanguageModelMock.mockReturnValue("ollama-model")
     getStorageItemMock = vi.fn<(...args: any[]) => any>()
     ;(storage.getItem as unknown as ReturnType<typeof vi.fn>) = getStorageItemMock
   })
 
-  it("passes default headers for Anthropic when user headers are undefined", async () => {
+  it("builds Anthropic with its own SDK and the forced browser-access header", async () => {
     getStorageItemMock.mockResolvedValue({
       providersConfig: [createAnthropicProviderConfig()],
     })
@@ -156,35 +135,25 @@ describe("getModelById", () => {
     const result = await getModelById("anthropic-default")
 
     expect(result).toBe("anthropic-model")
-    expect(createAnthropicMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        apiKey: "test-key",
-        headers: FORCED_PROVIDER_HEADERS.anthropic,
-      }),
-    )
+    expect(createAnthropicMock).toHaveBeenCalledWith({
+      baseURL: "https://api.anthropic.com/v1",
+      apiKey: "test-key",
+      headers: FORCED_PROVIDER_HEADERS.anthropic,
+    })
     expect(anthropicLanguageModelMock).toHaveBeenCalledWith("claude-haiku-4-5")
   })
 
-  it("passes attribution headers for OpenRouter when user headers are undefined", async () => {
+  it("builds Google with its own SDK", async () => {
     getStorageItemMock.mockResolvedValue({
-      providersConfig: [createOpenRouterProviderConfig()],
+      providersConfig: [createGoogleProviderConfig()],
     })
 
     const { getModelById } = await import("../model")
-    const result = await getModelById("openrouter-default")
+    const result = await getModelById("google-default")
 
-    expect(result).toBe("custom-model")
-    expect(createOpenAICompatibleMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: "openrouter",
-        baseURL: "https://openrouter.ai/api/v1",
-        apiKey: "test-key",
-        headers: FORCED_PROVIDER_HEADERS.openrouter,
-        supportsStructuredOutputs: true,
-      }),
-    )
-    expect(createOpenAICompatibleMock.mock.calls[0]?.[0]).not.toHaveProperty("url")
-    expect(openAICompatibleLanguageModelMock).toHaveBeenCalledWith("x-ai/grok-4-fast:free")
+    expect(result).toBe("google-model")
+    expect(createGoogleMock).toHaveBeenCalledWith({ apiKey: "google-key" })
+    expect(googleLanguageModelMock).toHaveBeenCalledWith("gemini-2.5-flash")
   })
 
   it("passes Ollama root base URL and disables think on the language model", async () => {
@@ -200,96 +169,6 @@ describe("getModelById", () => {
       baseURL: "http://127.0.0.1:11434/",
     })
     expect(ollamaLanguageModelMock).toHaveBeenCalledWith("gemma3:4b", { think: false })
-  })
-
-  it("passes Azure settings and resolves the deployment name with languageModel", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [
-        {
-          id: "azure-default",
-          name: "Azure OpenAI",
-          enabled: true,
-          provider: "azure",
-          apiKey: "azure-key",
-          baseURL: "https://proxy.example.test/openai",
-          model: {
-            model: "gpt-5.4-mini",
-            isCustomModel: true,
-            customModel: "read-frog-gpt-4o",
-          },
-          providerSpecificSettings: {
-            apiMode: "responses",
-            resourceName: "read-frog-openai",
-            apiVersion: "2025-04-01-preview",
-          },
-          headers: {
-            "X-Test": "1",
-          },
-        },
-      ],
-    })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("azure-default")
-
-    expect(result).toBe("azure-model")
-    expect(createAzureMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        resourceName: "read-frog-openai",
-        apiVersion: "2025-04-01-preview",
-        baseURL: "https://proxy.example.test/openai",
-        apiKey: "azure-key",
-        headers: {
-          "X-Test": "1",
-        },
-      }),
-    )
-    expect(createAzureMock.mock.calls[0]?.[0]).not.toHaveProperty("apiMode")
-    expect(createAzureMock.mock.calls[0]?.[0]).not.toHaveProperty("region")
-    expect(azureLanguageModelMock).toHaveBeenCalledWith("read-frog-gpt-4o")
-    expect(azureChatModelMock).not.toHaveBeenCalled()
-  })
-
-  it("uses Azure chat completions when API mode is chat", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [
-        {
-          id: "azure-default",
-          name: "Azure OpenAI",
-          enabled: true,
-          provider: "azure",
-          apiKey: "azure-key",
-          baseURL: "https://proxy.example.test/openai",
-          model: {
-            model: "gpt-5.4-mini",
-            isCustomModel: true,
-            customModel: "read-frog-gpt-4o",
-          },
-          providerSpecificSettings: {
-            apiMode: "chat",
-            resourceName: "read-frog-openai",
-            apiVersion: "2025-04-01-preview",
-          },
-        },
-      ],
-    })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("azure-default")
-
-    expect(result).toBe("azure-chat-model")
-    expect(createAzureMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        resourceName: "read-frog-openai",
-        apiVersion: "2025-04-01-preview",
-        baseURL: "https://proxy.example.test/openai",
-        apiKey: "azure-key",
-      }),
-    )
-    expect(createAzureMock.mock.calls[0]?.[0]).not.toHaveProperty("apiMode")
-    expect(createAzureMock.mock.calls[0]?.[0]).not.toHaveProperty("region")
-    expect(azureChatModelMock).toHaveBeenCalledWith("read-frog-gpt-4o")
-    expect(azureLanguageModelMock).not.toHaveBeenCalled()
   })
 
   it("merges user headers over Anthropic's forced browser-access header", async () => {
@@ -366,46 +245,5 @@ describe("getModelById", () => {
     expect(openAICompatibleLanguageModelMock).toHaveBeenCalledWith(
       "huihui-hy-mt1.5-1.8b-abliterated",
     )
-  })
-
-  it("uses the configured full endpoint for Open Responses providers", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [
-        {
-          id: "custom-responses",
-          name: "Custom Responses",
-          enabled: true,
-          provider: "open-responses",
-          apiKey: "custom-key",
-          url: "http://127.0.0.1:1234/v1/responses",
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "gpt-oss-120b",
-          },
-          headers: {
-            "X-Test": "1",
-          },
-        },
-      ],
-    })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("custom-responses")
-
-    expect(result).toBe("custom-responses-model")
-    expect(createOpenResponsesMock).toHaveBeenCalledWith({
-      name: "open-responses",
-      url: "http://127.0.0.1:1234/v1/responses",
-      apiKey: "custom-key",
-      headers: {
-        "X-Test": "1",
-      },
-    })
-    expect(createOpenResponsesMock.mock.calls[0]?.[0]).not.toHaveProperty("baseURL")
-    expect(createOpenResponsesMock.mock.calls[0]?.[0]).not.toHaveProperty(
-      "supportsStructuredOutputs",
-    )
-    expect(openResponsesLanguageModelMock).toHaveBeenCalledWith("gpt-oss-120b")
   })
 })

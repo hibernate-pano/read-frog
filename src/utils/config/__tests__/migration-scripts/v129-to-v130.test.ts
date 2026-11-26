@@ -65,7 +65,6 @@ describe("v129-to-v130 migration", () => {
       expect(migrated.pageTranslation.enabled).toBe(true)
       expect(migrated.videoSubtitles.enabled).toBe(true)
       expect(migrated.translationHub.enabled).toBe(true)
-      expect(migrated.customActions).toEqual({ enabled: true })
     }
   })
 })

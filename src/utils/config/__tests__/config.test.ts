@@ -17,38 +17,37 @@ describe("config utilities", () => {
       })
     }
 
-    it("should remove apiKey from OpenAI provider config", () => {
-      const openaiConfigFromConstants = DEFAULT_PROVIDER_CONFIG_LIST.find(
-        (config) => config.provider === "openai",
+    it("should remove apiKey from an OpenAI-compatible provider config", () => {
+      const compatibleConfigFromConstants = DEFAULT_PROVIDER_CONFIG_LIST.find(
+        (config) => config.provider === "openai-compatible",
       )!
-      const openaiConfigWithApiKey = {
-        ...openaiConfigFromConstants,
+      const compatibleConfigWithApiKey = {
+        ...compatibleConfigFromConstants,
         apiKey: "sk-1234567890abcdef",
       }
 
-      const result = getObjectWithoutAPIKeys(openaiConfigWithApiKey)
+      const result = getObjectWithoutAPIKeys(compatibleConfigWithApiKey)
 
       expect(result).not.toHaveProperty("apiKey")
-      expect(result.name).toBe(openaiConfigFromConstants.name)
-      expect(result.provider).toBe("openai")
-      expect(result.model).toEqual(openaiConfigFromConstants.model)
+      expect(result.name).toBe(compatibleConfigFromConstants.name)
+      expect(result.provider).toBe("openai-compatible")
+      expect(result.model).toEqual(compatibleConfigFromConstants.model)
       expect(hasAPIKey(result)).toBe(false)
     })
 
-    it("should remove apiKey from DeepSeek provider config", () => {
-      const deepseekConfigFromConstants = DEFAULT_PROVIDER_CONFIG.deepseek
-      const deepseekConfigWithApiKey = {
-        ...deepseekConfigFromConstants,
+    it("should remove apiKey from a dedicated provider config", () => {
+      const anthropicConfigFromConstants = DEFAULT_PROVIDER_CONFIG.anthropic
+      const anthropicConfigWithApiKey = {
+        ...anthropicConfigFromConstants,
         apiKey: "sk-deepseek-123",
-        baseURL: "https://api.deepseek.com",
       }
 
-      const result = getObjectWithoutAPIKeys(deepseekConfigWithApiKey)
+      const result = getObjectWithoutAPIKeys(anthropicConfigWithApiKey)
 
       expect(result).not.toHaveProperty("apiKey")
-      expect(result.name).toBe(deepseekConfigFromConstants.name)
-      expect(result.provider).toBe("deepseek")
-      expect(result.model).toEqual(deepseekConfigFromConstants.model)
+      expect(result.name).toBe(anthropicConfigFromConstants.name)
+      expect(result.provider).toBe("anthropic")
+      expect(result.model).toEqual(anthropicConfigFromConstants.model)
       expect(hasAPIKey(result)).toBe(false)
     })
 

@@ -1,75 +1,46 @@
 import { describe, expect, it } from "vitest"
 import { testSeries } from "@/utils/config/__tests__/example/v126"
-import { migrate as migrateToV127 } from "@/utils/config/migration-scripts/v126-to-v127"
-import { migrate as migrateToV131 } from "@/utils/config/migration-scripts/v130-to-v131"
+import { migrateConfig } from "@/utils/config/migration"
 import { configSchema } from "../config"
 
-const HAIKU = "read-frog-ai:claude-haiku-5-5"
+const FROM_VERSION = 126
 
-/** What the migrations that move Built-in AI ids write: v127 tiers to Luna, then v131 Luna to Haiku. */
-function migrateBuiltInAiIds(config: unknown) {
-  return migrateToV131(migrateToV127(config))
+async function migrateFixture(seriesId: string) {
+  const config = structuredClone(testSeries[seriesId]!.config)
+  return await migrateConfig(config, FROM_VERSION)
 }
 
-// A UI context can read storage before the background's v126 → v127 migration
-// runs. A config that fails to parse there reads as DEFAULT_CONFIG, and the
-// next setting the user changes saves that over the whole config. A tier id
-// must read as the model the migrations end on, or that write would put the
-// user back on a model v131 moved them off.
-describe("configSchema on a config from before Built-in AI models", () => {
-  it.each(Object.entries(testSeries))("reads %s as the migrations write it", (_, { config }) => {
-    const parsed = configSchema.safeParse(config)
+// A config written by an older version goes through the migration chain before
+// anything parses it — the background runs it at startup, and every context
+// reads the result. These checks are on that result: the chain's own output
+// must be something the current schema accepts, with every provider id naming
+// a provider this build actually ships.
+describe("a config migrated from v126", () => {
+  it.each(Object.keys(testSeries))("reads %s as the current schema", async (seriesId) => {
+    const parsed = configSchema.safeParse(await migrateFixture(seriesId))
 
     expect(parsed.error).toBeUndefined()
-    expect(parsed.data).toEqual(configSchema.parse(migrateBuiltInAiIds(config)))
   })
 
-  it("reads every field that holds a provider id", () => {
-    const config = structuredClone(testSeries["complex-config-from-v020"]!.config)
-    config.pageTranslation.providerId = "read-frog-advance-ai"
-    config.videoSubtitles.providerId = "read-frog-free-ai"
-    config.inputTranslation.providerId = "read-frog-advance-ai"
-    config.languageDetection = { mode: "llm", providerId: "read-frog-free-ai" }
-    config.selectionToolbar.features.translate.providerId = "read-frog-advance-ai"
-    config.selectionToolbar.builtInActions.dictionary.providerId = "read-frog-advance-ai"
-    config.selectionToolbar.noteSuggestion.providerId = "read-frog-free-ai"
-    config.translationHub = {
-      ...config.translationHub,
-      selectedProviderIds: [
-        "read-frog-free-ai",
-        "google-translate-default",
-        "read-frog-advance-ai",
-      ],
+  it("names only providers the migrated config actually has", async () => {
+    const parsed = configSchema.parse(await migrateFixture("complex-config-from-v020"))
+    const ids = new Set(parsed.providersConfig.map((provider) => provider.id))
+
+    expect(ids.has(parsed.pageTranslation.providerId)).toBe(true)
+    expect(ids.has(parsed.videoSubtitles.providerId)).toBe(true)
+    expect(ids.has(parsed.inputTranslation.providerId)).toBe(true)
+    expect(ids.has(parsed.languageDetection.providerId ?? "")).toBe(true)
+    expect(ids.has(parsed.selectionToolbar.features.translate.providerId ?? "")).toBe(true)
+    for (const id of parsed.translationHub.selectedProviderIds ?? []) {
+      expect(ids.has(id)).toBe(true)
     }
-
-    const parsed = configSchema.parse(config)
-
-    expect(parsed).toEqual(configSchema.parse(migrateBuiltInAiIds(config)))
-    expect(parsed.pageTranslation.providerId).toBe(HAIKU)
-    expect(parsed.videoSubtitles.providerId).toBe(HAIKU)
-    expect(parsed.inputTranslation.providerId).toBe(HAIKU)
-    expect(parsed.languageDetection.providerId).toBe(HAIKU)
-    expect(parsed.selectionToolbar.features.translate.providerId).toBe(HAIKU)
-    expect(parsed.selectionToolbar.builtInActions.dictionary.providerId).toBe(HAIKU)
-    expect(parsed.selectionToolbar.noteSuggestion.providerId).toBe(HAIKU)
-    expect(parsed.translationHub.selectedProviderIds).toEqual([HAIKU, "google-translate-default"])
   })
 
-  it("fills the built-in actions a config from before v104 lacks with the model the migrations end on", () => {
-    const config = structuredClone(testSeries["complex-config-from-v020"]!.config)
-    delete config.selectionToolbar.builtInActions.sentenceAnalysis
-    delete config.selectionToolbar.builtInActions.improveWriting
+  it("keeps only the provider kinds this build talks to", async () => {
+    const parsed = configSchema.parse(await migrateFixture("complex-config-from-v020"))
 
-    const parsed = configSchema.parse(config)
-
-    expect(parsed.selectionToolbar.builtInActions.sentenceAnalysis.providerId).toBe(HAIKU)
-    expect(parsed.selectionToolbar.builtInActions.improveWriting.providerId).toBe(HAIKU)
-  })
-
-  it("still rejects a provider id nothing knows", () => {
-    const config = structuredClone(testSeries["complex-config-from-v020"]!.config)
-    config.pageTranslation.providerId = "read-frog-pro-ai"
-
-    expect(configSchema.safeParse(config).success).toBe(false)
+    for (const provider of parsed.providersConfig) {
+      expect(["openai-compatible", "anthropic", "google", "ollama"]).toContain(provider.provider)
+    }
   })
 })

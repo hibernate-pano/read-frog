@@ -1,7 +1,7 @@
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import type { FeatureTag } from "@/utils/features"
-import { isLLMProvider, isTranslateProvider } from "@/types/config/provider"
+import { isTranslateProvider } from "@/types/config/provider"
 import { isShown } from "@/utils/features"
 import { mergeWithArrayOverwrite } from "../atoms/config"
 import { getProviderConfigById } from "../config/helpers"
@@ -11,7 +11,6 @@ export const FEATURE_KEYS = [
   "videoSubtitles",
   "selectionTranslation",
   "inputTranslation",
-  "noteSuggestion",
 ] as const
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
@@ -52,14 +51,26 @@ export const FEATURE_PROVIDER_DEFS = {
     configPath: ["inputTranslation", "providerId"],
     feature: "inputTranslation",
   },
-  noteSuggestion: {
-    isProvider: isLLMProvider,
-    getProviderId: (c: Config) => c.selectionToolbar.noteSuggestion.providerId,
-    configPath: ["selectionToolbar", "noteSuggestion", "providerId"],
-    feature: "selectionToolbar.translate.noteSuggestion",
-  },
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
 
+/**
+ * The provider a feature actually runs on.
+ *
+ * With "只用我的 Key" on, every feature runs on the user's own provider — the
+ * first enabled one in `providersConfig` — whatever the per-feature id says.
+ * The switch is on by default: this build has no other provider to offer.
+ */
+export function getEffectiveProviderId(config: Config, featureKey: FeatureKey): string {
+  if (config.useOnlyMyKey?.enabled) {
+    const primary = config.providersConfig.find(
+      (provider) => provider.enabled && isTranslateProvider(provider.provider),
+    )
+    if (primary) {
+      return primary.id
+    }
+  }
+  return FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)
+}
 /** The features whose provider pickers show: a feature that is off takes its picker with it. */
 export function getShownFeatureKeys(config: Config): FeatureKey[] {
   return FEATURE_KEYS.filter((key) =>
@@ -73,7 +84,6 @@ export const FEATURE_KEY_I18N_MAP = {
   videoSubtitles: "videoSubtitles",
   selectionTranslation: "selectionTranslation",
   inputTranslation: "inputTranslation",
-  noteSuggestion: "noteSuggestion",
 } as const satisfies Record<FeatureKey, string>
 
 export type FeatureLabelI18nKey =
@@ -93,7 +103,7 @@ export function getFeatureDescriptionI18nKey(featureKey: FeatureKey): FeatureDes
 export function resolveProviderConfig(config: Config, featureKey: FeatureKey) {
   const providerConfig = resolveProviderConfigOrNull(config, featureKey)
   if (!providerConfig) {
-    const providerId = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)
+    const providerId = getEffectiveProviderId(config, featureKey)
     throw new Error(`No provider config for id "${providerId}" (feature "${featureKey}")`)
   }
   return providerConfig
@@ -103,8 +113,7 @@ export function resolveProviderConfigOrNull(
   config: Config,
   featureKey: FeatureKey,
 ): ProviderConfig | null {
-  const def = FEATURE_PROVIDER_DEFS[featureKey]
-  const providerId = def.getProviderId(config)
+  const providerId = getEffectiveProviderId(config, featureKey)
   return getProviderConfigById(config.providersConfig, providerId) ?? null
 }
 

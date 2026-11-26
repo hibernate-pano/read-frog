@@ -1,86 +1,76 @@
+import type { AllProviderTypes, LLMProviderTypes, TranslateProviderTypes } from "./constants"
 import type {
   APIProviderConfig,
+  CustomModelOnlyProviderConfig,
   DedicatedLLMProviderConfig,
   LLMProviderConfig,
-  NonAPIProviderConfig,
   OpenAICompatibleLLMProviderConfig,
-  OpenResponsesLLMProviderConfig,
   ProtocolCompatibleLLMProviderConfig,
-  ProviderConfig,
   PureAPIProviderConfig,
-  TopLevelReasoningProviderConfig,
   TranslateProviderConfig,
 } from "./schemas"
-import {
-  isAPIProvider,
-  isDedicatedLLMProvider,
-  isLLMProvider,
-  isNonAPIProvider,
-  isOpenAICompatibleLLMProvider,
-  isOpenResponsesLLMProvider,
-  isProtocolCompatibleLLMProvider,
-  isPureAPIProvider,
-  isPureTranslateProvider,
-  isTranslateProvider,
-  supportsTopLevelReasoning,
-} from "./constants"
 
 export * from "./constants"
-export * from "./provider-specific-settings"
 export * from "./schemas"
 
-export function isTranslateProviderConfig(
-  config: ProviderConfig,
-): config is TranslateProviderConfig {
-  return isTranslateProvider(config.provider)
+/** Every provider in this build is an LLM provider. */
+export function isTranslateProvider(provider: string): provider is TranslateProviderTypes {
+  return isLLMProviderType(provider)
 }
 
-export function isLLMProviderConfig(config: ProviderConfig): config is LLMProviderConfig {
-  return isLLMProvider(config.provider)
+export function isLLMProvider(provider: string): provider is LLMProviderTypes {
+  return isLLMProviderType(provider)
 }
 
-export function isTopLevelReasoningProviderConfig(
-  config: LLMProviderConfig,
-): config is TopLevelReasoningProviderConfig {
-  return supportsTopLevelReasoning(config.provider)
+export function isLLMProviderType(provider: string): provider is AllProviderTypes {
+  return (ALL_PROVIDER_TYPE_SET as ReadonlySet<string>).has(provider)
 }
+
+const ALL_PROVIDER_TYPE_SET = new Set<string>([
+  "openai-compatible",
+  "anthropic",
+  "google",
+  "ollama",
+])
 
 export function isOpenAICompatibleLLMProviderConfig(
-  config: ProviderConfig,
+  config: unknown,
 ): config is OpenAICompatibleLLMProviderConfig {
-  return isOpenAICompatibleLLMProvider(config.provider)
-}
-
-export function isOpenResponsesLLMProviderConfig(
-  config: ProviderConfig,
-): config is OpenResponsesLLMProviderConfig {
-  return isOpenResponsesLLMProvider(config.provider)
+  return (config as { provider?: string } | null)?.provider === "openai-compatible"
 }
 
 export function isProtocolCompatibleLLMProviderConfig(
-  config: ProviderConfig,
+  config: unknown,
 ): config is ProtocolCompatibleLLMProviderConfig {
-  return isProtocolCompatibleLLMProvider(config.provider)
+  return (config as { provider?: string } | null)?.provider === "openai-compatible"
 }
 
 export function isDedicatedLLMProviderConfig(
-  config: ProviderConfig,
+  config: unknown,
 ): config is DedicatedLLMProviderConfig {
-  return isDedicatedLLMProvider(config.provider)
+  const provider = (config as { provider?: string } | null)?.provider
+  return provider === "anthropic" || provider === "google" || provider === "ollama"
 }
 
-export function isAPIProviderConfig(config: ProviderConfig): config is APIProviderConfig {
-  return isAPIProvider(config.provider)
+export function isAPIProviderConfig(config: unknown): config is APIProviderConfig {
+  return isLLMProviderType((config as { provider?: string } | null)?.provider ?? "")
 }
 
-export function isPureAPIProviderConfig(config: ProviderConfig): config is PureAPIProviderConfig {
-  return isPureAPIProvider(config.provider)
+export function isPureAPIProviderConfig(config: unknown): config is PureAPIProviderConfig {
+  return isAPIProviderConfig(config)
 }
 
-export function isNonAPIProviderConfig(config: ProviderConfig): config is NonAPIProviderConfig {
-  return isNonAPIProvider(config.provider)
+export function isCustomModelOnlyProviderConfig(
+  config: unknown,
+): config is CustomModelOnlyProviderConfig {
+  return isAPIProviderConfig(config)
 }
 
-export function isPureTranslateProviderConfig(config: ProviderConfig): boolean {
-  return isTranslateProvider(config.provider) && isPureTranslateProvider(config.provider)
+export function isLLMProviderConfig(config: unknown): config is LLMProviderConfig {
+  return isLLMProviderType((config as { provider?: string } | null)?.provider ?? "")
+}
+
+/** Every provider in this build can translate: there is no non-LLM provider left. */
+export function isTranslateProviderConfig(config: unknown): config is TranslateProviderConfig {
+  return isLLMProviderConfig(config)
 }

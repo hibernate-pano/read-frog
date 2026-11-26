@@ -18,6 +18,15 @@ function addTrack(video: HTMLVideoElement, kind?: string): HTMLTrackElement {
   return track
 }
 
+// jsdom lays nothing out, so a test that needs a rendered box asks for one.
+function giveBox(video: HTMLVideoElement) {
+  vi.spyOn(video, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList)
+}
+
+function play(video: HTMLVideoElement) {
+  Object.defineProperty(video, "paused", { configurable: true, value: false })
+}
+
 describe("isSubtitleTrackElement", () => {
   afterEach(() => {
     document.body.replaceChildren()
@@ -59,6 +68,30 @@ describe("findTrackVideo", () => {
     const withCaptions = addVideo('<track kind="captions" src="captions.vtt">')
 
     expect(findTrackVideo(document)).toBe(withCaptions)
+  })
+
+  it("prefers the video that is playing over an earlier one", () => {
+    const first = addVideo('<track kind="subtitles" src="en.vtt">')
+    giveBox(first)
+    const playing = addVideo('<track kind="subtitles" src="en.vtt">')
+    play(playing)
+
+    expect(findTrackVideo(document)).toBe(playing)
+  })
+
+  it("skips an earlier video with no rendered box for a later one with a box", () => {
+    // A listing page can hold a 0×0 preview with its own track before the real player.
+    addVideo('<track kind="subtitles" src="en.vtt">')
+    const visible = addVideo('<track kind="subtitles" src="en.vtt">')
+    giveBox(visible)
+
+    expect(findTrackVideo(document)).toBe(visible)
+  })
+
+  it("still takes the only video with a track when nothing has a box yet", () => {
+    const only = addVideo('<track kind="subtitles" src="en.vtt">')
+
+    expect(findTrackVideo(document)).toBe(only)
   })
 
   it("ignores a track element outside a video", () => {
@@ -108,6 +141,28 @@ describe("watchForTrack", () => {
     stop()
 
     expect(onFound).not.toHaveBeenCalled()
+  })
+
+  it("ignores a playing event from an audio element or a captionless video", () => {
+    const onFound = vi.fn<() => void>()
+    const stop = watchForTrack(document, onFound)
+
+    const withTrack = addVideo('<track kind="subtitles" src="en.vtt">')
+    const audio = document.createElement("audio")
+    audio.innerHTML = '<track kind="subtitles" src="en.vtt">'
+    document.body.append(audio)
+    audio.dispatchEvent(new Event("playing"))
+
+    const captionless = addVideo('<source src="clip.mp4">')
+    captionless.dispatchEvent(new Event("playing"))
+
+    // Neither event is about a video that carries subtitles, so neither starts a page-wide search.
+    expect(onFound).not.toHaveBeenCalled()
+
+    withTrack.dispatchEvent(new Event("playing"))
+    stop()
+
+    expect(onFound).toHaveBeenCalledOnce()
   })
 
   it("stops watching once stopped", () => {

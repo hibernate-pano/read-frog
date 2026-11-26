@@ -13,10 +13,12 @@ import { findTrackVideo, watchForTrack } from "./subtitles.content/platforms/uni
  * another site's page, and any page's own video may carry caption tracks.
  *
  * A named platform's host runs the part as before. Every other page runs it
- * only when a video really carries an HTML5 <track>: a page without one pays
- * for these reads and nothing else — no config read, no request, no UI, no
- * observer. A player can add its video and track after this runs, so a track
- * that loads or a video that starts playing asks again; neither scans the page.
+ * only when a video really carries an HTML5 <track>: a page without one imports
+ * nothing and starts nothing. What such a page pays is the 16.8 KB script every
+ * frame gets, two DOM lookups when this runs (the Cloudflare-challenge guard and
+ * the video search) and two passive document listeners (a track's load, a
+ * video's playing) that go away with the context. A player can add its video and
+ * track after this runs, so those events ask again; neither scans the page.
  */
 export default defineContentScript({
   matches: subtitlesContentScriptMatches,

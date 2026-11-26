@@ -39,7 +39,11 @@ coverage/
 
 tsconfig.local.json
 
-docs/
+# docs/ 默认忽略，只放出我们自己的设计文档与规格
+docs/*
+!docs/superpowers/
+docs/superpowers/*
+!docs/superpowers/specs/
 
 /repos
 

@@ -1,6 +1,6 @@
 # 陪读蛙 Lite（Read Frog Lite）— 设计文档
 
-> 基座：`mengxi-ream/read-frog` v1.62.1（GPL-3.0）· 日期：2026-11-26 · 状态：待批准
+> 基座：`mengxi-ream/read-frog` v1.62.1（GPL-3.0）· 日期：2026-11-26 · 状态：已批准
 
 ---
 

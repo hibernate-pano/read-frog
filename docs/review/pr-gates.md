@@ -10,6 +10,24 @@
 
 每条关卡都要求在 PR 描述或 commit message 里给**证据**（命令原文 + 输出，或 file:line），不接受"应该没问题"。
 
+## 机器可判定的部分：`scripts/check-fork-gates.sh`
+
+```bash
+bash scripts/check-fork-gates.sh            # 在当前仓库跑
+bash scripts/check-fork-gates.sh <仓库路径>  # 在别的 worktree 跑
+```
+
+退出码 0 = 没有 FAIL；1 = 有 FAIL。输出 `PASS / FAIL / INCONCLUSIVE` 三态，**INCONCLUSIVE 不是通过**。
+
+它自动查：G0.2 type-check、G0.7 测试基线、G2.1 apiKey 是否仍在缓存 key、G2.6 默认配置是否仍引用 hosted provider、G4.1 清空托管 env 后能否构建、G4.2 产物里的托管域名、G4.3 产物权限、G4.4 十二个外联点是否归零、G4.6 迁移链是否合法、G1.5 核心资产（fetcher / interceptor / loader）是否还在。
+
+**它查不了的（必须人工过 diff）**：G0.1 版本约束、G0.6 配置 schema 语义、G1.1 引用完整性、G1.4 commit 粒度、G1.6 先关后删、G2.2/G2.3 错误可见性、G2.4 结构化输出是否走 SDK、G2.5 缓存指纹、G3.1~G3.8 字幕翻译层全部、G5.x 发布口径。
+
+⚠️ **脚本自身的设计原则**（已踩过的坑，改动时别退回去）：
+- **路径还在就不能判 PASS**。早期版本对"目录还在但正则没命中"给 PASS，把 `guide.content` / `partner-bridge.content` 误报成"已清理"——它们没被删，只是托管域名通过常量间接引用。现在这种情况一律 INCONCLUSIVE。
+- **G2.1 不能靠"函数体里有没有 apiKey 字样"判断**。`apiKey` 是 `ref.config` 的字段，被 `JSON.stringify` 整体序列化，函数体里根本不出现这个字符串。正确判据是：出现 `omit`/`delete`/`apiKey` 处理 → PASS（仍需人工确认只剔密钥），仍是 `JSON.stringify(ref.config)` → FAIL。
+- **`grep` 读测试日志要加 `-a`**：vitest 输出含终端控制字符，不加 `-a` 会被当成二进制文件，摘不到 `Tests ...` 那行。
+
 ---
 
 ## G0 通用（每个 PR 都查）

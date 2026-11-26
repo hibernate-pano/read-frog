@@ -8,17 +8,18 @@
 #   GATE   <门> <pass> <目标值> <理由>
 #   SCOPE  <门> <项1> <项2> ... <理由>
 #
-# 门（§7 的四条 grep + 项目负责人追加的 U5）：
-#   U1 字号         text-(xs|sm|base|lg|xl|2xl)                     —— 目标 0
-#   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)                —— 目标 0
-#   U3 裸色         (text|bg|border)-(neutral|slate|zinc|gray)-N      —— 目标 0（口径已改判）
-#   U4 外部请求     WXT_WEBSITE_URL                                  —— 目标 0
-#   U5 读本层 token var(--rf-reader-ink / paper / highlight) 各 ≥1 个引用 —— 目标 1
+# 门（规格 §7，2026-11-26 裁定后的五条）：
+#   U1 字号         text-(xs|sm|base|lg|xl|2xl)（排除 preview）         —— 目标 0
+#   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)（排除 preview、
+#                   subtitles.content，玻璃 pill token 豁免）            —— 目标 0
+#   U3 裸色         (text|bg|border)-(neutral|slate|zinc|gray)-N        —— 目标 0（基线 45）
+#   U4 读本层 token var(--rf-reader-ink / paper / highlight) 各 ≥1 引用 —— 目标 1
+#   U5 外部请求     WXT_WEBSITE_URL                                     —— 目标 0
 #
 # 豁免只按 class 表达（token 级），不接受 path 条目：按文件排除会把同文件里的真违规
-# 一起放过。脚本见到 path 条目会直接报错退出。preview 与 subtitles.content 的排除
-# 不在本清单里 —— 它们是 §7 那条 grep 命令自带的口径（规格原文
-# `grep -vE "preview|subtitles.content"`），属于「检查本身」，不是白名单。
+# 一起放过（§7 口径修正第 3 条）。脚本见到 path 条目会直接报错退出。preview 与
+# subtitles.content 的排除不在本清单里 —— 它们是 §7 那几条 grep 命令自带的排除，
+# 属于「检查本身」，不是白名单。
 #
 # oxlint 侧的限制（所以 .oxlintrc.json 没有动）：
 #   .oxlintrc.json 装的是 import/react/typescript/vitest 等语义规则，没有「禁用某些
@@ -27,10 +28,10 @@
 #   拿掉（放弃检查），不是豁免。oxlint 也没有自定义规则入口，所以这层白名单只能落在
 #   本清单 + check-ui-gates.sh 里。
 
-EXEMPT	U2	class	rounded-\[var\(--rf-glass-radius-(box|panel|pill)\)\]	规格 §5 第 4 步验收原文：「grep -rE "rounded-(sm|md|xl|2xl|3xl|4xl|\[)" src」= 0（玻璃与 preview 除外，加 eslint 白名单）。玻璃圆角是 §1.9 的三个 token（--rf-glass-radius-box 14px / --rf-glass-radius-panel 18px / --rf-glass-radius-pill 999px），属于玻璃自己的形状，不是 chrome 的 8px 档位；豁免按 token 表达，不按文件
-GATE	U1	pass	0	§7「字号已收敛（应为 0）」：text-(xs|sm|base|lg|xl|2xl) 全站应为 0（命令自带 preview 排除）
-GATE	U2	pass	0	§7「圆角已收敛（应为 0，玻璃与 preview 除外）」：命令自带 preview / subtitles.content 排除，剩下的按上面的 token 豁免后应为 0
-GATE	U3	pass	0	口径按项目负责人改判：存量主题中性色全部收回语义层，目标 0（规格参考文本里写的是 ≤10，映射表到之前不动颜色）—— 现状未达，颜色实现待映射表
-GATE	U4	pass	0	§7「零外部请求」：WXT_WEBSITE_URL 应为 0
-GATE	U5	pass	1	读本层（§1.9 / §2.3）的三个 token 每个至少一个 var() 引用才算落地 —— 现状只有定义没有引用，颜色实现待映射表
-SCOPE	U5	--rf-reader-ink --rf-reader-paper --rf-reader-highlight	§1.9 读本三 token：墨色 / 纸白 / 荧光笔。theme.css 里的定义行不算引用
+EXEMPT	U2	class	rounded-\[var\(--rf-glass-radius-pill\)\]	§7 口径修正第 3 条：「门 2 的排除项按 token 精确匹配（--rf-glass-radius-pill），不要按文件排除整个 selection-toolbar —— 否则同文件里的真违规会被一起放过」。玻璃 pill 是 §1.9 的 --rf-glass-radius-pill（999px），是玻璃自己的形状，不是 chrome 的 8px 档位。box / panel 两个玻璃半径只出现在 subtitles.content（命令已排除），所以这里只列 pill 一个 token
+GATE	U1	pass	0	§7 门 1「字号已收敛（应为 0）」：text-(xs|sm|base|lg|xl|2xl) 全站应为 0（命令自带 preview 排除）
+GATE	U2	pass	0	§7 门 2「圆角已收敛（应为 0；玻璃 pill 与 preview 除外）」：命令自带 preview / subtitles.content 排除，剩下的按上面的 token 豁免后应为 0
+GATE	U3	pass	0	§7 门 3「主题中性裸色已收回语义层（应为 0；M1 树基线 51 → 六步分支 45）」：目标 0，基线 45，存量 45 处主题中性色全部收回语义层 —— 现状未达，颜色实现待映射表
+GATE	U4	pass	1	§7 门 4「读本层颜色已接线（应 > 0；当前 0 —— token 加了没人用）」：--rf-reader-ink/paper/highlight 每个至少一个 var() 引用才算落地 —— 现状只有定义没有引用，颜色实现待映射表
+GATE	U5	pass	0	§7 门 5「零外部请求（应为 0）」：WXT_WEBSITE_URL 应为 0
+SCOPE	U4	--rf-reader-ink --rf-reader-paper --rf-reader-highlight	§1.9 读本三 token：墨色 / 纸白 / 荧光笔。theme.css 里的定义行不算引用；规格命令是合计 ≥1，本门按每个 token ≥1 判（更严，合计口径必然同时满足）

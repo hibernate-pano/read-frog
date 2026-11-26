@@ -4,12 +4,12 @@
 # 用法：
 #   scripts/check-ui-gates.sh [仓库路径]
 #
-# 五条门（§7 的四条 grep + 追加的读本层 token 门）：
-#   U1 字号         text-(xs|sm|base|lg|xl|2xl)                      目标 0
-#   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)                 目标 0（玻璃 token 豁免）
-#   U3 裸色         (text|bg|border)-(neutral|slate|zinc|gray)-N      目标 0
-#   U4 外部请求     WXT_WEBSITE_URL                                  目标 0
-#   U5 读本层 token var(--rf-reader-*) 每个 ≥1 个引用                 目标 1
+# 五条门，编号与规格 §7（2026-11-26 裁定后的版本）一一对应：
+#   门 1 / U1  字号      text-(xs|sm|base|lg|xl|2xl)（排除 preview）      目标 0
+#   门 2 / U2  圆角      rounded-(sm|md|xl|2xl|3xl|4xl|[)                 目标 0
+#   门 3 / U3  裸色      (text|bg|border)-(neutral|slate|zinc|gray)-N     目标 0（基线 45）
+#   门 4 / U4  读本层    rf-reader-(ink|paper|highlight) 引用            目标 ≥1
+#   门 5 / U5  外部请求  WXT_WEBSITE_URL                                  目标 0
 #
 # 豁免只从 scripts/ui-gate-exemptions.txt 读，脚本不内嵌规则；门的目标值也写在那里，
 # 脚本不写死当前数字（颜色落地、裸色归零之后，门会自然变绿）。
@@ -22,7 +22,6 @@ REPO="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "${REPO}" || { echo "进不去仓库：${REPO}"; exit 1; }
 
 EXEMPTIONS="scripts/ui-gate-exemptions.txt"
-READER_DEFS="src/assets/styles/theme.css"   # 定义行不算引用
 
 PASS=0; FAIL=0; INCONC=0
 declare -a ROWS=()
@@ -157,8 +156,8 @@ echo "=== 分支：$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')  H
 echo "=== 豁免清单：${EXEMPTIONS}"
 echo
 
-# ------------------------------------------------------------------ U1 字号
-echo "--- U1 字号（§7：应为 0）---"
+# ------------------------------------------------------------------ 门 1 / U1 字号
+echo "--- 门 1 / U1 字号（§7：应为 0）---"
 HITS="${TMP}/u1"; KEEP="${TMP}/u1.keep"; DROP="${TMP}/u1.drop"
 grep -rnE 'text-(xs|sm|base|lg|xl|2xl)\b' src --include='*.tsx' 2>/dev/null | grep -v preview > "${HITS}" || true
 RAW="$(wc -l < "${HITS}" | tr -d ' ')"
@@ -167,19 +166,29 @@ judge U1 "${KEEP}" "${DROP}" "${RAW}" "字号收敛"
 [ -s "${DROP}" ] && sed 's/^/    豁免 /' "${DROP}"
 [ -s "${KEEP}" ] && sed 's/^/    残留 /' "${KEEP}"
 
-# ------------------------------------------------------------------ U2 圆角
-echo "--- U2 圆角（§7：应为 0，玻璃与 preview 除外）---"
+# ------------------------------------------------------------------ 门 2 / U2 圆角
+echo "--- 门 2 / U2 圆角（§7：应为 0；玻璃 pill 与 preview 除外）---"
+# 规格原命令：排除项按 token 精确匹配（--rf-glass-radius-pill），不按文件排除。
+SPEC_U2="$(grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' 2>/dev/null \
+  | grep -vE 'preview|subtitles.content|--rf-glass-radius-pill' | wc -l | tr -d ' ')"
 HITS="${TMP}/u2"; KEEP="${TMP}/u2.keep"; DROP="${TMP}/u2.drop"
 grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' 2>/dev/null | grep -vE 'preview|subtitles.content' > "${HITS}" || true
 RAW="$(wc -l < "${HITS}" | tr -d ' ')"
 filter_hits U2 "${HITS}" "${KEEP}" "${DROP}"
 judge U2 "${KEEP}" "${DROP}" "${RAW}" "圆角收敛"
-echo "    豁免口径：scripts/ui-gate-exemptions.txt 的 class（token）条目"
+KEPT="$(wc -l < "${KEEP}" | tr -d ' ')"
+echo "    规格原命令（token 精确排除 --rf-glass-radius-pill）：${SPEC_U2}"
+echo "    本门口径（原始 grep + 豁免清单的 class 条目）：原始 ${RAW} → 剩余 ${KEPT}"
+if [ "${SPEC_U2}" = "${KEPT}" ]; then
+  echo "    两个口径一致 ✓（豁免只来自 class/token，没有按文件排除）"
+else
+  echo "    两个口径不一致 ✗ —— 规格命令 ${SPEC_U2}，本门 ${KEPT}，检查豁免清单"
+fi
 [ -s "${DROP}" ] && sed 's/^/    豁免 /' "${DROP}"
 [ -s "${KEEP}" ] && sed 's/^/    残留 /' "${KEEP}"
 
-# ------------------------------------------------------------------ U3 裸色
-echo "--- U3 裸色（§7 口径已改判：目标 0）---"
+# ------------------------------------------------------------------ 门 3 / U3 裸色
+echo "--- 门 3 / U3 裸色（§7：应为 0；M1 树基线 51 → 六步分支 45）---"
 BARE="$(grep -rhoE '\b(text|bg|border)-(neutral|slate|zinc|gray)-[0-9]+' src --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
 TARGET="$(gate_field U3 3)"; TARGET="${TARGET:-0}"
 if [ "${BARE}" -le "${TARGET}" ]; then
@@ -190,34 +199,33 @@ else
   grep -rnE '\b(text|bg|border)-(neutral|slate|zinc|gray)-[0-9]+' src --include='*.tsx' 2>/dev/null | head -10 | sed 's/^/      /'
 fi
 
-# ------------------------------------------------------------------ U4 外部请求
-echo "--- U4 外部请求（§7：WXT_WEBSITE_URL 应为 0）---"
-NET="$(grep -rn 'WXT_WEBSITE_URL' src --include='*.ts' --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
-if [ "${NET}" -eq 0 ]; then
-  row PASS U4 "WXT_WEBSITE_URL ${NET} 处"
+# ------------------------------------------------------------------ 门 4 / U4 读本层 token
+echo "--- 门 4 / U4 读本层（§7：应 > 0；当前 0 —— token 加了没人用）---"
+# 规格原命令：合计计数
+READER_SPEC="$(grep -rhoE 'rf-reader-(ink|paper|highlight)' src --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
+TARGET="$(gate_field U4 3)"; TARGET="${TARGET:-1}"
+SCOPE="$(scope_items U4)"
+READER_MISSING=""
+for tok in ${SCOPE}; do
+  N="$(grep -rho "var(${tok})" src --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
+  printf '    %-26s %s 个 var() 引用\n' "${tok}" "${N}"
+  [ "${N}" -lt "${TARGET}" ] && READER_MISSING="${READER_MISSING} ${tok}"
+done
+echo "    规格原命令（tsx 里 rf-reader-* 合计）：${READER_SPEC}（目标 ≥${TARGET}）"
+if [ "${READER_SPEC}" -ge "${TARGET}" ] && [ -z "${READER_MISSING}" ]; then
+  row PASS U4 "读本三 token 已接线（合计 ${READER_SPEC}，每个 ≥${TARGET}）"
 else
-  row FAIL U4 "WXT_WEBSITE_URL ${NET} 处"
-  grep -rn 'WXT_WEBSITE_URL' src --include='*.ts' --include='*.tsx' 2>/dev/null | head -10 | sed 's/^/      /'
+  row FAIL U4 "读本 token 缺引用（合计 ${READER_SPEC}，目标 ≥${TARGET}；缺：${READER_MISSING:-无}）—— $(gate_field U4 4)"
 fi
 
-# ------------------------------------------------------------------ U5 读本层 token
-echo "--- U5 读本层 token（每个至少 1 个 var() 引用）---"
-TARGET="$(gate_field U5 3)"; TARGET="${TARGET:-1}"
-SCOPE="$(scope_items U5)"
-U5_OK=1
-U5_MISSING=""
-for tok in ${SCOPE}; do
-  N="$(grep -rn "var(${tok})" src 2>/dev/null | grep -v "^${READER_DEFS}:" | wc -l | tr -d ' ')"
-  printf '    %-26s %s 个引用\n' "${tok}" "${N}"
-  if [ "${N}" -lt "${TARGET}" ]; then
-    U5_OK=0
-    U5_MISSING="${U5_MISSING} ${tok}"
-  fi
-done
-if [ "${U5_OK}" -eq 1 ]; then
-  row PASS U5 "读本三 token 引用齐了（每个 ≥${TARGET}）"
+# ------------------------------------------------------------------ 门 5 / U5 外部请求
+echo "--- 门 5 / U5 外部请求（§7：应为 0）---"
+NET="$(grep -rn 'WXT_WEBSITE_URL' src --include='*.ts' --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
+if [ "${NET}" -eq 0 ]; then
+  row PASS U5 "WXT_WEBSITE_URL ${NET} 处"
 else
-  row FAIL U5 "读本 token 缺引用（目标 ≥${TARGET}）：${U5_MISSING} —— $(gate_field U5 4)"
+  row FAIL U5 "WXT_WEBSITE_URL ${NET} 处"
+  grep -rn 'WXT_WEBSITE_URL' src --include='*.ts' --include='*.tsx' 2>/dev/null | head -10 | sed 's/^/      /'
 fi
 
 # ------------------------------------------------------------------ 汇总

@@ -19,6 +19,7 @@
 @theme inline {
   /* Use read-frog-prefixed theme tokens to avoid collisions with host-page custom properties inside shadow roots. */
   --font-sans: var(--rf-font-sans);
+  --font-serif: var(--rf-font-serif);
   --font-mono: var(--rf-font-mono);
   /* UI three steps + one exception for modal titles and the reader's English line.
      Three steps are the norm; 15 is only for modal titles and the reader's English text. */
@@ -90,6 +91,8 @@
   --radius-4xl: initial;
   /* Additional theme variables */
   --color-link: var(--rf-link);
+  --color-reader-paper: var(--rf-reader-paper);
+  --color-reader-ink: var(--rf-reader-ink);
   --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
@@ -239,6 +242,7 @@
     "Inter Variable", ui-sans-serif, system-ui, "Source Han Sans SC", "Noto Sans SC",
     "Source Han Sans TC", "Noto Sans TC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Segoe UI Symbol", "Noto Color Emoji";
+  --rf-font-serif: "Songti SC", "Noto Serif SC", Georgia, serif;
   --rf-font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
     monospace;
@@ -432,6 +436,9 @@
      The fill is 75% because that is the value at which all three text tiers and the control
      border clear 4.5 / 4.5 / 4.5 / 4 on a pure white page. A 58% *fill* cannot be rescued by
      brightening the text layer (dim would need alpha ≈ 100%, the border ≈ 90%). */
+  /* 玻璃的实底版：同一组 oklch 三元组，alpha = 1。给"背景不可预期"的浮层用（页面浮动按钮、选区浮层、其外侧控件），
+     与 --rf-glass-fill 是同一种材质的不同不透明度，不是另一种颜色。 */
+  --rf-glass-fill-solid: oklch(0.19 0.008 285);
   --rf-glass-fill: oklch(0.19 0.008 285 / 75%);
   --rf-glass-line: oklch(1 0 0 / 14%);
   --rf-glass-line-strong: oklch(1 0 0 / 22%);
@@ -553,6 +560,17 @@
    would lose. */
 body {
   font-family: var(--rf-font-sans);
+}
+
+/* The reader's emphasis: a dot under the word, never a slant. Tailwind has no
+   `text-emphasis` utility, so this is the one place it is written by hand. Not split by
+   `:lang(zh)`: the summary panel's output language is not guaranteed to be on the node, and a
+   missed match silently falls back to italic — synthetic oblique for CJK, which is exactly
+   what this rule exists to avoid. `.markdown-content` is the renderer's existing hook. */
+.markdown-content em {
+  font-style: normal;
+  text-emphasis: dot;
+  text-emphasis-position: under;
 }
 
 @media (prefers-reduced-motion: reduce) {

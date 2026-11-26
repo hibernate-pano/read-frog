@@ -58,8 +58,8 @@ interface PendingDragState {
 
 const floatingButtonControlClassName = cn(
   "pointer-events-none invisible absolute flex size-6 cursor-pointer items-center justify-center",
-  "text-neutral-300 transition-[color,left,right,transform] duration-300 hover:scale-110 hover:text-neutral-500 active:scale-90 active:text-neutral-500",
-  "dark:text-neutral-700 dark:hover:text-neutral-500 dark:active:text-neutral-500",
+  "rounded-full border border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill-solid)] text-[var(--rf-glass-foreground-dim)]",
+  "transition-[color,left,right,transform] duration-300 hover:scale-110 hover:bg-[var(--rf-glass-control-fill)] hover:text-[var(--rf-glass-foreground)] active:scale-90 active:text-[var(--rf-glass-foreground)]",
 )
 const floatingButtonControlOffsetClassNames = {
   right: {
@@ -388,7 +388,7 @@ export default function FloatingButton() {
           ref={mainButtonRef}
           data-testid="floating-main-button"
           className={cn(
-            "pointer-events-auto relative flex h-10 items-center border-border bg-white shadow-lg transition-transform duration-300 dark:bg-neutral-900",
+            "pointer-events-auto relative flex h-10 items-center border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill-solid)] shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] transition-transform duration-300",
             isDraggingButton
               ? "w-10 cursor-grabbing touch-none justify-center rounded-full border opacity-100"
               : floatingButtonSide === "right"

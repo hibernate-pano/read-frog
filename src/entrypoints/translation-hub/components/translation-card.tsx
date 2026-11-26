@@ -243,7 +243,7 @@ export function TranslationCard({
           ) : (
             <div
               key={mutation.data}
-              className="animate-in text-reader whitespace-pre-wrap duration-300 fade-in"
+              className="animate-in bg-[var(--rf-reader-paper)] font-serif text-reader whitespace-pre-wrap text-[var(--rf-reader-ink)] duration-300 fade-in"
             >
               {mutation.data}
             </div>

@@ -647,7 +647,7 @@ function SelectionPopoverTitle({ className, ...props }: React.ComponentProps<"h2
 function SelectionPopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-body text-zinc-600 dark:text-zinc-400", className)}
+      className={cn("text-body text-muted-foreground", className)}
       {...props}
     />
   )

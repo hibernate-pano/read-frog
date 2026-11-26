@@ -8,6 +8,7 @@ import {
   YOUTUBE_WATCH_URL_PATTERN,
 } from "@/utils/constants/subtitles"
 import { createLogger } from "@/utils/logging/logger"
+import { getSubtitlesPlatformForHostname } from "@/utils/subtitles/platform-host"
 import { bindSubtitlesToggleShortcut } from "./bind-subtitles-toggle-shortcut"
 import { createYoutubeSubtitlesAdapter } from "./platforms/youtube"
 import { createYoutubeCaptionTrackListener } from "./platforms/youtube/caption-track-listener"
@@ -57,6 +58,12 @@ interface YoutubeSession {
  * watch page) mounts the same as a cold load of that URL would.
  */
 export function initYoutubeSubtitles(ctx: ContentScriptContext) {
+  // The subtitles loader now goes into every page, and other sites' paths can look like
+  // YouTube's (/embed/, /shorts/); only YouTube's own hosts have its player.
+  if (getSubtitlesPlatformForHostname(window.location.hostname) !== "youtube") {
+    return
+  }
+
   let session: YoutubeSession | null = null
   // Navigations are applied one at a time: a session still waiting for its player
   // must not be torn down underneath, or a second one started beside it.

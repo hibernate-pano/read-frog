@@ -1,18 +1,38 @@
 import { defineContentScript } from "#imports"
 import { runContentLoader } from "@/utils/content-runtime/loader"
+import { shouldSkipDocument } from "@/utils/content-runtime/page-guards"
 import { getTopPageUrl } from "@/utils/content-runtime/top-page-url"
+import { getSubtitlesPlatformForHostname } from "@/utils/subtitles/platform-host"
 import { subtitlesContentScriptMatches } from "./subtitles.content/content-script-matches"
+import { findTrackVideo, watchForTrack } from "./subtitles.content/platforms/universal/detect"
 
 /**
  * Video subtitles. Like the loader every page gets, this only decides whether
  * to import the shared content runtime, which then runs the subtitles part.
- * It goes into every frame of the video sites: a player can be embedded in
- * another site's page.
+ * It goes into every frame of every page: a player can be embedded in
+ * another site's page, and any page's own video may carry caption tracks.
+ *
+ * A named platform's host runs the part as before. Every other page runs it
+ * only when a video really carries an HTML5 <track>: a page without one pays
+ * for these reads and nothing else — no config read, no request, no UI, no
+ * observer. A player can add its video and track after this runs, so a track
+ * that loads or a video that starts playing asks again; neither scans the page.
  */
 export default defineContentScript({
   matches: subtitlesContentScriptMatches,
   allFrames: true,
-  async main() {
-    await runContentLoader(["subtitles"], { getTopPageUrl })
+  async main(ctx) {
+    if (shouldSkipDocument(document)) return
+
+    if (getSubtitlesPlatformForHostname(window.location.hostname) || findTrackVideo(document)) {
+      await runContentLoader(["subtitles"], { getTopPageUrl })
+      return
+    }
+
+    ctx.onInvalidated(
+      watchForTrack(document, () => {
+        void runContentLoader(["subtitles"], { getTopPageUrl })
+      }),
+    )
   },
 })

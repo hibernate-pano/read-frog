@@ -160,6 +160,7 @@ export const DEFAULT_CONFIG: Config = {
       bilibili: "manual",
       udemy: "manual",
       edx: "manual",
+      generic: "manual",
     },
     toggleShortcut: DEFAULT_SUBTITLES_TOGGLE_SHORTCUT_KEY,
     providerId: OPENAI_COMPATIBLE_PROVIDER_ID,

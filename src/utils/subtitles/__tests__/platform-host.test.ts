@@ -54,4 +54,13 @@ describe("isSubtitlesOffOnHost", () => {
     expect(isSubtitlesOffOnHost({ platforms }, "blog.example")).toBe(false)
     expect(isSubtitlesOffOnHost(undefined, "www.netflix.com")).toBe(false)
   })
+
+  it("goes by the generic fallback's mode on a host no platform plays on", () => {
+    expect(
+      isSubtitlesOffOnHost({ platforms: { ...platforms, generic: "off" } }, "blog.example"),
+    ).toBe(true)
+    expect(
+      isSubtitlesOffOnHost({ platforms: { ...platforms, generic: "manual" } }, "blog.example"),
+    ).toBe(false)
+  })
 })

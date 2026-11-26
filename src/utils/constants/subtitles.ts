@@ -264,4 +264,6 @@ export const SUBTITLES_PLATFORM_NAMES = {
   bilibili: "Bilibili",
   udemy: "Udemy",
   edx: "edX",
+  // Not a brand: any other site whose video carries an HTML5 <track>.
+  generic: "HTML5",
 } as const satisfies Record<SubtitlesPlatform, string>

@@ -46,7 +46,10 @@ export const subtitlesStyleSchema = z.object({
   customCSS: z.string().max(MAX_CUSTOM_CSS_LENGTH, "Custom CSS cannot exceed 8KB").nullable(),
 })
 
-/** The players subtitles get translated on. */
+/**
+ * The players subtitles get translated on. `generic` is the fallback for a
+ * page that is no named platform's and whose video carries an HTML5 <track>.
+ */
 export const subtitlesPlatformSchema = z.enum([
   "youtube",
   "xcom",
@@ -54,6 +57,7 @@ export const subtitlesPlatformSchema = z.enum([
   "bilibili",
   "udemy",
   "edx",
+  "generic",
 ])
 
 /**

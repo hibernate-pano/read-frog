@@ -30,8 +30,8 @@ export function getSubtitlesPlatformForHostname(hostname: string): SubtitlesPlat
  * Whether subtitles are off on `hostname`: video subtitles are switched off as a whole (simple
  * mode's switch), or the platform there is set to "off". Reads the subtitles config as stored,
  * so it also takes one from before v126, whose `enabled` switch meant the same as simple
- * mode's. With the switch on, a host that is no platform's is never off here: the platform code
- * passes it over on its own.
+ * mode's. A host that is no platform's is the generic fallback's, so its "off" mode turns
+ * subtitles off there too.
  */
 export function isSubtitlesOffOnHost(
   videoSubtitles:
@@ -42,6 +42,6 @@ export function isSubtitlesOffOnHost(
 ): boolean {
   if (!videoSubtitles) return false
   if (videoSubtitles.enabled === false) return true
-  const platform = getSubtitlesPlatformForHostname(hostname)
-  return platform !== null && videoSubtitles.platforms?.[platform] === "off"
+  const platform = getSubtitlesPlatformForHostname(hostname) ?? "generic"
+  return videoSubtitles.platforms?.[platform] === "off"
 }

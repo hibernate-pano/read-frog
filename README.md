@@ -196,6 +196,20 @@ This means technical terms get translated correctly within their domain, literar
 
 Translate subtitles on YouTube, X, and Netflix right in the video player. The translation appears with the original line, in sync with the video. For YouTube videos without captions, AI can transcribe the audio and show the result as the same bilingual subtitles (included in Pro and Ultra). Select any word in the subtitles to look it up and save it for review.
 
+#### Subtitle coverage in this fork (V1)
+
+- **YouTube** is the named platform V1 accepts. The X, Netflix, Bilibili, Udemy and edX adapters remain in the build but are outside V1 acceptance.
+- **Any other page whose video carries an HTML5 `<track>`** (`kind="subtitles"`, `kind="captions"`, or no `kind`) gets the same subtitles: the extension takes over only when such a track really exists. A page without one gets no subtitles UI, no page scanning, no translation request and no report; the only cost is a check when the page loads.
+- A track that shows up after the page loaded is picked up when it finishes loading (`load` on the `<track>`) or when its video starts playing. There is no polling and no `MutationObserver` on ordinary pages.
+- Pages served from `file://` need "Allow access to file URLs" enabled for the extension.
+
+Known limits of the generic fallback:
+
+- One player per page: the first `<video>` that carries a caption track. A page that swaps its player in place after subtitles started (SPA navigation) keeps the old player until the next full page load.
+- A track added without either of those events firing, or a player built inside a shadow root, is not detected.
+- The overlay lives in the video's parent box; a `<video>` that is a direct child of `<body>` gets a plain wrapper for it. Native fullscreen on the bare `<video>` element hides the overlay.
+- The floating translate button sits at the top right of the player, since a page that is no named platform's has no controls row to join.
+
 <div align="right">
 
 [![Back to top][back-to-top]](#readme-top)

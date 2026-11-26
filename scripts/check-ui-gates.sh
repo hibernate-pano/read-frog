@@ -8,7 +8,7 @@
 #   门 1 / U1  字号      text-(xs|sm|base|lg|xl|2xl)（排除 preview）      目标 0
 #   门 2 / U2  圆角      rounded-(sm|md|xl|2xl|3xl|4xl|[)                 目标 0
 #   门 3 / U3  裸色      (text|bg|border)-(neutral|slate|zinc|gray)-N     目标 0（基线 45）
-#   门 4 / U4  读本层    rf-reader-(ink|paper|highlight) 引用            目标 ≥1
+#   门 4 / U4  读本层    var() 或映射类名引用（ts/tsx，不扫 css）       目标 ≥1
 #   门 5 / U5  外部请求  WXT_WEBSITE_URL                                  目标 0
 #
 # 豁免只从 scripts/ui-gate-exemptions.txt 读，脚本不内嵌规则；门的目标值也写在那里，
@@ -200,18 +200,22 @@ else
 fi
 
 # ------------------------------------------------------------------ 门 4 / U4 读本层 token
-echo "--- 门 4 / U4 读本层（§7：应 > 0；当前 0 —— token 加了没人用）---"
-# 规格原命令：合计计数
-READER_SPEC="$(grep -rhoE 'rf-reader-(ink|paper|highlight)' src --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
+echo "--- 门 4 / U4 读本层（§7：每个 token ≥1；var() 或映射类名）---"
+# 规格原命令：合计计数。两种写法都认（var() 字面或映射类名），只扫 ts/tsx —— 不扫 css，
+# 否则 theme.css 里的定义行会把自己数成通过。
+READER_SPEC="$(grep -rhoE "var\(--rf-reader-(ink|paper|highlight)\)|(bg|text|border|fill|stroke)-reader-(ink|paper|highlight)" \
+  src --include="*.tsx" --include="*.ts" 2>/dev/null | wc -l | tr -d ' ')"
 TARGET="$(gate_field U4 3)"; TARGET="${TARGET:-1}"
 SCOPE="$(scope_items U4)"
 READER_MISSING=""
 for tok in ${SCOPE}; do
-  N="$(grep -rho "var(${tok})" src --include='*.tsx' 2>/dev/null | wc -l | tr -d ' ')"
-  printf '    %-26s %s 个 var() 引用\n' "${tok}" "${N}"
+  TOKEN_NAME="${tok#--rf-reader-}"
+  N="$(grep -rhoE "var\(${tok}\)|(bg|text|border|fill|stroke)-reader-${TOKEN_NAME}" \
+    src --include="*.tsx" --include="*.ts" 2>/dev/null | wc -l | tr -d ' ')"
+  printf '    %-26s %s 个引用（var() 或映射类名）\n' "${tok}" "${N}"
   [ "${N}" -lt "${TARGET}" ] && READER_MISSING="${READER_MISSING} ${tok}"
 done
-echo "    规格原命令（tsx 里 rf-reader-* 合计）：${READER_SPEC}（目标 ≥${TARGET}）"
+echo "    规格原命令（ts/tsx 里 var() 或映射类名合计，不扫 css）：${READER_SPEC}（目标 ≥${TARGET}）"
 if [ "${READER_SPEC}" -ge "${TARGET}" ] && [ -z "${READER_MISSING}" ]; then
   row PASS U4 "读本三 token 已接线（合计 ${READER_SPEC}，每个 ≥${TARGET}）"
 else

@@ -13,7 +13,7 @@
 #   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)（排除 preview、
 #                   subtitles.content，玻璃 pill token 豁免）            —— 目标 0
 #   U3 裸色         (text|bg|border)-(neutral|slate|zinc|gray)-N        —— 目标 0（基线 45）
-#   U4 读本层 token var(--rf-reader-ink / paper / highlight) 各 ≥1 引用 —— 目标 1
+#   U4 读本层 token var() 或映射类名各 ≥1 引用（扫 ts/tsx，不扫 css） —— 目标 1
 #   U5 外部请求     WXT_WEBSITE_URL                                     —— 目标 0
 #
 # 豁免只按 class 表达（token 级），不接受 path 条目：按文件排除会把同文件里的真违规
@@ -32,6 +32,6 @@ EXEMPT	U2	class	rounded-\[var\(--rf-glass-radius-pill\)\]	§7 口径修正第 3 
 GATE	U1	pass	0	§7 门 1「字号已收敛（应为 0）」：text-(xs|sm|base|lg|xl|2xl) 全站应为 0（命令自带 preview 排除）
 GATE	U2	pass	0	§7 门 2「圆角已收敛（应为 0；玻璃 pill 与 preview 除外）」：命令自带 preview / subtitles.content 排除，剩下的按上面的 token 豁免后应为 0
 GATE	U3	pass	0	§7 门 3「主题中性裸色已收回语义层（应为 0；M1 树基线 51 → 六步分支 45）」：目标 0，基线 45，存量 45 处主题中性色全部收回语义层 —— 现状未达，颜色实现待映射表
-GATE	U4	pass	1	§7 门 4「读本层颜色已接线（应 > 0；当前 0 —— token 加了没人用）」：--rf-reader-ink/paper/highlight 每个至少一个 var() 引用才算落地 —— 现状只有定义没有引用，颜色实现待映射表
+GATE	U4	pass	1	§7 门 4「读本层颜色已接线」：--rf-reader-ink/paper/highlight 每个至少一个引用才算落地，两种写法都认 —— var(--rf-reader-X) 字面或 (bg|text|border|fill|stroke)-reader-X 映射类名；只扫 ts/tsx 不扫 css，否则 theme.css 里的三行定义会把自己数成通过
 GATE	U5	pass	0	§7 门 5「零外部请求（应为 0）」：WXT_WEBSITE_URL 应为 0
-SCOPE	U4	--rf-reader-ink --rf-reader-paper --rf-reader-highlight	§1.9 读本三 token：墨色 / 纸白 / 荧光笔。theme.css 里的定义行不算引用；规格命令是合计 ≥1，本门按每个 token ≥1 判（更严，合计口径必然同时满足）
+SCOPE	U4	--rf-reader-ink --rf-reader-paper --rf-reader-highlight	§1.9 读本三 token：墨色 / 纸白 / 荧光笔。度量同时认 var() 字面与映射类名，只扫 ts/tsx（theme.css 里的定义行不算引用）；规格命令是合计 ≥1，本门按每个 token ≥1 判（更严，合计口径必然同时满足）

@@ -516,8 +516,11 @@ grep -rE "rounded-(sm|md|xl|2xl|3xl|4xl|\[)" src --include="*.tsx" | grep -vE "p
 # 门 3 主题中性裸色已收回语义层（应为 0；M1 树基线 51 → 六步分支 45）
 grep -rhoE "\b(text|bg|border)-(neutral|slate|zinc|gray)-[0-9]+" src --include="*.tsx" | wc -l
 
-# 门 4 读本层颜色已接线（应 > 0；当前 0 —— token 加了没人用）
-grep -rhoE "rf-reader-(ink|paper|highlight)" src --include="*.tsx" | wc -l
+# 门 4 读本层颜色已接线（应 > 0）。两种写法都算：var() 字面，或经 @theme inline
+# 映射的 utility 类名（bg-reader-paper / text-reader-ink …）。只数消费点，
+# 不数 theme.css 里的定义与映射本身，否则门会把自己数成通过。
+grep -rhoE "var\(--rf-reader-(ink|paper|highlight)\)|(bg|text|border|fill|stroke)-reader-(ink|paper|highlight)" \
+  src --include="*.tsx" --include="*.ts" | wc -l
 
 # 门 5 零外部请求（应为 0）
 grep -rn "WXT_WEBSITE_URL" src --include="*.ts" --include="*.tsx" | wc -l
@@ -528,6 +531,7 @@ grep -rn "WXT_WEBSITE_URL" src --include="*.ts" --include="*.tsx" | wc -l
 1. **门 3 的基线是 45，目标 0，不是「≤10」。** 原来写的 110 是上游 read-frog 的基线；M1 删掉 598 个文件后，M1 树基线是 **51**（`1cba7a33`），六步分支上是 **45**。写成 ≤10 有两个问题：那 10 处会以「过了门」的名义永久留下硬编码色；而这条 grep 只抓 `neutral|slate|zinc|gray`，`bg-white` / `bg-blue-50` / `border-blue-500` / `bg-black/75` 全漏（tsx 全调色板裸色实际 37 行），≤10 不是一个能表示「清零」的数。**存量 45 处主题中性色全部收回语义层**，目标 0。
 2. **门 4 是新增的：token 定义了不等于读本层存在。** `--rf-reader-ink/paper/highlight` 三个 token 在 `theme.css` 定义后**全仓库 0 处引用**；翻译中心输出区（`translation-hub/components/translation-card.tsx`）已经用 `text-reader`，但颜色继承容器。Jasper 定的「三层全用」里读本层现在只剩衬线、没有墨色 —— 这是 token 步的最后一公里，不是额外洁癖。收口条件：这三个 token 在 src 里的引用数 ≥ 1，且读本层表面逐处明确归属。
 3. **门 2 的排除项按 token 精确匹配**（`--rf-glass-radius-pill`），不要按文件排除整个 `selection-toolbar` —— 否则同文件里的真违规会被一起放过。
+4. **门测效果，不测写法；更不能为了好数而规定写法。** 上面这几条 grep 全是**粗筛**：它们能排除「完全没接线」，但证明不了「这一层真的存在」。如果实现不得不换一种写法才能让 grep 数到，那是门在指挥实现，不是实现在满足门（门 4 原先只 grep `*.tsx` 里的 `var(--rf-reader-*)` 字面，用 `@theme inline` 映射类名写的就会被误判为 0——已按此改为两种写法都认）。所以每一层的最终判定永远是 §7 走查里的**真实截图**；grep 只决定「要不要去看这一眼」。
 
 界面逐条走查（浅色 + 深色各一遍）：
 

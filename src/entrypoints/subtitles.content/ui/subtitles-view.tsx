@@ -33,7 +33,7 @@ function SubtitlesContent() {
       className={`${SUBTITLES_VIEW_CLASS} pointer-events-none flex w-full flex-col items-center justify-end pb-3`}
     >
       <div
-        className={`${SUBTITLES_BOX_CLASS} pointer-events-auto mx-auto flex w-fit max-w-[90%] cursor-text flex-col gap-2 rounded px-2 py-1.5 text-center text-white select-text`}
+        className={`${SUBTITLES_BOX_CLASS} pointer-events-auto mx-auto flex w-fit max-w-[90%] cursor-text flex-col gap-2 rounded px-2 py-2 text-center text-white select-text`}
         style={containerStyle}
       >
         <Activity mode={showMain ? "visible" : "hidden"}>
@@ -80,7 +80,7 @@ export function SubtitlesView({ showContent }: SubtitlesViewProps) {
           <div
             // oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here
             ref={refs.handle}
-            className="mb-0.5 cursor-grab touch-none rounded bg-black/75 px-2 py-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 active:cursor-grabbing active:opacity-100"
+            className="mb-1 cursor-grab touch-none rounded bg-black/75 px-2 py-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 active:cursor-grabbing active:opacity-100"
           >
             <IconGripHorizontal className="size-4 text-white" />
           </div>

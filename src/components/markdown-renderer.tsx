@@ -42,12 +42,12 @@ const MARKDOWN_COMPONENTS: Components = {
     </li>
   ),
   strong: ({ children }) => (
-    <strong className="rounded-lg bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
+    <strong className="rounded-lg bg-emerald-50 px-2 py-1 font-medium text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
       {children}
     </strong>
   ),
   em: ({ children }) => (
-    <em className="rounded-lg bg-slate-50 px-1 py-0.5 text-slate-600 italic dark:bg-slate-800/50 dark:text-slate-400">
+    <em className="rounded-lg bg-slate-50 px-1 py-1 text-slate-600 italic dark:bg-slate-800/50 dark:text-slate-400">
       {children}
     </em>
   ),

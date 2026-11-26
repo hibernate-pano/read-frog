@@ -95,7 +95,7 @@ export function HideMenuItems({
           set, instead of stretching the menu to its own length. Lines may break
           around the location but never inside it ("悬浮/按钮"), and balance keeps
           a CJK break from stranding one character. */}
-      <p className="w-0 min-w-full px-1.5 py-1 text-caption text-balance whitespace-normal text-muted-foreground">
+      <p className="w-0 min-w-full px-2 py-1 text-caption text-balance whitespace-normal text-muted-foreground">
         {hint}
       </p>
     </>

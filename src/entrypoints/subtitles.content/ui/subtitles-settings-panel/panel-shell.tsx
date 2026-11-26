@@ -60,11 +60,11 @@ function PanelContent({
     <div
       ref={panelRef}
       data-slot="subtitles-settings-panel"
-      className="pointer-events-auto relative isolate z-40 flex w-[min(17rem,calc(100cqw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md backdrop-blur-2xl"
+      className="rounded-xl pointer-events-auto relative isolate z-40 flex w-[min(17rem,calc(100cqw-2rem))] flex-col overflow-hidden border border-border bg-popover text-popover-foreground shadow-md backdrop-blur-2xl"
       style={{ maxHeight }}
     >
       <Activity mode={header ? "visible" : "hidden"}>
-        <div className="flex items-center gap-2 border-b border-border px-2 py-1.5">
+        <div className="flex items-center gap-2 border-b border-border px-2 py-2">
           <Button
             type="button"
             variant="ghost-secondary"

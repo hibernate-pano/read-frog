@@ -83,7 +83,7 @@ function ToastIcon({ type }: { type: string | undefined }): ReactElement | null 
   return (
     <span
       data-slot="toast-icon"
-      className="mt-0.5 shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+      className="mt-1 shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
     >
       {icon}
     </span>

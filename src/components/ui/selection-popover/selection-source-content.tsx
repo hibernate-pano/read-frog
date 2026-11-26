@@ -57,7 +57,7 @@ export function SelectionSourceContent({
           </div>
         </Activity>
       </div>
-      <Separator className={cn("opacity-60", text ? "mt-1.5" : "mt-3", separatorClassName)} />
+      <Separator className={cn("opacity-60", text ? "mt-2" : "mt-3", separatorClassName)} />
     </>
   )
 }

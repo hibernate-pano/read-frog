@@ -24,7 +24,7 @@ const tabsListVariants = cva(
     variants: {
       variant: {
         default:
-          "items-center justify-center rounded-lg bg-muted p-[3px] group-data-horizontal/tabs:h-8",
+          "items-center justify-center rounded-lg bg-muted p-1 group-data-horizontal/tabs:h-8",
         /* The hairline runs under the whole list (beside it, when vertical) and the
            active tab's bar sits on it. Add `w-full` to run the hairline across the
            container: the tabs keep to their labels' width at its start, so a wide
@@ -154,8 +154,8 @@ const tabsTriggerVariants = cva(
     variants: {
       variant: {
         default:
-          "h-[calc(100%-1px)] flex-1 px-1.5 py-0.5 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 data-active:bg-background data-active:shadow-sm dark:data-active:border-input dark:data-active:bg-input/30",
-        line: "border-0 px-3 group-data-horizontal/tabs:h-full group-data-vertical/tabs:py-1.5",
+          "h-[calc(100%-1px)] flex-1 px-2 py-1 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 data-active:bg-background data-active:shadow-sm dark:data-active:border-input dark:data-active:bg-input/30",
+        line: "border-0 px-3 group-data-horizontal/tabs:h-full group-data-vertical/tabs:py-2",
       },
     },
     defaultVariants: {
@@ -176,7 +176,7 @@ const tabsTriggerVariants = cva(
    also scales. Stacked vertically the labels share a left edge, which an icon
    that comes and goes would break, so there every icon stays. */
 const lineContentClassName =
-  "inline-flex items-center gap-1.5 group-data-horizontal/tabs:relative group-data-horizontal/tabs:h-full group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:overflow-hidden group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:transition-[width,margin,opacity] group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:duration-300 group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:[&>:is(svg,[data-icon=inline-start]):first-child]:transition-none group-data-horizontal/tabs:not-group-data-active/tabs-trigger:[&>:is(svg,[data-icon=inline-start]):first-child]:-me-1.5 group-data-horizontal/tabs:not-group-data-active/tabs-trigger:[&>:is(svg,[data-icon=inline-start]):first-child]:w-0 group-data-horizontal/tabs:not-group-data-active/tabs-trigger:[&>:is(svg,[data-icon=inline-start]):first-child]:opacity-0"
+  "inline-flex items-center gap-1.5 group-data-horizontal/tabs:relative group-data-horizontal/tabs:h-full group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:overflow-hidden group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:transition-[width,margin,opacity] group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:duration-300 group-data-horizontal/tabs:[&>:is(svg,[data-icon=inline-start]):first-child]:ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:[&>:is(svg,[data-icon=inline-start]):first-child]:transition-none group-data-horizontal/tabs:not-group-data-active/tabs-trigger:[&>:is(svg,[data-icon=inline-start]):first-child]:-me-2 group-data-horizontal/tabs:not-group-data-active/tabs-trigger:[&>:is(svg,[data-icon=inline-start]):first-child]:w-0 group-data-horizontal/tabs:not-group-data-active/tabs-trigger:[&>:is(svg,[data-icon=inline-start]):first-child]:opacity-0"
 
 /* Overhangs the label by 8px a side, as X's does. Vertical, it runs down the
    tab's trailing edge instead, so it is placed against the tab, not the label.

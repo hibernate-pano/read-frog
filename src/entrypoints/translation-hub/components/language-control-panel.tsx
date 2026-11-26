@@ -54,7 +54,7 @@ export function LanguageControlPanel() {
         label={i18n.t("side.sourceLang")}
       />
 
-      <div className="shrink-0 self-end pb-0.5">
+      <div className="shrink-0 self-end pb-1">
         <Button
           variant="ghost"
           size="icon"

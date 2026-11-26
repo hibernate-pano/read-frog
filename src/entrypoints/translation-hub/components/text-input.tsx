@@ -57,7 +57,7 @@ export function TextInput() {
       <div className="absolute right-3 bottom-3 flex items-center gap-1">
         <Button onClick={handleTranslate} disabled={!value.trim()} size="sm">
           {i18n.t("translationHub.translate")}
-          <span className="ml-1.5 text-caption">⌘↵</span>
+          <span className="ml-2 text-caption">⌘↵</span>
         </Button>
       </div>
     </div>

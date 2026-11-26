@@ -1093,7 +1093,7 @@ function SliderComfortable({
       <SliderPrimitive.Control
         className={cn(
           "group/slider relative h-8 cursor-ew-resize rounded-lg border border-border text-body text-muted-foreground outline outline-offset-2 outline-transparent transition-[color,outline-color] duration-100 before:absolute before:-inset-x-2 before:inset-y-0 hover:text-foreground has-focus-visible:text-foreground has-focus-visible:outline-ring",
-          pips && "px-[14.5px]",
+          pips && "px-4",
           className,
         )}
         style={

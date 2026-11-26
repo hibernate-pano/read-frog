@@ -9,7 +9,7 @@ import { RetryButton } from "./retry-button"
  */
 export function TranslationError({ nodes, error }: { nodes: ChildNode[]; error: APICallError }) {
   return (
-    <div className="notranslate inline-flex items-center justify-center gap-1 px-1.5">
+    <div className="notranslate inline-flex items-center justify-center gap-1 px-2">
       <RetryButton nodes={nodes} />
       <span className="max-w-[40ch] truncate text-caption text-destructive" title={error.message}>
         {error.message}

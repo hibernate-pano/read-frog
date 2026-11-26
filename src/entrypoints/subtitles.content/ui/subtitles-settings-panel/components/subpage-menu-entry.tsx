@@ -34,10 +34,7 @@ export function SubpageMenuEntry({
       onClick={onClick}
       aria-pressed={pressed}
       disabled={disabled}
-      className={cn(
-        "h-auto w-full justify-start gap-2 rounded-lg px-2 py-1.5 text-left",
-        className,
-      )}
+      className={cn("h-auto w-full justify-start gap-2 rounded-lg px-2 py-2 text-left", className)}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {icon && (

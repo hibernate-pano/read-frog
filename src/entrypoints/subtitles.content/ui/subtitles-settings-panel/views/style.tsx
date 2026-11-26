@@ -60,8 +60,8 @@ function SettingsGroup({
   children: ReactNode
 }) {
   return (
-    <div className="mb-2.5">
-      <div className="mb-1 flex items-center justify-between px-0.5">
+    <div className="mb-3">
+      <div className="mb-1 flex items-center justify-between px-1">
         <div className="flex items-center gap-1.5 text-caption font-medium text-popover-foreground">
           {icon}
           {title}
@@ -83,7 +83,7 @@ function SettingsGroup({
 
 function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between px-2.5 py-1.5">
+    <div className="flex items-center justify-between px-3 py-2">
       <span className="text-caption text-popover-foreground">{label}</span>
       {children}
     </div>
@@ -120,7 +120,7 @@ function SliderRow({
   }, [value])
 
   return (
-    <div className="px-2.5 py-1.5">
+    <div className="px-3 py-2">
       <SliderComfortable
         variant="scrubber"
         label={label}
@@ -225,7 +225,7 @@ export function StyleView() {
   }
 
   return (
-    <div className="px-2 pt-2 pb-0.5">
+    <div className="px-2 pt-2 pb-1">
       <SettingsGroup
         icon={<IconSettings className="size-3.5" />}
         title={i18n.t("options.videoSubtitles.style.generalSettings")}

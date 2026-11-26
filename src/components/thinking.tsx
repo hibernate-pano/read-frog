@@ -32,7 +32,7 @@ export function Thinking({ status, content, defaultExpanded = false, className }
     className,
   )
   const triggerClassName =
-    "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-caption"
+    "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-caption"
   // The morphing glyph and the shimmering label already carry the "in progress"
   // signal; tinting the icon on top of them only competes with it.
   const thinkingIconClassName = "shrink-0 text-muted-foreground"
@@ -117,7 +117,7 @@ export function Thinking({ status, content, defaultExpanded = false, className }
             own animations finish, and the fade's scroll-driven ones only finish at the end. */}
         <div
           ref={contentRef}
-          className="max-h-32 overflow-y-auto px-3 pb-2.5 scroll-driven:scroll-fade"
+          className="max-h-32 overflow-y-auto px-3 pb-3 scroll-driven:scroll-fade"
           onScroll={handleContentScroll}
         >
           <p className="text-caption [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-muted-foreground">

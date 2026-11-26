@@ -423,7 +423,7 @@ function FluidCard({
     body = (
       <>
         {image}
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 py-3.5 pr-4">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 py-4 pr-4">
           {parts.filter((part) => part !== image)}
         </div>
       </>
@@ -535,7 +535,7 @@ function FluidCardHeader({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="fluid-card-header"
       className={cn(
         "grid auto-rows-min items-start gap-1 has-data-[slot=fluid-card-action]:grid-cols-[1fr_auto]",
-        inlineImage ? "min-w-0" : orientation === "inline" ? "min-w-0 flex-1 py-3.5" : "px-4 pt-4",
+        inlineImage ? "min-w-0" : orientation === "inline" ? "min-w-0 flex-1 py-4" : "px-4 pt-4",
         className,
       )}
       {...props}
@@ -789,7 +789,7 @@ interface FluidCardFeatureProps {
 function FluidCardFeature({ icon: Icon, title, description }: FluidCardFeatureProps) {
   return (
     <div data-slot="fluid-card-feature" className="flex items-start gap-2.5">
-      {Icon && <Icon className="mt-0.5 size-4 shrink-0 stroke-[1.5] text-muted-foreground" />}
+      {Icon && <Icon className="mt-1 size-4 shrink-0 stroke-[1.5] text-muted-foreground" />}
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-body font-medium text-foreground [text-box:trim-both_cap_alphabetic]">
           {title}
@@ -856,7 +856,7 @@ function FluidCardButton({
   )
 
   const classes = cn(
-    "group/fluid-card-action relative z-30 inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-caption font-medium outline-none",
+    "group/fluid-card-action relative z-30 inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-caption font-medium outline-none",
     "transition-colors duration-[80ms] motion-reduce:transition-none",
     "focus-visible:ring-2 focus-visible:ring-ring/50",
     "disabled:pointer-events-none disabled:opacity-50",

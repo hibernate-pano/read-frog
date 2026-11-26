@@ -105,7 +105,7 @@ function TreeItem<T = any>({
         data-slot="tree-item"
         style={mergedStyle}
         className={cn(
-          "z-10 ps-(--tree-padding) outline-hidden select-none not-last:pb-0.5 focus:z-20 data-disabled:pointer-events-none data-disabled:opacity-50",
+          "z-10 ps-(--tree-padding) outline-hidden select-none not-last:pb-1 focus:z-20 data-disabled:pointer-events-none data-disabled:opacity-50",
           className,
         )}
         data-focus={typeof item.isFocused === "function" ? item.isFocused() || false : undefined}
@@ -155,7 +155,7 @@ function TreeItemLabel<T = any>({
     <span
       data-slot="tree-item-label"
       className={cn(
-        "flex items-center gap-1 rounded-lg bg-background px-2 py-1.5 text-body transition-colors not-in-data-[folder=true]:ps-7 hover:bg-secondary in-focus-visible:ring-[3px] in-focus-visible:ring-ring/50 in-data-[drag-target=true]:bg-secondary in-data-[search-match=true]:bg-blue-50! in-data-[selected=true]:bg-secondary in-data-[selected=true]:text-secondary-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex items-center gap-1 rounded-lg bg-background px-2 py-2 text-body transition-colors not-in-data-[folder=true]:ps-7 hover:bg-secondary in-focus-visible:ring-[3px] in-focus-visible:ring-ring/50 in-data-[drag-target=true]:bg-secondary in-data-[search-match=true]:bg-blue-50! in-data-[selected=true]:bg-secondary in-data-[selected=true]:text-secondary-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}

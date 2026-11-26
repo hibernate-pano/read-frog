@@ -41,7 +41,7 @@ export function StateMessage({ state, message }: StateMessageProps) {
       }}
     >
       <div
-        className="flex items-center justify-center rounded-md bg-black/50 px-3 py-2 text-base leading-tight font-medium whitespace-nowrap shadow-[0_4px_16px_rgba(0,0,0,0.35)] backdrop-blur-sm"
+        className="flex items-center justify-center rounded-md bg-black/50 px-3 py-2 text-body font-medium whitespace-nowrap shadow-[0_4px_16px_rgba(0,0,0,0.35)] backdrop-blur-sm"
         style={{ color }}
         title={text}
       >

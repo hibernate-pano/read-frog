@@ -115,11 +115,11 @@ function FullToastContent({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Toast.Title
           data-slot="toast-title"
-          className="text-sm font-medium [overflow-wrap:anywhere]"
+          className="text-body font-medium [overflow-wrap:anywhere]"
         />
         <Toast.Description
           data-slot="toast-description"
-          className="text-sm [overflow-wrap:anywhere] text-muted-foreground"
+          className="text-body [overflow-wrap:anywhere] text-muted-foreground"
         />
         {secondaryAction && toast.actionProps ? (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -322,7 +322,7 @@ function AnchoredToasts({
                 className={cn(
                   "pointer-events-auto relative max-w-full bg-popover text-popover-foreground shadow-sm transition-[scale,opacity] select-none data-ending-style:scale-98 data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
                   tooltipStyle
-                    ? "rounded-lg text-xs text-balance ring-1 ring-foreground/10"
+                    ? "rounded-lg text-caption text-balance ring-1 ring-foreground/10"
                     : "rounded-2xl border",
                   getUpsertReplayClassName(toast),
                 )}
@@ -335,7 +335,7 @@ function AnchoredToasts({
                     className="min-w-0 px-2 py-1 [overflow-wrap:anywhere]"
                     data-slot="toast-content"
                   >
-                    <Toast.Title className="text-xs font-normal" data-slot="toast-title" />
+                    <Toast.Title className="text-caption font-normal" data-slot="toast-title" />
                   </Toast.Content>
                 ) : (
                   <FullToastContent toast={toast} />

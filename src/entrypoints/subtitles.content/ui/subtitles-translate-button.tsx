@@ -52,7 +52,7 @@ export function SubtitlesTranslateButton() {
       />
       <div
         className={cn(
-          "absolute right-0 bottom-1 min-w-7 rounded-md px-1 py-0.5 text-center text-[8px] leading-none font-semibold tracking-[0.08em] transition-colors duration-200",
+          "absolute right-0 bottom-1 min-w-7 rounded-md px-1 py-0.5 text-center text-caption tracking-[0.08em] transition-colors duration-200",
           isVisible
             ? "bg-primary text-primary-foreground shadow-sm"
             : "bg-secondary text-secondary-foreground",

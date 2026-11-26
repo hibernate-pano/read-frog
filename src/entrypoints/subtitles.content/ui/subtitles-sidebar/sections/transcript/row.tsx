@@ -28,12 +28,12 @@ export const TranscriptRow = memo(function TranscriptRow({
         isActive ? "bg-accent/20" : "hover:bg-muted/40",
       )}
     >
-      <span className="block font-mono text-[12px] leading-5 text-foreground/65 tabular-nums">
+      <span className="block font-mono text-caption text-foreground/65 tabular-nums">
         {formatTimestamp(line.start)}
       </span>
       <span
         className={cn(
-          "mt-0.5 block text-[14px] leading-relaxed transition-colors",
+          "mt-0.5 block text-body transition-colors",
           isActive ? "text-foreground" : "text-foreground/85",
         )}
       >
@@ -42,7 +42,7 @@ export const TranscriptRow = memo(function TranscriptRow({
       {line.translation && (
         <span
           className={cn(
-            "mt-1 block text-[14px] leading-relaxed transition-colors",
+            "mt-1 block text-body transition-colors",
             isActive ? "text-foreground" : "text-foreground/70",
           )}
         >

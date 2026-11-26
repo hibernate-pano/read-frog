@@ -554,7 +554,7 @@ function FluidCardTitle({ className, children, ...props }: React.ComponentProps<
   return (
     <span
       data-slot="fluid-card-title"
-      className={cn("inline-grid text-sm leading-snug", className)}
+      className={cn("inline-grid text-body", className)}
       {...props}
     >
       {/*
@@ -563,14 +563,14 @@ function FluidCardTitle({ className, children, ...props }: React.ComponentProps<
       */}
       <span
         aria-hidden="true"
-        className={cn("invisible col-start-1 row-start-1 font-semibold", trim)}
+        className={cn("invisible col-start-1 row-start-1 font-medium", trim)}
       >
         {children}
       </span>
       <span
         className={cn(
           "col-start-1 row-start-1 text-foreground transition-[font-weight] duration-[80ms] motion-reduce:transition-none",
-          emphasized ? "font-semibold" : "font-normal",
+          emphasized ? "font-medium" : "font-normal",
           trim,
         )}
       >
@@ -586,7 +586,7 @@ function FluidCardDescription({ className, ...props }: React.ComponentProps<"p">
   return (
     <p
       data-slot="fluid-card-description"
-      className={cn("text-sm leading-normal text-muted-foreground", className)}
+      className={cn("text-body text-muted-foreground", className)}
       {...props}
     />
   )
@@ -769,7 +769,7 @@ function FluidCardEyebrow({ className, ...props }: React.ComponentProps<"span">)
     <span
       data-slot="fluid-card-eyebrow"
       className={cn(
-        "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase",
+        "text-caption font-medium tracking-wide text-muted-foreground uppercase",
         className,
       )}
       {...props}
@@ -791,12 +791,10 @@ function FluidCardFeature({ icon: Icon, title, description }: FluidCardFeaturePr
     <div data-slot="fluid-card-feature" className="flex items-start gap-2.5">
       {Icon && <Icon className="mt-0.5 size-4 shrink-0 stroke-[1.5] text-muted-foreground" />}
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[13px] font-medium text-foreground [text-box:trim-both_cap_alphabetic]">
+        <span className="text-body font-medium text-foreground [text-box:trim-both_cap_alphabetic]">
           {title}
         </span>
-        {description && (
-          <span className="text-xs leading-relaxed text-muted-foreground">{description}</span>
-        )}
+        {description && <span className="text-caption text-muted-foreground">{description}</span>}
       </div>
     </div>
   )
@@ -858,7 +856,7 @@ function FluidCardButton({
   )
 
   const classes = cn(
-    "group/fluid-card-action relative z-30 inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium outline-none",
+    "group/fluid-card-action relative z-30 inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium outline-none",
     "transition-colors duration-[80ms] motion-reduce:transition-none",
     "focus-visible:ring-2 focus-visible:ring-ring/50",
     "disabled:pointer-events-none disabled:opacity-50",

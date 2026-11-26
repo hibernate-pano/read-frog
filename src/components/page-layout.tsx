@@ -22,8 +22,8 @@ export function PageLayout({
     <Container className={cn("w-full pt-12 pb-16", className)}>
       <div className="flex w-full flex-col gap-11">
         <header className="space-y-4">
-          <h1 className="text-2xl font-medium text-foreground">{title}</h1>
-          {description && <p className="text-base text-muted-foreground">{description}</p>}
+          <h1 className="text-title text-foreground">{title}</h1>
+          {description && <p className="text-body text-muted-foreground">{description}</p>}
         </header>
         <div className={cn("@container", innerClassName)}>{children}</div>
       </div>

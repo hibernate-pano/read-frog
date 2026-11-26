@@ -639,13 +639,13 @@ function SelectionPopoverFooter({ className, ...props }: React.ComponentProps<"d
 }
 
 function SelectionPopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <DialogPrimitive.Title className={cn("text-base font-semibold", className)} {...props} />
+  return <DialogPrimitive.Title className={cn("text-heading", className)} {...props} />
 }
 
 function SelectionPopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-sm text-zinc-600 dark:text-zinc-400", className)}
+      className={cn("text-body text-zinc-600 dark:text-zinc-400", className)}
       {...props}
     />
   )

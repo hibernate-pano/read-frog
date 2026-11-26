@@ -36,7 +36,7 @@ function HydrateAtoms({ initialValues, children }: HydrateAtomsProps) {
 
 async function initApp() {
   const root = document.getElementById("root")!
-  root.className = "text-base antialiased min-h-screen bg-background"
+  root.className = "text-body antialiased min-h-screen bg-background"
 
   const [configValue, themeMode] = await Promise.all([getLocalConfig(), getLocalThemeMode()])
   const config = configValue ?? DEFAULT_CONFIG

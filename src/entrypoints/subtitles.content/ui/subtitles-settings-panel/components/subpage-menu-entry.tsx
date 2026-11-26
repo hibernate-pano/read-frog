@@ -47,7 +47,7 @@ export function SubpageMenuEntry({
         )}
 
         <div className="min-w-0 flex-1">
-          <Label className="cursor-pointer text-left text-xs leading-5 font-light!">{label}</Label>
+          <Label className="cursor-pointer text-left text-caption font-light!">{label}</Label>
         </div>
       </div>
 

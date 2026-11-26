@@ -40,8 +40,8 @@ import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-ho
 import { subtitlesStore } from "../../../atoms"
 
 export const SELECT_TRIGGER_CLASS =
-  "min-w-[5.5rem] text-xs text-popover-foreground [&_[data-slot=select-value]]:text-popover-foreground [&_[data-slot=select-icon]]:text-muted-foreground"
-export const SELECT_CONTENT_CLASS = "[&_[role=option]]:text-xs"
+  "min-w-[5.5rem] text-caption text-popover-foreground [&_[data-slot=select-value]]:text-popover-foreground [&_[data-slot=select-icon]]:text-muted-foreground"
+export const SELECT_CONTENT_CLASS = "[&_[role=option]]:text-caption"
 /* The panel sits on `bg-muted/50` rows, so the scrubber needs the popover surface
    under it to keep the fill and the label's occluder reading as one control. */
 const SLIDER_CLASS = "bg-popover"
@@ -62,7 +62,7 @@ function SettingsGroup({
   return (
     <div className="mb-2.5">
       <div className="mb-1 flex items-center justify-between px-0.5">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-popover-foreground">
+        <div className="flex items-center gap-1.5 text-caption font-medium text-popover-foreground">
           {icon}
           {title}
         </div>
@@ -84,7 +84,7 @@ function SettingsGroup({
 function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between px-2.5 py-1.5">
-      <span className="text-xs text-popover-foreground">{label}</span>
+      <span className="text-caption text-popover-foreground">{label}</span>
       {children}
     </div>
   )

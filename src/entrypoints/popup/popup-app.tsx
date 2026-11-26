@@ -26,7 +26,7 @@ export function PopupApp() {
 
   const provider = config.providersConfig[0]
   if (!provider) {
-    return <div className="p-4 text-sm">{t("popupSetup.noProvider")}</div>
+    return <div className="p-4 text-body">{t("popupSetup.noProvider")}</div>
   }
 
   const replaceProvider = (next: LLMProviderConfig) =>
@@ -63,10 +63,10 @@ export function PopupApp() {
   return (
     <div className="flex w-80 flex-col gap-4 p-4">
       <header className="flex items-center justify-between">
-        <h1 className="text-sm font-semibold">{t("popupSetup.title")}</h1>
+        <h1 className="text-body font-medium">{t("popupSetup.title")}</h1>
         <button
           type="button"
-          className="text-xs text-muted-foreground underline"
+          className="text-caption text-muted-foreground underline"
           onClick={() => void sendMessage("openOptionsPage", {})}
         >
           {t("popupSetup.settings")}
@@ -76,7 +76,7 @@ export function PopupApp() {
       <ol className="flex flex-col gap-3">
         <Step index={1} title={t("popupSetup.stepEndpoint")} done={!!provider.baseURL}>
           <input
-            className="w-full rounded border bg-background px-2 py-1 text-sm"
+            className="w-full rounded border bg-background px-2 py-1 text-body"
             value={provider.baseURL ?? ""}
             placeholder="https://api.deepseek.com/v1"
             onChange={(event) => replaceProvider({ ...provider, baseURL: event.target.value })}
@@ -85,19 +85,19 @@ export function PopupApp() {
 
         <Step index={2} title={t("popupSetup.stepKey")} done={!!provider.apiKey}>
           <input
-            className="w-full rounded border bg-background px-2 py-1 text-sm"
+            className="w-full rounded border bg-background px-2 py-1 text-body"
             type="password"
             autoComplete="off"
             value={provider.apiKey ?? ""}
             placeholder="sk-…"
             onChange={(event) => replaceProvider({ ...provider, apiKey: event.target.value })}
           />
-          <p className="text-[11px] text-muted-foreground">{t("popupSetup.keyHint")}</p>
+          <p className="text-caption text-muted-foreground">{t("popupSetup.keyHint")}</p>
         </Step>
 
         <Step index={3} title={t("popupSetup.stepModel")} done={configured}>
           <input
-            className="w-full rounded border bg-background px-2 py-1 text-sm"
+            className="w-full rounded border bg-background px-2 py-1 text-body"
             value={
               provider.model.isCustomModel
                 ? (provider.model.customModel ?? "")
@@ -114,17 +114,20 @@ export function PopupApp() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="rounded border px-2 py-1 text-xs"
+              className="rounded border px-2 py-1 text-caption"
               disabled={!configured || test.status === "testing"}
               onClick={() => void runTest()}
             >
               {test.status === "testing" ? t("popupSetup.testing") : t("popupSetup.test")}
             </button>
             {test.status === "ok" && (
-              <span className="text-xs text-emerald-600">{t("popupSetup.testOk")}</span>
+              <span className="text-caption text-emerald-600">{t("popupSetup.testOk")}</span>
             )}
             {test.status === "failed" && (
-              <span className="max-w-52 truncate text-xs text-destructive" title={test.message}>
+              <span
+                className="max-w-52 truncate text-caption text-destructive"
+                title={test.message}
+              >
                 {test.message ?? t("popupSetup.testFailed")}
               </span>
             )}
@@ -134,7 +137,7 @@ export function PopupApp() {
 
       <button
         type="button"
-        className="rounded bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+        className="rounded bg-primary px-3 py-2 text-body font-medium text-primary-foreground disabled:opacity-50"
         disabled={!configured}
         onClick={() => {
           void sendMessage("openPage", { url: browser.runtime.getURL("/options.html") })
@@ -159,12 +162,12 @@ function Step({
 }) {
   return (
     <li className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2 text-xs font-medium">
+      <div className="flex items-center gap-2 text-caption font-medium">
         <span
           className={
             done
-              ? "flex size-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] text-white"
-              : "flex size-4 items-center justify-center rounded-full bg-muted text-[10px]"
+              ? "flex size-4 items-center justify-center rounded-full bg-emerald-600 text-caption text-white"
+              : "flex size-4 items-center justify-center rounded-full bg-muted text-caption"
           }
         >
           {done ? "✓" : index}

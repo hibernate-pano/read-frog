@@ -34,6 +34,16 @@
   --text-title--font-weight: 500;
   --text-reader: 1rem; /* 16px — reader body (Chinese) only */
   --text-reader--line-height: 1.85;
+  /* The six default steps are gone; leaving one in a class compiles to nothing.
+     `text-small.css` still redefines some of these inside shadow roots, but no
+     utility reads them after the migration. */
+  --text-xs: initial;
+  --text-sm: initial;
+  --text-base: initial;
+  --text-lg: initial;
+  --text-xl: initial;
+  --text-2xl: initial;
+  --text-3xl: initial;
   --color-background: var(--rf-background);
   --color-foreground: var(--rf-foreground);
   --color-card: var(--rf-card);

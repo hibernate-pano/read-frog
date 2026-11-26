@@ -7,7 +7,7 @@
  * stylesheet rule — custom CSS could then never change a subtitle's colour without `!important`.
  *
  * Deliberately not inside a Tailwind layer: unlayered rules beat any layered rule regardless of
- * specificity, which is what keeps `.text-xl` on the line from taking `font-size` back. Custom CSS
+ * specificity, which is what keeps `.text-title` on the line from taking `font-size` back. Custom CSS
  * is unlayered too and injected later, so it still wins over this.
  */
 

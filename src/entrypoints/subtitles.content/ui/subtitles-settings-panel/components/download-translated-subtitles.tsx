@@ -7,7 +7,7 @@ import { SubpageMenuEntry } from "./subpage-menu-entry"
 import { useDownloadTranslatedSubtitles } from "./use-download-translated-subtitles"
 
 const downloadTranslatedSubtitlesMessageVariants = cva(
-  "text-xs leading-4 whitespace-normal drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]",
+  "text-caption whitespace-normal drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]",
   {
     variants: {
       tone: {

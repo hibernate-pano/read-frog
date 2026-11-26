@@ -18,7 +18,7 @@ import { cn } from "@/utils/styles/utils"
 import { filterLanguage, getLanguageItems } from "./language-combobox-options"
 
 function AutoBadge() {
-  return <span className="rounded-full bg-muted px-1 text-xs">auto</span>
+  return <span className="rounded-full bg-muted px-1 text-caption">auto</span>
 }
 
 interface LanguageComboboxProps<T extends string> {

@@ -76,7 +76,7 @@ function PanelContent({
             <IconChevronLeft className="size-4" />
           </Button>
 
-          <div className="min-w-0 truncate text-xs font-medium">{header?.title}</div>
+          <div className="min-w-0 truncate text-caption font-medium">{header?.title}</div>
         </div>
       </Activity>
 

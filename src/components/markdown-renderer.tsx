@@ -7,44 +7,42 @@ interface MarkdownRendererProps {
 
 const MARKDOWN_COMPONENTS: Components = {
   h1: ({ children }) => (
-    <h1 className="mt-6 mb-4 flex items-center border-b border-slate-200 pb-2 text-lg font-bold text-slate-800 first:mt-0 dark:border-slate-700 dark:text-slate-100">
+    <h1 className="mt-6 mb-4 flex items-center border-b border-slate-200 pb-2 text-heading text-slate-800 first:mt-0 dark:border-slate-700 dark:text-slate-100">
       <span className="mr-3 h-2 w-2 rounded-full bg-blue-500"></span>
       {children}
     </h1>
   ),
   h2: ({ children }) => (
-    <h2 className="mt-5 mb-3 flex items-center text-base font-semibold text-slate-800 first:mt-0 dark:text-slate-100">
+    <h2 className="mt-5 mb-3 flex items-center text-heading text-slate-800 first:mt-0 dark:text-slate-100">
       <span className="mr-2 h-1.5 w-1.5 rounded-full bg-green-500"></span>
       {children}
     </h2>
   ),
   h3: ({ children }) => (
-    <h3 className="mt-4 mb-2 flex items-center text-sm font-semibold text-slate-800 first:mt-0 dark:text-slate-100">
+    <h3 className="mt-4 mb-2 flex items-center text-body font-medium text-slate-800 first:mt-0 dark:text-slate-100">
       <span className="mr-2 h-1 w-1 rounded-full bg-orange-500"></span>
       {children}
     </h3>
   ),
   h4: ({ children }) => (
-    <h4 className="mt-4 mb-2 flex items-center text-sm font-semibold text-slate-800 first:mt-0 dark:text-slate-100">
+    <h4 className="mt-4 mb-2 flex items-center text-body font-medium text-slate-800 first:mt-0 dark:text-slate-100">
       <span className="mr-2 h-1 w-1 rounded-full bg-purple-500"></span>
       {children}
     </h4>
   ),
   p: ({ children }) => (
-    <p className="mt-3 mb-3 text-sm leading-relaxed text-slate-700 first:mt-0 dark:text-slate-300">
-      {children}
-    </p>
+    <p className="mt-3 mb-3 text-body text-slate-700 first:mt-0 dark:text-slate-300">{children}</p>
   ),
   ul: ({ children }) => <ul className="mt-3 mb-3 space-y-2 first:mt-0">{children}</ul>,
   ol: ({ children }) => <ol className="mt-3 mb-3 space-y-2 first:mt-0">{children}</ol>,
   li: ({ children }) => (
-    <li className="flex items-start text-sm text-slate-700 dark:text-slate-300">
+    <li className="flex items-start text-body text-slate-700 dark:text-slate-300">
       <span className="mt-2 mr-3 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-slate-400 dark:bg-slate-500"></span>
       <span className="flex-1">{children}</span>
     </li>
   ),
   strong: ({ children }) => (
-    <strong className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
+    <strong className="rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
       {children}
     </strong>
   ),

@@ -160,7 +160,7 @@ export function TranslationCard({
           {providerLogo ? (
             <ProviderIcon logo={providerLogo} name={provider.name} size="sm" />
           ) : (
-            <div className="flex h-5 w-5 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
+            <div className="flex h-5 w-5 items-center justify-center rounded bg-muted text-caption text-muted-foreground">
               ?
             </div>
           )}
@@ -230,11 +230,11 @@ export function TranslationCard({
             <div>
               <div className="mb-1 flex items-center space-x-2 text-destructive">
                 <Icon icon="tabler:alert-circle" className="h-4 w-4" />
-                <span className="text-sm font-medium">
+                <span className="text-body font-medium">
                   {i18n.t("translationHub.translationFailed")}
                 </span>
               </div>
-              <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">
+              <p className="text-body break-words whitespace-pre-wrap text-muted-foreground">
                 {mutation.error instanceof Error
                   ? mutation.error.message
                   : i18n.t("translationHub.translationFailedFallback")}
@@ -243,7 +243,7 @@ export function TranslationCard({
           ) : (
             <div
               key={mutation.data}
-              className="animate-in text-base leading-relaxed whitespace-pre-wrap duration-300 fade-in"
+              className="animate-in text-reader whitespace-pre-wrap duration-300 fade-in"
             >
               {mutation.data}
             </div>

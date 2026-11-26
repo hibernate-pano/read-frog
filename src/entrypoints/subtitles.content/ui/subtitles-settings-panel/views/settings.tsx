@@ -33,7 +33,7 @@ function SelectRow({ label, children }: { label: string; children: ReactNode }) 
   return (
     // The transparent border matches the button rows', so labels line up with "Subtitle style".
     <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-1.5">
-      <span className="min-w-0 truncate text-xs leading-5">{label}</span>
+      <span className="min-w-0 truncate text-caption">{label}</span>
       {children}
     </div>
   )
@@ -54,7 +54,7 @@ function AutoStartRow() {
     // Laid out like SelectRow, but the label wraps: a switch is narrow, and the site name in
     // the label is what tells this row apart from a general setting.
     <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-1.5">
-      <label htmlFor={switchId} className="min-w-0 cursor-pointer text-xs leading-5">
+      <label htmlFor={switchId} className="min-w-0 cursor-pointer text-caption">
         {label}
       </label>
       <Switch

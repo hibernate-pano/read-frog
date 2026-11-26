@@ -52,7 +52,7 @@ export function TranslationServiceDropdown() {
             {selectedIds.length > 0 ? (
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate">{i18n.t("translateService.translationProviders")}</span>
-                <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+                <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-caption text-primary-foreground">
                   {selectedIds.length}
                 </span>
               </div>

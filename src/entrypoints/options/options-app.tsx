@@ -230,7 +230,7 @@ function Select({
 }) {
   return (
     <select
-      className="rounded border bg-background px-2 py-1 text-body"
+      className="rounded-lg border bg-background px-2 py-1 text-body"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -254,7 +254,7 @@ function LanguageSelect({
 }) {
   return (
     <select
-      className="max-w-56 rounded border bg-background px-2 py-1 text-body"
+      className="max-w-56 rounded-lg border bg-background px-2 py-1 text-body"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -279,7 +279,7 @@ function ProviderSelect({
 }) {
   return (
     <select
-      className="max-w-56 rounded border bg-background px-2 py-1 text-body"
+      className="max-w-56 rounded-lg border bg-background px-2 py-1 text-body"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -300,7 +300,7 @@ function ProviderRow({
   onChange: (provider: LLMProviderConfig) => void
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded border p-3">
+    <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-center justify-between">
         <span className="text-body font-medium">{provider.name}</span>
         <Toggle
@@ -310,7 +310,7 @@ function ProviderRow({
       </div>
       <Row label={t("optionsPage.providers.baseURL")}>
         <input
-          className="w-72 rounded border bg-background px-2 py-1 text-body"
+          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           value={provider.baseURL ?? ""}
           placeholder="https://api.example.com/v1"
           onChange={(event) => onChange({ ...provider, baseURL: event.target.value })}
@@ -318,7 +318,7 @@ function ProviderRow({
       </Row>
       <Row label={t("optionsPage.providers.apiKey")}>
         <input
-          className="w-72 rounded border bg-background px-2 py-1 text-body"
+          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           type="password"
           autoComplete="off"
           value={provider.apiKey ?? ""}
@@ -327,7 +327,7 @@ function ProviderRow({
       </Row>
       <Row label={t("optionsPage.providers.model")}>
         <input
-          className="w-72 rounded border bg-background px-2 py-1 text-body"
+          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           value={
             provider.model.isCustomModel ? (provider.model.customModel ?? "") : provider.model.model
           }
@@ -430,19 +430,19 @@ function GlossarySection() {
       </div>
       <div className="flex items-center gap-2">
         <input
-          className="w-48 rounded border bg-background px-2 py-1 text-body"
+          className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
           value={source}
           placeholder={t("optionsPage.glossary.source")}
           onChange={(event) => setSource(event.target.value)}
         />
         <input
-          className="w-48 rounded border bg-background px-2 py-1 text-body"
+          className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
           value={target}
           placeholder={t("optionsPage.glossary.target")}
           onChange={(event) => setTarget(event.target.value)}
         />
         <button
-          className="rounded border px-3 py-1 text-body"
+          className="rounded-lg border px-3 py-1 text-body"
           type="button"
           onClick={() => void add()}
         >

@@ -37,7 +37,7 @@ const HOVER_TINT_ON_HOVER = "hover:bg-foreground/[0.045]"
 
 /** The whole-card click target sits above the content, so it carries the card's own ring. */
 const STRETCHED_TARGET =
-  "absolute inset-0 z-20 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+  "absolute inset-0 z-20 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 
 /**
  * `spring.fast` bundles its exit tween under `.exit`; split it out so neither leaks into
@@ -241,7 +241,7 @@ function FluidCardGroup({
           "relative grid",
           // A shared frame clips the highlight and the hairlines to its rounded corners;
           // separated tiles clip themselves.
-          outlined && !separated && "overflow-hidden rounded-xl border border-border/60",
+          outlined && !separated && "overflow-hidden rounded-lg border border-border/60",
           separated ? "gap-2" : "gap-0",
           className,
         )}
@@ -265,7 +265,7 @@ function FluidCardGroup({
               key={session}
               aria-hidden
               data-slot="fluid-card-highlight"
-              className={cn("pointer-events-none absolute z-0 rounded-xl", HOVER_TINT)}
+              className={cn("pointer-events-none absolute z-0 rounded-lg", HOVER_TINT)}
               initial={{ opacity: 0, ...activeRect }}
               animate={{ opacity: 1, ...activeRect }}
               exit={{ opacity: 0, transition: reduceMotion ? { duration: 0 } : fastExit }}
@@ -375,9 +375,9 @@ function FluidCard({
   // reads as a plain rectangle, while a card in a continuous block leans on the shared
   // group frame for both.
   const tileShape = !group
-    ? "overflow-hidden rounded-xl"
+    ? "overflow-hidden rounded-lg"
     : separated && outlined
-      ? "overflow-hidden rounded-xl border border-border/60"
+      ? "overflow-hidden rounded-lg border border-border/60"
       : ""
 
   // The stretched overlay makes the whole card the click target while keeping action
@@ -475,7 +475,7 @@ function FluidCard({
         {selected && (
           <span
             aria-hidden
-            className={cn("pointer-events-none absolute inset-0 -z-10 rounded-xl", SELECTED_TINT)}
+            className={cn("pointer-events-none absolute inset-0 -z-10 rounded-lg", SELECTED_TINT)}
           />
         )}
 
@@ -509,7 +509,7 @@ function FluidCard({
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss"
-            className="absolute top-2 right-2 z-30 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-[80ms] outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none"
+            className="absolute top-2 right-2 z-30 flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-[80ms] outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none"
           >
             <IconX className="size-4 stroke-[1.5]" />
           </button>
@@ -747,7 +747,7 @@ function FluidCardImage({ src, alt, className }: FluidCardImageProps) {
       // borderless — rather than inheriting a frame's larger clip. A framed tile still
       // clips the surrounding surface as before.
       className={cn(
-        "rounded-[2px] object-cover",
+        "rounded-lg object-cover",
         orientation === "inline" ? "size-40 shrink-0" : "aspect-video w-full",
         className,
       )}
@@ -856,7 +856,7 @@ function FluidCardButton({
   )
 
   const classes = cn(
-    "group/fluid-card-action relative z-30 inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium outline-none",
+    "group/fluid-card-action relative z-30 inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-caption font-medium outline-none",
     "transition-colors duration-[80ms] motion-reduce:transition-none",
     "focus-visible:ring-2 focus-visible:ring-ring/50",
     "disabled:pointer-events-none disabled:opacity-50",

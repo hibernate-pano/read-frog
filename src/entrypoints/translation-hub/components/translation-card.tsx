@@ -149,7 +149,7 @@ export function TranslationCard({
   const hasContent = mutation.isError || (mutation.data !== undefined && mutation.data !== "")
 
   return (
-    <div className="rounded-xl border bg-card">
+    <div className="rounded-lg border bg-card">
       <div
         className={cn(
           "flex items-center justify-between px-3 py-2",
@@ -160,7 +160,7 @@ export function TranslationCard({
           {providerLogo ? (
             <ProviderIcon logo={providerLogo} name={provider.name} size="sm" />
           ) : (
-            <div className="flex h-5 w-5 items-center justify-center rounded bg-muted text-caption text-muted-foreground">
+            <div className="flex h-5 w-5 items-center justify-center rounded-lg bg-muted text-caption text-muted-foreground">
               ?
             </div>
           )}

@@ -385,8 +385,8 @@ const SHAPE = {
   item: "rounded-lg",
   bg: "rounded-lg",
   /** +2px over `item`: the focus ring sits 2px outside the element, so this keeps corners concentric. */
-  focusRing: "rounded-[10px]",
-  container: "rounded-xl",
+  focusRing: "rounded-lg",
+  container: "rounded-lg",
   input: "rounded-lg",
 } as const
 

@@ -232,7 +232,7 @@ function Toasts({
               key={toast.id}
               data-slot="toast"
               className={cn(
-                "group/toast pointer-events-auto absolute z-[calc(9999-var(--toast-index))] h-(--toast-calc-height) w-full rounded-2xl border bg-popover text-popover-foreground shadow-md will-change-transform outline-none select-none [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+                "group/toast pointer-events-auto absolute z-[calc(9999-var(--toast-index))] h-(--toast-calc-height) w-full rounded-lg border bg-popover text-popover-foreground shadow-md will-change-transform outline-none select-none [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
                 "data-[position*=right]:right-0 data-[position*=right]:left-auto",
                 "data-[position*=left]:right-auto data-[position*=left]:left-0",
                 "data-[position*=center]:right-0 data-[position*=center]:left-0",
@@ -323,7 +323,7 @@ function AnchoredToasts({
                   "pointer-events-auto relative max-w-full bg-popover text-popover-foreground shadow-sm transition-[scale,opacity] select-none data-ending-style:scale-98 data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
                   tooltipStyle
                     ? "rounded-lg text-caption text-balance ring-1 ring-foreground/10"
-                    : "rounded-2xl border",
+                    : "rounded-lg border",
                   getUpsertReplayClassName(toast),
                 )}
                 {...toastData?.rootProps}

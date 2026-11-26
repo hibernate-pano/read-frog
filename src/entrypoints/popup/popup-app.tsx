@@ -76,7 +76,7 @@ export function PopupApp() {
       <ol className="flex flex-col gap-3">
         <Step index={1} title={t("popupSetup.stepEndpoint")} done={!!provider.baseURL}>
           <input
-            className="w-full rounded border bg-background px-2 py-1 text-body"
+            className="w-full rounded-lg border bg-background px-2 py-1 text-body"
             value={provider.baseURL ?? ""}
             placeholder="https://api.deepseek.com/v1"
             onChange={(event) => replaceProvider({ ...provider, baseURL: event.target.value })}
@@ -85,7 +85,7 @@ export function PopupApp() {
 
         <Step index={2} title={t("popupSetup.stepKey")} done={!!provider.apiKey}>
           <input
-            className="w-full rounded border bg-background px-2 py-1 text-body"
+            className="w-full rounded-lg border bg-background px-2 py-1 text-body"
             type="password"
             autoComplete="off"
             value={provider.apiKey ?? ""}
@@ -97,7 +97,7 @@ export function PopupApp() {
 
         <Step index={3} title={t("popupSetup.stepModel")} done={configured}>
           <input
-            className="w-full rounded border bg-background px-2 py-1 text-body"
+            className="w-full rounded-lg border bg-background px-2 py-1 text-body"
             value={
               provider.model.isCustomModel
                 ? (provider.model.customModel ?? "")
@@ -114,7 +114,7 @@ export function PopupApp() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="rounded border px-2 py-1 text-caption"
+              className="rounded-lg border px-2 py-1 text-caption"
               disabled={!configured || test.status === "testing"}
               onClick={() => void runTest()}
             >
@@ -137,7 +137,7 @@ export function PopupApp() {
 
       <button
         type="button"
-        className="rounded bg-primary px-3 py-2 text-body font-medium text-primary-foreground disabled:opacity-50"
+        className="rounded-lg bg-primary px-3 py-2 text-body font-medium text-primary-foreground disabled:opacity-50"
         disabled={!configured}
         onClick={() => {
           void sendMessage("openPage", { url: browser.runtime.getURL("/options.html") })

@@ -22,7 +22,7 @@ export function BlogPostTypeBadge({ type, size = "sm", className }: BlogPostType
       variant="secondary"
       size={size}
       // A tag rather than a pill: the tighter corner sits better in a line of text.
-      className={cn("rounded-[4px] font-medium", BLOG_POST_TYPE_TINT[type], className)}
+      className={cn("rounded-lg font-medium", BLOG_POST_TYPE_TINT[type], className)}
     >
       {i18n.t(`options.whatsNew.postType.${type}`)}
     </Badge>

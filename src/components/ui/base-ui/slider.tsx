@@ -247,7 +247,7 @@ function TooltipValue({ value, formatValue, motionX }: TooltipValueProps) {
       exit={{ opacity: 0, y: 4, transition: spring.fast.exit }}
       transition={spring.fast}
     >
-      <span className="rounded-md bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums">
+      <span className="rounded-lg bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums">
         {formatValue(value)}
       </span>
     </motion.div>
@@ -823,7 +823,7 @@ function Slider({
                 transition={spring.fast}
                 style={{ left: hoverPreview.cursorX, top: -20 }}
               >
-                <span className="rounded-md bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums">
+                <span className="rounded-lg bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums">
                   {formatValue(hoverPreview.snappedValue)}
                 </span>
               </motion.div>
@@ -1125,7 +1125,7 @@ function SliderComfortable({
           setHoverValue(valueAt((event.clientX - left) / width, min, max, step))
         }}
       >
-        <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
+        <div className="absolute inset-0 overflow-hidden rounded-lg">
           {pips && (
             <div className="absolute inset-0" style={{ maskImage: PIP_MASK }}>
               {pipRatios(min, max, step, readout).map((ratio) => (
@@ -1180,7 +1180,7 @@ function SliderComfortable({
         </div>
         <span
           aria-hidden
-          className="pointer-events-none absolute bottom-full left-(--slider-hover-anchor) mb-2 -translate-x-1/2 translate-y-1 rounded-md bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums opacity-0 transition-[opacity,translate] duration-100 group-hover/slider:translate-y-0 group-hover/slider:opacity-100 group-hover/slider:delay-100 group-data-dragging/slider:invisible"
+          className="pointer-events-none absolute bottom-full left-(--slider-hover-anchor) mb-2 -translate-x-1/2 translate-y-1 rounded-lg bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums opacity-0 transition-[opacity,translate] duration-100 group-hover/slider:translate-y-0 group-hover/slider:opacity-100 group-hover/slider:delay-100 group-data-dragging/slider:invisible"
         >
           {hoverValue !== undefined && formatValue(hoverValue)}
         </span>

@@ -79,13 +79,15 @@
   --color-sidebar-accent-foreground: var(--rf-sidebar-accent-foreground);
   --color-sidebar-border: var(--rf-sidebar-border);
   --color-sidebar-ring: var(--rf-sidebar-ring);
-  --radius-sm: calc(var(--rf-radius) * 0.6);
-  --radius-md: calc(var(--rf-radius) * 0.8);
   --radius-lg: var(--rf-radius);
-  --radius-xl: calc(var(--rf-radius) * 1.4);
-  --radius-2xl: calc(var(--rf-radius) * 1.8);
-  --radius-3xl: calc(var(--rf-radius) * 2.2);
-  --radius-4xl: calc(var(--rf-radius) * 2.6);
+  /* One radius for chrome. Removing the other steps means a leftover class
+     compiles to nothing and fails loudly instead of drifting to 6.4px. */
+  --radius-sm: initial;
+  --radius-md: initial;
+  --radius-xl: initial;
+  --radius-2xl: initial;
+  --radius-3xl: initial;
+  --radius-4xl: initial;
   /* Additional theme variables */
   --color-link: var(--rf-link);
   --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
@@ -387,7 +389,7 @@
   --rf-chart-3: var(--rf-cornflower-700);
   --rf-chart-4: var(--rf-cornflower-800);
   --rf-chart-5: var(--rf-cornflower-950);
-  --rf-radius: 0.625rem;
+  --rf-radius: 0.5rem;
   --rf-sidebar: var(--rf-neutral-50);
   --rf-sidebar-foreground: var(--rf-neutral-950);
   --rf-sidebar-primary: var(--rf-neutral-900);

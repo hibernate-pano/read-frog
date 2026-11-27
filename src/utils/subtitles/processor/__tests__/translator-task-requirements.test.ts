@@ -118,6 +118,17 @@ describe("subtitles task requirements", () => {
     })
   })
 
+  it("reports a whitespace-only key on a remote endpoint as missing a key", async () => {
+    const { resolveSubtitlesProvider } = await import("../translator")
+    // A key of spaces is no key: only `trim` keeps it from passing the guard.
+    const blank = { ...DEFAULT_PROVIDER_CONFIG["openai-compatible"], apiKey: "   " }
+    const config = configWithProvider(blank) as never
+
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "missingApiKey",
+    })
+  })
+
   it("still resolves a keyless provider whose endpoint is on this machine", async () => {
     const { resolveSubtitlesProvider } = await import("../translator")
     const localGateway = {

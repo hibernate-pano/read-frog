@@ -439,6 +439,60 @@ describe("translation coordinator provider key guard", () => {
     await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
     coordinator.stop()
   })
+
+  it("sends nothing for a provider whose key is only whitespace", async () => {
+    await storeConfig(
+      { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
+      { apiKey: "   ", baseURL: "https://api.deepseek.com/v1" },
+    )
+    const spy = await stubGroupTranslator()
+    const { coordinator, onStateChange } = createCoordinator(() => cues(2), createVideo())
+
+    coordinator.start()
+    await vi.waitFor(() =>
+      expect(onStateChange).toHaveBeenCalledWith("error", {
+        message: "noAPIKeyConfig.warning",
+        persistent: true,
+      }),
+    )
+    expect(spy).not.toHaveBeenCalled()
+    coordinator.stop()
+  })
+
+  it("sends every held group again once the provider gets a key", async () => {
+    await storeConfig(
+      { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
+      { apiKey: "", baseURL: "https://api.deepseek.com/v1" },
+    )
+    const spy = await stubGroupTranslator()
+    const { coordinator, onStateChange } = createCoordinator(() => cues(4), createVideo())
+
+    coordinator.start()
+    await vi.waitFor(() =>
+      expect(onStateChange).toHaveBeenCalledWith("error", {
+        message: "noAPIKeyConfig.warning",
+        persistent: true,
+      }),
+    )
+    // Held, not merely failed: nothing was sent, and the prompt showed once.
+    expect(spy).not.toHaveBeenCalled()
+    expect(onStateChange.mock.calls.filter(([state]) => state === "error")).toHaveLength(1)
+
+    // The key is fixed in the settings tab; nothing tells this tab, so the
+    // reader's retry is what lifts the hold.
+    await storeConfig({ maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 }, { apiKey: "sk-test" })
+    coordinator.retryFailed()
+
+    // Every group held by the missing key goes out again, not just the one cue
+    // that would be in view now.
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+    coordinator.stop()
+
+    expect(spy.mock.calls.map(([input]) => input.cues.map((cue) => cue.text))).toEqual([
+      ["line 0", "line 1"],
+      ["line 2", "line 3"],
+    ])
+  })
 })
 
 describe("translation coordinator when a group fails", () => {

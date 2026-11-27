@@ -2,7 +2,7 @@
 
 import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { buildFreshDefaultConfig, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { validateTranslationConfigAndToast } from "@/utils/host/translate/translate-text"
 
 const { toastAdd } = vi.hoisted(() => ({
@@ -46,6 +46,26 @@ describe("validateTranslationConfigAndToast", () => {
     })
   })
 
+  it("does not borrow another enabled provider when the configured id is gone", () => {
+    // Every other provider is usable; the configured one is not. Resolution must
+    // report that instead of silently translating with a different provider.
+    const config = {
+      ...configWith("provider-that-no-longer-exists", API_KEY),
+      providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
+        ...provider,
+        enabled: true,
+        apiKey: API_KEY,
+      })),
+    }
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenCalledWith({
+      type: "error",
+      title: "translation.noProviderConfigured",
+    })
+  })
+
   it("stays quiet when the provider resolves and has a key", () => {
     const config = configWith(DEFAULT_CONFIG.pageTranslation.providerId, API_KEY)
 
@@ -58,5 +78,35 @@ describe("validateTranslationConfigAndToast", () => {
 
     expect(validateTranslationConfigAndToast(config)).toBe(false)
     expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
+  it("stops a fresh install with an explicit message before any request", () => {
+    const fresh = buildFreshDefaultConfig()
+    const config = {
+      providersConfig: fresh.providersConfig,
+      pageTranslation: fresh.pageTranslation,
+      language: fresh.language,
+    }
+
+    // No provider is configured yet, so the caller returns before translating.
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
+  it("reports an empty provider list as missing configuration", () => {
+    // An empty `providersConfig` is a legal document (the user removed every
+    // provider); running with it says so instead of resetting anything.
+    const config = {
+      providersConfig: [],
+      pageTranslation: DEFAULT_CONFIG.pageTranslation,
+      language: DEFAULT_CONFIG.language,
+    }
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith({
+      type: "error",
+      title: "translation.noProviderConfigured",
+    })
   })
 })

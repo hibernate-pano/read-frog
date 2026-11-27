@@ -4,6 +4,7 @@ import { dequal } from "dequal"
 import { atom } from "jotai"
 import { selectAtom } from "jotai/utils"
 import { configSchema } from "@/types/config/config"
+import { backupInvalidStoredConfig, readStoredConfig } from "@/utils/config/storage"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "../constants/config"
 import { storageAdapter } from "./storage-adapter"
 
@@ -44,7 +45,11 @@ export const writeConfigAtom = atom(null, async (get, set, update: ConfigUpdate)
   const task = writeQueue.then(async () => {
     let stored: Config | undefined
     try {
-      stored = await storageAdapter.get(CONFIG_STORAGE_KEY, DEFAULT_CONFIG, configSchema)
+      const snapshot = await readStoredConfig()
+      stored = snapshot.config
+      // A document that no longer parses is about to be replaced. Preserve it
+      // first; a failed backup aborts the write rather than losing it.
+      await backupInvalidStoredConfig(snapshot.rawConfig)
       const next = applyUpdate(stored, update)
       await storageAdapter.set(CONFIG_STORAGE_KEY, next, configSchema)
       await storageAdapter.setMeta(CONFIG_STORAGE_KEY, { lastModifiedAt: Date.now() })
@@ -81,7 +86,7 @@ configAtom.onMount = (setAtom) => {
         requested = false
         const readGeneration = generation
         const readVersion = writeVersion
-        const value = await storageAdapter.get(CONFIG_STORAGE_KEY, DEFAULT_CONFIG, configSchema)
+        const value = (await readStoredConfig()).config
         if (!active) return
         if (readGeneration !== generation || readVersion !== writeVersion || pendingWrites > 0) {
           requested = true

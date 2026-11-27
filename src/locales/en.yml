@@ -89,6 +89,13 @@ errorRecovery:
     description: This will replace your current settings with the default values.
     confirm: Reset
     cancel: Cancel
+configRecovery:
+  title: Some settings could not be read
+  descriptionPreserved: Your saved settings are still untouched. For this session, only the parts that could not be read are using defaults.
+  descriptionBackedUp: Some of your previous settings could not be read, so they were backed up first. The affected parts are using defaults.
+  resetSections: "$1 section(s) are using defaults."
+  download: Download the original settings
+  dismiss: Dismiss
 optionsPage:
   title: Read Frog Lite
   subtitle: Everything here is stored in this browser and sent only to the provider you configure.

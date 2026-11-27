@@ -54,23 +54,18 @@ export const FEATURE_PROVIDER_DEFS = {
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
 
 /**
- * The provider a feature actually runs on.
+ * The provider a feature runs on is the id stored on that feature — always.
  *
- * With "只用我的 Key" on, every feature runs on the user's own provider — the
- * first enabled one in `providersConfig` — whatever the per-feature id says.
- * The switch is on by default: this build has no other provider to offer.
+ * `useOnlyMyKey` is kept as a stored field for migration compatibility, but it
+ * no longer takes part in resolution: swapping in "the first enabled provider"
+ * when the configured one is missing is exactly the silent fallback ADR-005
+ * forbids. A missing provider is reported where the feature runs, not papered
+ * over with a different one.
  */
-export function getEffectiveProviderId(config: Config, featureKey: FeatureKey): string {
-  if (config.useOnlyMyKey?.enabled) {
-    const primary = config.providersConfig.find(
-      (provider) => provider.enabled && isTranslateProvider(provider.provider),
-    )
-    if (primary) {
-      return primary.id
-    }
-  }
+export function getFeatureProviderId(config: Config, featureKey: FeatureKey): string {
   return FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)
 }
+
 /** The features whose provider pickers show: a feature that is off takes its picker with it. */
 export function getShownFeatureKeys(config: Config): FeatureKey[] {
   return FEATURE_KEYS.filter((key) =>
@@ -103,7 +98,7 @@ export function getFeatureDescriptionI18nKey(featureKey: FeatureKey): FeatureDes
 export function resolveProviderConfig(config: Config, featureKey: FeatureKey) {
   const providerConfig = resolveProviderConfigOrNull(config, featureKey)
   if (!providerConfig) {
-    const providerId = getEffectiveProviderId(config, featureKey)
+    const providerId = getFeatureProviderId(config, featureKey)
     throw new Error(`No provider config for id "${providerId}" (feature "${featureKey}")`)
   }
   return providerConfig
@@ -113,7 +108,7 @@ export function resolveProviderConfigOrNull(
   config: Config,
   featureKey: FeatureKey,
 ): ProviderConfig | null {
-  const providerId = getEffectiveProviderId(config, featureKey)
+  const providerId = getFeatureProviderId(config, featureKey)
   return getProviderConfigById(config.providersConfig, providerId) ?? null
 }
 

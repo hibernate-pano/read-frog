@@ -4,6 +4,7 @@ import type { ProviderPreset } from "@/utils/constants/providers"
 import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
 import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
+import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-notice"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
@@ -46,6 +47,7 @@ export function OptionsApp() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
+      <ConfigRecoveryNotice />
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">{t("optionsPage.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("optionsPage.subtitle")}</p>

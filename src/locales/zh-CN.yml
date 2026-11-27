@@ -89,6 +89,13 @@ errorRecovery:
     description: 这会用默认设置覆盖当前设置。
     confirm: 重置
     cancel: 取消
+configRecovery:
+  title: 部分设置没能读取
+  descriptionPreserved: 你保存的设置仍然原样保留，这次只有读不出来的部分临时使用默认值。
+  descriptionBackedUp: 你之前的设置有一部分读不出来，已先备份；这部分正在使用默认值。
+  resetSections: "有 $1 个设置分区正在使用默认值。"
+  download: 下载原始设置
+  dismiss: 知道了
 optionsPage:
   title: 陪读蛙 Lite
   subtitle: 所有内容只存在这台浏览器里，只发给你自己配置的服务商。

@@ -1,8 +1,5 @@
-import type { Config } from "@/types/config/config"
 import type { InitializeConfigResult } from "@/utils/config/init"
-import { storage } from "#imports"
 import { initializeConfig } from "@/utils/config/init"
-import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 
 let configPromise: Promise<InitializeConfigResult> | null = null
 
@@ -11,8 +8,10 @@ export async function ensureInitializedConfig() {
   if (!configPromise) {
     configPromise = initializeConfig()
   }
-  await configPromise
-  return storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`)
+  // The in-memory config, not a re-read: when the stored document could not be
+  // read, initialization recovered the readable sections without writing them
+  // back, and re-reading storage would hand back the unparsed document instead.
+  return (await configPromise).config
 }
 
 /**

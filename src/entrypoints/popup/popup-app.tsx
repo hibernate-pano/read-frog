@@ -3,6 +3,7 @@ import type { LLMProviderConfig } from "@/types/config/provider"
 import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
 import { browser } from "#imports"
+import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-notice"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 
@@ -62,6 +63,7 @@ export function PopupApp() {
 
   return (
     <div className="flex w-80 flex-col gap-4 p-4">
+      <ConfigRecoveryNotice />
       <header className="flex items-center justify-between">
         <h1 className="text-sm font-semibold">{t("popupSetup.title")}</h1>
         <button

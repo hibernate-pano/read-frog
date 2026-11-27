@@ -1,19 +1,10 @@
 import { langLevel } from "@read-frog/definitions"
 import { z } from "zod"
 import {
-  FEATURE_KEYS,
-  FEATURE_PROVIDER_DEFS,
-  getEffectiveProviderId,
-} from "@/utils/constants/feature-providers"
-import {
   MAX_SELECTION_OVERLAY_OPACITY,
   MIN_SELECTION_OVERLAY_OPACITY,
 } from "@/utils/constants/selection"
 import { DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY } from "@/utils/constants/translation-hub"
-import {
-  doesProviderSupportsCapability,
-  getProviderIdsForCapability,
-} from "@/utils/providers/provider-registry"
 import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
@@ -122,79 +113,49 @@ const useOnlyMyKeySchema = z
 const uiLanguageSchema = z.enum(["auto", "en", "zh-CN"]).default("auto")
 export type UiLanguage = z.infer<typeof uiLanguageSchema>
 
-// Complete config schema
-export const configSchema = z
-  .object({
-    language: languageSchema,
-    providersConfig: providersConfigSchema,
-    pageTranslation: translateConfigSchema,
-    languageDetection: languageDetectionConfigSchema,
-    floatingButton: floatingButtonSchema,
-    selectionToolbar: selectionToolbarSchema,
-    contextMenu: contextMenuSchema,
-    inputTranslation: inputTranslationSchema,
-    videoSubtitles: videoSubtitlesSchema,
-    siteControl: siteControlSchema,
-    // No editor for these any more, but an existing config keeps the rules the
-    // user wrote and the built-in rules they disabled: dropping the section
-    // would silently re-enable a rule that once broke a site for them.
-    siteRules: siteRulesConfigSchema,
-    uiLanguage: uiLanguageSchema,
-    translationHub: translationHubSchema,
-    glossary: glossaryConfigSchema,
-    useOnlyMyKey: useOnlyMyKeySchema,
-  })
-  .superRefine((data, ctx) => {
-    for (const featureKey of FEATURE_KEYS) {
-      const def = FEATURE_PROVIDER_DEFS[featureKey]
-      // The provider a feature really runs on: with "只用我的 Key" on, that is
-      // the user's own primary provider, whatever the stored per-feature id
-      // says. Judging the stored id instead would fail a config whose feature
-      // still points at a provider this build no longer has — and a failed
-      // parse wipes the user's settings.
-      const providerId = getEffectiveProviderId(data, featureKey)
+/**
+ * Every top-level section, keyed by its field name. Recovery parses them one at a
+ * time, so a document with one unreadable section keeps every other section.
+ */
+export const configSections = {
+  language: languageSchema,
+  providersConfig: providersConfigSchema,
+  pageTranslation: translateConfigSchema,
+  languageDetection: languageDetectionConfigSchema,
+  floatingButton: floatingButtonSchema,
+  selectionToolbar: selectionToolbarSchema,
+  contextMenu: contextMenuSchema,
+  inputTranslation: inputTranslationSchema,
+  videoSubtitles: videoSubtitlesSchema,
+  siteControl: siteControlSchema,
+  // No editor for these any more, but an existing config keeps the rules the
+  // user wrote and the built-in rules they disabled: dropping the section
+  // would silently re-enable a rule that once broke a site for them.
+  siteRules: siteRulesConfigSchema,
+  uiLanguage: uiLanguageSchema,
+  translationHub: translationHubSchema,
+  glossary: glossaryConfigSchema,
+  useOnlyMyKey: useOnlyMyKeySchema,
+} as const
 
-      if (
-        !doesProviderSupportsCapability(featureKey, data.providersConfig, providerId, {
-          requireEnable: true,
-        })
-      ) {
-        ctx.addIssue({
-          code: "invalid_value",
-          values: getProviderIdsForCapability(featureKey, data.providersConfig, {
-            requireEnable: true,
-          }),
-          message: `Invalid provider id "${providerId}".`,
-          path: [...def.configPath],
-        })
-        continue
-      }
-    }
+export type ConfigSectionKey = keyof typeof configSections
 
-    // Validate languageDetection: when mode is "llm", providerId must be a valid enabled LLM provider
-    if (data.languageDetection.mode === "llm") {
-      const ldProviderId = data.languageDetection.providerId
-      if (!ldProviderId) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Language detection mode is "llm" but no providerId is configured.`,
-          path: ["languageDetection", "providerId"],
-        })
-      } else if (
-        !doesProviderSupportsCapability("languageDetection", data.providersConfig, ldProviderId, {
-          requireEnable: true,
-        })
-      ) {
-        ctx.addIssue({
-          code: "invalid_value",
-          values: getProviderIdsForCapability("languageDetection", data.providersConfig, {
-            requireEnable: true,
-          }),
-          message: `Invalid provider id "${ldProviderId}".`,
-          path: ["languageDetection", "providerId"],
-        })
-      }
-    }
-  })
+export const CONFIG_SECTION_KEYS = Object.keys(configSections) as ConfigSectionKey[]
+
+/**
+ * Shape only.
+ *
+ * The schema asks whether the stored document has the fields this build reads,
+ * with the right types — nothing else. It deliberately does NOT resolve provider
+ * references: a feature's `providerId` may name a provider the user has removed,
+ * and `providersConfig` may be empty (a legal state), but neither makes the rest
+ * of the document unreadable. Those are runtime questions, answered where the
+ * feature actually runs: resolution fails explicitly ("translation.noProviderConfigured")
+ * rather than silently borrowing another provider, and never by discarding settings.
+ *
+ * Validation of provider references here is what used to turn one stale id into a
+ * whole-config reset, so it stays out of the load path (item 35 / ADR-005).
+ */
+export const configSchema = z.object(configSections)
 
 export type Config = z.infer<typeof configSchema>

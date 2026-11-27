@@ -1,0 +1,107 @@
+import { kebabCase } from "case-anything"
+import { saveAs } from "file-saver"
+import { useEffect, useState } from "react"
+import {
+  clearConfigRecoveryNotice,
+  readConfigRecoveryNotice,
+  readConfigRecoverySource,
+  type ConfigRecoveryNotice as ConfigRecoveryNoticeData,
+} from "@/utils/config/recovery"
+import { APP_NAME } from "@/utils/constants/app"
+import { i18n } from "@/utils/i18n"
+import { createLogger } from "@/utils/logging/logger"
+
+const log = createLogger("config/recovery-notice")
+
+/**
+ * Says, where the reader will see it, that some settings could not be read.
+ *
+ * Recovery never silently replaces the stored document: either the original is
+ * still on disk untouched, or a writer preserved it under `config.backup.<ts>`
+ * before replacing it. Both cases end here, with the reader told and a download
+ * of the original one click away.
+ */
+export function ConfigRecoveryNotice() {
+  const [notice, setNotice] = useState<ConfigRecoveryNoticeData | null>(null)
+  const [isDownloading, setIsDownloading] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void readConfigRecoveryNotice()
+      .then((value) => {
+        if (active) setNotice(value)
+      })
+      .catch(() => {
+        // The notice is informational; failing to load it must not break the page.
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (!notice) {
+    return null
+  }
+
+  const handleDownload = async () => {
+    setIsDownloading(true)
+    try {
+      const source = await readConfigRecoverySource(notice)
+      if (source === null || source === undefined) return
+      const json = JSON.stringify(source, null, 2)
+      saveAs(
+        new Blob([json], { type: "application/json" }),
+        `${kebabCase(APP_NAME)}-settings-before-recovery.json`,
+      )
+    } catch (error) {
+      log.error("Failed to download the pre-recovery settings", { error })
+    } finally {
+      setIsDownloading(false)
+    }
+  }
+
+  const handleDismiss = async () => {
+    setNotice(null)
+    try {
+      await clearConfigRecoveryNotice()
+    } catch {
+      // It stays on disk and will be shown again; better than hiding it silently.
+    }
+  }
+
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+    >
+      <p className="font-medium">{i18n.t("configRecovery.title")}</p>
+      <p className="text-xs text-muted-foreground">
+        {notice.backupKey
+          ? i18n.t("configRecovery.descriptionBackedUp")
+          : i18n.t("configRecovery.descriptionPreserved")}
+      </p>
+      {notice.resetSections.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {i18n.t("configRecovery.resetSections", [String(notice.resetSections.length)])}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="rounded border px-2 py-1 text-xs hover:bg-muted/70 disabled:opacity-50"
+          disabled={isDownloading}
+          onClick={() => void handleDownload()}
+        >
+          {i18n.t("configRecovery.download")}
+        </button>
+        <button
+          type="button"
+          className="rounded border px-2 py-1 text-xs text-muted-foreground hover:bg-muted/70"
+          onClick={() => void handleDismiss()}
+        >
+          {i18n.t("configRecovery.dismiss")}
+        </button>
+      </div>
+    </div>
+  )
+}

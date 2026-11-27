@@ -161,6 +161,76 @@ describe("initializeConfig", () => {
     const { isFreshInstall } = await initializeConfig()
 
     expect(isFreshInstall).toBe(true)
+    // Recovered, not rebuilt: the reader's document is left exactly as stored.
+    expect(setItemMock.mock.calls.some(([key]) => key === "local:config")).toBe(false)
+  })
+
+  it("keeps an unreadable document on disk and records a visible notice", async () => {
+    const config = buildStableConfig()
+    const stored = {
+      ...config,
+      language: { ...config.language, targetCode: "ja" },
+      contextMenu: { enabled: "sometimes" },
+    }
+    getItemMock.mockResolvedValueOnce(stored)
+    getMetaMock.mockResolvedValueOnce({
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 123,
+    })
+
+    const { initializeConfig } = await import("../init")
+    const { config: recovered, isFreshInstall } = await initializeConfig()
+
+    // The readable sections still work this run; only the broken one is defaulted.
+    expect(recovered.language.targetCode).toBe("ja")
+    expect(recovered.contextMenu).toEqual(DEFAULT_CONFIG.contextMenu)
+    expect(recovered.providersConfig).toEqual(config.providersConfig)
+    expect(isFreshInstall).toBe(false)
+
+    // Nothing was written over the reader's document — not the config, not its meta.
+    expect(setItemMock.mock.calls.some(([key]) => key === "local:config")).toBe(false)
+    expect(setMetaMock).not.toHaveBeenCalled()
+
+    const notice = setItemMock.mock.calls.find(
+      ([key]) => key === "local:configRecoveryNotice",
+    )?.[1] as { resetSections: string[]; backupKey: string | null } | undefined
+    expect(notice).toEqual(
+      expect.objectContaining({ resetSections: ["contextMenu"], backupKey: null }),
+    )
+  })
+
+  it("treats an empty provider list as a legal config, not a recovery", async () => {
+    const config = { ...buildStableConfig(), providersConfig: [] }
+    getItemMock.mockResolvedValueOnce(config)
+    getMetaMock.mockResolvedValueOnce({
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 123,
+    })
+
+    const { initializeConfig } = await import("../init")
+    const { config: loaded, isFreshInstall } = await initializeConfig()
+
+    expect(loaded.providersConfig).toEqual([])
+    expect(isFreshInstall).toBe(false)
+    expect(setItemMock).not.toHaveBeenCalled()
+    expect(setMetaMock).not.toHaveBeenCalled()
+  })
+
+  it("does not persist a migration whose result cannot be read", async () => {
+    const config = buildStableConfig()
+    getItemMock.mockResolvedValueOnce({ ...config, contextMenu: { enabled: "sometimes" } })
+    getMetaMock.mockResolvedValueOnce({
+      schemaVersion: CONFIG_SCHEMA_VERSION - 1,
+      lastModifiedAt: 888,
+    })
+    runMigrationMock.mockRejectedValueOnce(new Error("migration failed"))
+
+    const { initializeConfig } = await import("../init")
+    const { config: recovered } = await initializeConfig()
+
+    expect(recovered.contextMenu).toEqual(DEFAULT_CONFIG.contextMenu)
+    expect(setItemMock.mock.calls.some(([key]) => key === "local:config")).toBe(false)
+    expect(setMetaMock).not.toHaveBeenCalled()
   })
 
   it("runs migration and persists migrated config once", async () => {

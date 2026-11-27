@@ -12,14 +12,22 @@ import {
   DEFAULT_CONFIG,
 } from "../constants/config"
 import { runMigration } from "./migration"
+import { recoverConfig, writeConfigRecoveryNotice } from "./recovery"
 
 const log = createLogger("config/init")
 
 export interface InitializeConfigResult {
   /**
-   * The config was created from defaults in this run — either no stored value existed, or the
-   * stored value failed validation and was rebuilt. Callers use it to run one-time setup that
-   * only makes sense on untouched defaults (see the background's `onInstalled`).
+   * The config this browser context should use. When the stored document could not be
+   * read, this is the per-section recovery: readable sections as stored, defaults for
+   * the rest, and nothing written back.
+   */
+  config: Config
+  /**
+   * The config was built from defaults in this run — either no stored value existed, or
+   * the stored document had no readable providers section, so the setup a fresh install
+   * needs (the provider probe) applies just the same. Callers use it to run one-time
+   * setup that only makes sense on untouched defaults (see the background's `onInstalled`).
    */
   isFreshInstall: boolean
 }
@@ -64,19 +72,31 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
   }
 
   const parsedConfig = configSchema.safeParse(config)
+  let didRecoverConfig = false
   if (parsedConfig.success) {
     // Stored as every reader gets it: defaults filled in, the selection
     // toolbar's order and pins in step with its actions.
     config = parsedConfig.data
   } else {
-    log.warn("Config is invalid, using default config")
-    await initI18n(DEFAULT_CONFIG.uiLanguage)
-    config = buildFreshDefaultConfig()
-    currentVersion = CONFIG_SCHEMA_VERSION
-    didConfigChange = true
-    // The rebuilt config is untouched defaults, so recovered users get the
-    // same one-time provider selection a genuine fresh install does.
-    isFreshInstall = true
+    // Never write defaults over a document the reader still has. Keep the
+    // original bytes on disk, read every section that still parses, and let the
+    // reader know where the defaults came from.
+    const recovery = recoverConfig(config)
+    config = recovery.config
+    didRecoverConfig = true
+    isFreshInstall = recovery.resetSections.includes("providersConfig")
+    log.error("Config is invalid; using an in-memory recovery", {
+      resetSections: recovery.resetSections,
+      droppedProviderRows: recovery.droppedProviderRows,
+    })
+    try {
+      await writeConfigRecoveryNotice({
+        resetSections: recovery.resetSections,
+        backupKey: null,
+      })
+    } catch (error) {
+      log.error("Failed to record the config recovery notice", { error })
+    }
   }
 
   if (import.meta.env.DEV) {
@@ -88,18 +108,24 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
   const didMetaNeedUpdate =
     configMeta?.schemaVersion !== currentVersion || configMeta?.lastModifiedAt === undefined
 
-  if (didConfigChange) {
-    await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, config)
+  // A recovery is only an in-memory view of a document this build cannot read.
+  // Writing it back would destroy the reader's original bytes, and advancing the
+  // schema version would stop migrations from ever retrying — so neither happens
+  // until a write path replaces the document, which backs it up first.
+  if (!didRecoverConfig) {
+    if (didConfigChange) {
+      await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, config)
+    }
+
+    if (didConfigChange || didMetaNeedUpdate) {
+      await storage.setMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`, {
+        schemaVersion: currentVersion,
+        lastModifiedAt: configMeta?.lastModifiedAt ?? Date.now(),
+      })
+    }
   }
 
-  if (didConfigChange || didMetaNeedUpdate) {
-    await storage.setMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`, {
-      schemaVersion: currentVersion,
-      lastModifiedAt: configMeta?.lastModifiedAt ?? Date.now(),
-    })
-  }
-
-  return { isFreshInstall }
+  return { config, isFreshInstall }
 }
 
 function applyAPIKeysFromEnv(config: Config): { config: Config; changed: boolean } {

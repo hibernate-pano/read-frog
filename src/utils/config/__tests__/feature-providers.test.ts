@@ -1,7 +1,11 @@
 import type { ProviderConfig } from "@/types/config/provider"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
+import {
+  buildFeatureProviderPatch,
+  resolveProviderConfig,
+  resolveProviderConfigOrNull,
+} from "@/utils/constants/feature-providers"
 import {
   computeLanguageDetectionFallbackAfterDeletion,
   computeProviderFallbacksAfterDeletion,
@@ -75,6 +79,35 @@ describe("feature providers", () => {
         selectionToolbar: { features: { translate: { providerId: GOOGLE } } },
         inputTranslation: { providerId: GOOGLE },
       })
+    })
+  })
+
+  describe("resolveProviderConfig", () => {
+    it("uses the feature's stored id, whatever useOnlyMyKey says", () => {
+      const config = {
+        ...DEFAULT_CONFIG,
+        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
+          ...provider,
+          enabled: true,
+        })),
+        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: ANTHROPIC },
+      }
+
+      for (const enabled of [true, false]) {
+        expect(
+          resolveProviderConfig({ ...config, useOnlyMyKey: { enabled } }, "pageTranslation").id,
+        ).toBe(ANTHROPIC)
+      }
+    })
+
+    it("returns null for a dangling id rather than another provider", () => {
+      const config = {
+        ...DEFAULT_CONFIG,
+        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "gone" },
+      }
+
+      expect(resolveProviderConfigOrNull(config, "pageTranslation")).toBeNull()
+      expect(() => resolveProviderConfig(config, "pageTranslation")).toThrow(/gone/)
     })
   })
 

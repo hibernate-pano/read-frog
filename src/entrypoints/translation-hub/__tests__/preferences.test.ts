@@ -26,6 +26,29 @@ vi.mock("@/utils/atoms/storage-adapter", () => ({
   },
 }))
 
+// `writeConfigAtom` reads through the config storage module so that it can back
+// up a document that no longer parses. Point that read at the same persisted
+// value the storage adapter writes to.
+vi.mock("@/utils/config/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/config/storage")>()
+  return {
+    ...actual,
+    readStoredConfig: vi.fn<
+      () => Promise<{
+        rawConfig: unknown
+        config: Config
+        isValid: boolean
+        recovery: null
+      }>
+    >(async () => ({
+      rawConfig: structuredClone(persisted.value),
+      config: structuredClone(persisted.value),
+      isValid: true,
+      recovery: null,
+    })),
+  }
+})
+
 function openHub() {
   const store = createStore()
   store.set(configAtom, structuredClone(persisted.value))

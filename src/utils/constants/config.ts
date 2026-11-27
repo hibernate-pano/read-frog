@@ -59,11 +59,11 @@ export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
 
 /**
  * Every provider id in the default config points at the one provider a fresh
- * install ships enabled — the user's own OpenAI-compatible endpoint. A config
- * whose provider id names a provider that is not in `providersConfig` fails the
- * schema, and a failed parse falls back to this very object, so a default that
- * pointed at a provider that does not exist would wipe the user's settings on
- * every start. See `configSchema`'s `.superRefine`.
+ * install ships enabled — the user's own OpenAI-compatible endpoint. The schema
+ * checks shape only: a default naming a provider that is not in
+ * `providersConfig` would not invalidate the config, it would simply leave the
+ * fresh install with no usable provider until the reader adds one. Keep the ids
+ * in step with `DEFAULT_PROVIDER_CONFIG_LIST`.
  */
 export const DEFAULT_CONFIG: Config = {
   language: {

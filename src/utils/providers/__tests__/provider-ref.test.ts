@@ -2,6 +2,7 @@ import type { PromptableProviderRef } from "../provider-ref"
 import type { ResolvedProviderRef } from "../provider-registry"
 import type { TranslateProviderConfig } from "@/types/config/provider"
 import { beforeEach, describe, expect, expectTypeOf, it } from "vitest"
+import { configSchema } from "@/types/config/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   canProviderRefGenerateText,
@@ -100,6 +101,42 @@ describe("provider refs", () => {
 
     expect(() => resolvePageTranslationProvider(DEFAULT_CONFIG)).toThrow(/no-such-provider/)
     expect(resolvePageTranslationProviderOrNull(DEFAULT_CONFIG)).toBeNull()
+  })
+
+  it("reports a dangling configured id instead of borrowing another enabled provider", () => {
+    const config = {
+      ...DEFAULT_CONFIG,
+      providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
+        ...provider,
+        enabled: true,
+      })),
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "provider-that-is-gone" },
+    }
+
+    // The document is still valid — references are a runtime question.
+    expect(configSchema.safeParse(config).success).toBe(true)
+    expect(getPageTranslationProviderId(config)).toBe("provider-that-is-gone")
+    expect(() => resolvePageTranslationProvider(config)).toThrow(/provider-that-is-gone/)
+    expect(resolvePageTranslationProviderOrNull(config)).toBeNull()
+  })
+
+  it("resolves the same provider whether useOnlyMyKey is on or off", () => {
+    const chosen = DEFAULT_CONFIG.providersConfig[1]!.id
+
+    for (const enabled of [true, false]) {
+      const config = {
+        ...DEFAULT_CONFIG,
+        useOnlyMyKey: { enabled },
+        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
+          ...provider,
+          enabled: true,
+        })),
+        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: chosen },
+      }
+
+      expect(getPageTranslationProviderId(config)).toBe(chosen)
+      expect(resolvePageTranslationProvider(config).id).toBe(chosen)
+    }
   })
 
   it("pins the promptable overloads at the type level", () => {

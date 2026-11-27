@@ -14,7 +14,7 @@ import {
   isLLMProviderConfig,
   isTranslateProviderConfig,
 } from "@/types/config/provider"
-import { FEATURE_KEYS, getEffectiveProviderId } from "@/utils/constants/feature-providers"
+import { FEATURE_KEYS, getFeatureProviderId } from "@/utils/constants/feature-providers"
 import { getProviderIdsForCapability } from "@/utils/providers/provider-registry"
 
 export function getProviderConfigById<T extends ProviderConfig>(
@@ -118,7 +118,7 @@ export function computeProviderFallbacksAfterDeletion(
 ): Partial<Record<FeatureKey, string>> {
   const updates: Partial<Record<FeatureKey, string>> = {}
   for (const key of FEATURE_KEYS) {
-    const currentId = getEffectiveProviderId(config, key)
+    const currentId = getFeatureProviderId(config, key)
     if (currentId !== deletedProviderId) continue
     const fallbackProviderId = getProviderIdsForCapability(key, remainingProviders, {
       requireEnable: true,

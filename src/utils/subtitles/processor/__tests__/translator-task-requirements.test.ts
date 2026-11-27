@@ -65,6 +65,9 @@ describe("subtitles task requirements", () => {
     const { resolveSubtitlesProvider } = await import("../translator")
     const config = {
       ...configWithProvider(PROVIDER),
+      // Another provider is usable; the configured id is not. It must not be
+      // borrowed.
+      providersConfig: [PROVIDER, { ...DEFAULT_PROVIDER_CONFIG.anthropic, enabled: true }],
       videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, providerId: "does-not-exist" },
     } as never
 

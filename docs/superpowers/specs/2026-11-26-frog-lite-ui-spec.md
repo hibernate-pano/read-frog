@@ -233,7 +233,7 @@
 --rf-glass-blur: 18px;
 --rf-glass-saturate: 150%;
 --rf-glass-foreground: oklch(1 0 0);
---rf-glass-foreground-muted: oklch(1 0 0 / 82%); /* 副字幕、面板说明 */
+--rf-glass-foreground-muted: oklch(1 0 0 / 82%); /* 次级图标：面板关闭钮、浮动按钮收起态 */
 --rf-glass-foreground-dim: oklch(1 0 0 / 66%); /* 值、占位 */
 --rf-glass-control-border: oklch(
   1 0 0 / 58%
@@ -307,13 +307,15 @@
 | 项     | 值                                                                                                                         |
 | ------ | -------------------------------------------------------------------------------------------------------------------------- |
 | 容器   | **填充走用户设置 `backgroundOpacity`（默认 75%，范围 0–100），不是 `--rf-glass-fill`**（`subtitles-view.tsx:28` 内联 `rgba(0,0,0,opacity/100)`）；描边 1px `--rf-glass-line`、`backdrop-filter: blur(18px) saturate(150%)`、`--rf-glass-highlight`、14px 圆角走 token |
-| 中文   | 20px / 1.45 / 500 / 白 —— 字号走 `--rf-subtitle-font-size`（用户可调 14–28）                                               |
-| 英文   | 13px / 1.45 / 400 / `--rf-glass-foreground-muted`                                                                          |
+| 原文行 | **默认字号 = 0.03 × 视频高度**（`use-vertical-drag.ts:120`；620px 高视频实测 **18.6px**），`--rf-subtitle-font-size` = `fontScale`%（默认 100，范围 30–150）；字重默认 **400**（300–700）；颜色默认 **`#FFFFFF`**；字族默认 `system`（`subtitles.ts:189-199`） |
+| 译文行 | 取 `style.translation.*`，**默认与原文行完全相同** → 双语默认**同字号、同字重、同色**，只靠上下顺序区分（`translationPosition` 决定谁在上） |
 | 宽度   | `max-width: min(560px, 82%)`，居中                                                                                         |
 | 内边距 | 6px 18px                                                                                                                   |
 | 阴影   | `0 12px 32px -12px oklch(0 0 0 / 55%)` —— 字幕必须从画面上"浮起来"，这条阴影不可省                                         |
 
 **对比度数字只在默认 75% 成立。** §7 的白字 / muted / dim 对比度都是以「`backgroundOpacity = 75` + 纯白画面」为底测得的（实测填充合成 (64,64,64)：白 10.37:1、muted 7.63:1、dim 5.58:1）。它是用户可调项，调到 0 时白字直接压在白画面上（1:1）。**别把 4.5:1 当成任意 opacity 都成立**；改默认值或给下限，都要重测。
+
+**双语没有字级差，这是现状，不是遗漏。** 旧版这里写的「中文 20/500、英文 13/`--rf-glass-foreground-muted`」从未落地——实测两行同字号、同字重、同色（620px 高视频：18.6px / 400 / #FFFFFF）。2026-11-27 裁定按实测改写，**不返工实现**。`--rf-glass-foreground-muted` 因此不再是副字幕色，它现在只用于面板关闭钮这类次级图标。要不要给译文降一档是产品取舍，记在下一版；真要做，得先解决它和「用户可调字号 / 字重 / 颜色」谁优先。
 
 **字体不换衬线。** 21px 宋体在动态画面上比同尺寸无衬线轻一档，而字幕是"1 秒读完"的场景。这条我改过一次判断，见 §8。
 

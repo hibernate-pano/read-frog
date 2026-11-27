@@ -87,6 +87,30 @@ describe("config recovery notice", () => {
     await expect(readConfigRecoverySource(notice!)).resolves.toEqual(stored)
   })
 
+  it("records how many provider rows recovery had to drop", async () => {
+    await writeConfigRecoveryNotice({
+      resetSections: [],
+      droppedProviderRows: 2,
+      backupKey: null,
+    })
+
+    await expect(readConfigRecoveryNotice()).resolves.toEqual(
+      expect.objectContaining({ droppedProviderRows: 2 }),
+    )
+  })
+
+  it("reads a notice written before the count existed as none dropped", async () => {
+    memory.set("local:configRecoveryNotice", {
+      recoveredAt: SAVED_AT,
+      resetSections: ["contextMenu"],
+      backupKey: null,
+    })
+
+    await expect(readConfigRecoveryNotice()).resolves.toEqual(
+      expect.objectContaining({ droppedProviderRows: 0 }),
+    )
+  })
+
   it("offers the untouched stored document when no write has happened yet", async () => {
     const stored = { still: "untouched" }
     memory.set("local:config", stored)
@@ -106,6 +130,7 @@ describe("config recovery notice", () => {
     const staleNotice: ConfigRecoveryNotice = {
       recoveredAt: 0,
       resetSections: ["contextMenu"],
+      droppedProviderRows: 0,
       backupKey: null,
     }
 
@@ -118,6 +143,7 @@ describe("config recovery notice", () => {
     const staleNotice: ConfigRecoveryNotice = {
       recoveredAt: 0,
       resetSections: [],
+      droppedProviderRows: 0,
       backupKey: backup.key,
     }
 
@@ -129,6 +155,7 @@ describe("config recovery notice", () => {
     const staleNotice: ConfigRecoveryNotice = {
       recoveredAt: 0,
       resetSections: [],
+      droppedProviderRows: 0,
       backupKey: "local:config.backup.404",
     }
 

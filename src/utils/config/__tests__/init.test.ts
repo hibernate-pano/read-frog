@@ -199,6 +199,30 @@ describe("initializeConfig", () => {
     )
   })
 
+  it("records how many provider rows recovery dropped in the notice", async () => {
+    const config = buildStableConfig()
+    const stored = {
+      ...config,
+      providersConfig: [...config.providersConfig, { id: "broken-row" }],
+    }
+    getItemMock.mockResolvedValueOnce(stored)
+    getMetaMock.mockResolvedValueOnce({
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 123,
+    })
+
+    const { initializeConfig } = await import("../init")
+    const { config: recovered } = await initializeConfig()
+
+    // Every readable provider row survives; the notice says how many did not.
+    expect(recovered.providersConfig).toEqual(config.providersConfig)
+
+    const notice = setItemMock.mock.calls.find(
+      ([key]) => key === "local:configRecoveryNotice",
+    )?.[1] as { resetSections: string[]; droppedProviderRows: number } | undefined
+    expect(notice).toEqual(expect.objectContaining({ resetSections: [], droppedProviderRows: 1 }))
+  })
+
   it("treats an empty provider list as a legal config, not a recovery", async () => {
     const config = { ...buildStableConfig(), providersConfig: [] }
     getItemMock.mockResolvedValueOnce(config)

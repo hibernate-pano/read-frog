@@ -102,6 +102,20 @@ describe("backupInvalidStoredConfig", () => {
     expect(notice).toEqual(expect.objectContaining({ resetSections: ["contextMenu"], backupKey }))
   })
 
+  it("records how many provider rows the backup's recovery dropped", async () => {
+    const config = structuredClone(DEFAULT_CONFIG)
+    const stored = {
+      ...config,
+      providersConfig: [...config.providersConfig, { id: "broken-row" }],
+    }
+
+    const backupKey = await backupInvalidStoredConfig(stored)
+
+    await expect(readConfigRecoveryNotice()).resolves.toEqual(
+      expect.objectContaining({ resetSections: [], droppedProviderRows: 1, backupKey }),
+    )
+  })
+
   it("does nothing for a document that parses", async () => {
     await expect(backupInvalidStoredConfig(structuredClone(DEFAULT_CONFIG))).resolves.toBeNull()
     expect(writtenKeys).toEqual([])

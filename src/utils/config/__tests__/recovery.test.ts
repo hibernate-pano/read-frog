@@ -61,6 +61,28 @@ describe("recoverConfig", () => {
     expect(config.providersConfig).toEqual([good])
   })
 
+  it("keeps the first of two rows that repeat an id or a name and counts both drops", () => {
+    const first = {
+      ...DEFAULT_CONFIG.providersConfig[0]!,
+      apiKey: apiKeyFixture,
+    }
+    const stored = {
+      ...structuredClone(DEFAULT_CONFIG),
+      providersConfig: [
+        first,
+        { ...first, name: "repeated-id" },
+        { ...first, id: "repeated-name" },
+      ],
+    }
+
+    const { config, resetSections, droppedProviderRows } = recoverConfig(stored)
+
+    // Duplicate rows are dropped one by one; the providers section is not reset.
+    expect(resetSections).toEqual([])
+    expect(droppedProviderRows).toBe(2)
+    expect(config.providersConfig).toEqual([first])
+  })
+
   it("keeps an empty provider list as the reader left it", () => {
     const stored = { ...structuredClone(DEFAULT_CONFIG), providersConfig: [] }
     const { config, resetSections } = recoverConfig(stored)

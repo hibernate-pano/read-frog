@@ -1,8 +1,8 @@
 import type { LanguageTag } from "@read-frog/definitions"
-import type { Config } from "@/types/config/config"
 import { browser, storage } from "#imports"
 import { normalizeDetectedCode } from "@/utils/config/languages"
-import { CONFIG_STORAGE_KEY, DEFAULT_DETECTED_CODE } from "@/utils/constants/config"
+import { readStoredConfig } from "@/utils/config/storage"
+import { DEFAULT_DETECTED_CODE } from "@/utils/constants/config"
 import { getDetectedCodeStateKey, getTranslationStateKey } from "@/utils/constants/storage-keys"
 import { shouldEnableAutoTranslation } from "@/utils/host/translate/auto-translation"
 import { createLogger } from "@/utils/logging/logger"
@@ -129,8 +129,11 @@ export function translationMessage() {
         notifyDetectedCodeChanged(detectedCode)
       }
 
-      const config = await storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`)
-      if (!config) return
+      // Read through the config reader rather than the raw item: an unreadable
+      // document is recovered per section, so one broken section cannot send
+      // this path a shape the rest of the extension refuses to use.
+      const { rawConfig, config } = await readStoredConfig()
+      if (!rawConfig) return
 
       const shouldEnable = await shouldEnableAutoTranslation(url, detectedCodeOrUnd, config)
       if (shouldEnable) {

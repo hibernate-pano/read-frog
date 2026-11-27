@@ -92,6 +92,7 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     try {
       await writeConfigRecoveryNotice({
         resetSections: recovery.resetSections,
+        droppedProviderRows: recovery.droppedProviderRows,
         backupKey: null,
       })
     } catch (error) {

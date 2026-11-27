@@ -9,7 +9,8 @@ import {
   selectionSessionAtom,
   selectionToolbarTranslateRequestAtom,
 } from "../atoms"
-import { translateSelection } from "../dispatch"
+import { translateSelection, checkSelectionTranslateProvider } from "../dispatch"
+import { getSelectionPopupProviderErrorDetail } from "../error"
 import { SelectionToolbar } from "../index"
 import { SelectionTranslationProvider } from "../provider"
 
@@ -144,6 +145,58 @@ describe("translateSelection", () => {
       thinking: { status: "thinking", text: "" },
     })
     expect(result.output).toBe("译文")
+  })
+})
+
+describe("checkSelectionTranslateProvider", () => {
+  const getProvidersConfig = () => store.get(configFieldsAtomMap.providersConfig)
+
+  beforeEach(async () => {
+    await store.set(configFieldsAtomMap.providersConfig, structuredClone(DEFAULT_PROVIDERS_CONFIG))
+  })
+
+  it("returns null when the configured provider is enabled and can translate", () => {
+    expect(
+      checkSelectionTranslateProvider(getProvidersConfig(), "openai-compatible-default"),
+    ).toBeNull()
+  })
+
+  it("reports a provider that is still configured but switched off as providerDisabled", () => {
+    const providersConfig = getProvidersConfig().map((provider) =>
+      provider.id === "openai-compatible-default" ? { ...provider, enabled: false } : provider,
+    )
+
+    expect(checkSelectionTranslateProvider(providersConfig, "openai-compatible-default")).toBe(
+      "providerDisabled",
+    )
+  })
+
+  it("reports a provider id that is no longer configured as providerUnavailable", () => {
+    expect(checkSelectionTranslateProvider(getProvidersConfig(), "deleted-provider")).toBe(
+      "providerUnavailable",
+    )
+  })
+
+  it("reports an enabled provider of an unknown kind as providerUnavailable", () => {
+    const providersConfig = getProvidersConfig()
+    // No valid config produces this today — every provider type in this build
+    // is an LLM — so the case pins the defensive branch of the mapping.
+    const withIncompatibleProvider = [
+      ...providersConfig,
+      { ...providersConfig[0]!, id: "incompatible-provider", provider: "unknown" },
+    ] as unknown as typeof providersConfig
+
+    expect(checkSelectionTranslateProvider(withIncompatibleProvider, "incompatible-provider")).toBe(
+      "providerUnavailable",
+    )
+  })
+
+  it("words the two unconfigured states differently", () => {
+    const disabled = getSelectionPopupProviderErrorDetail("providerDisabled")
+    const unavailable = getSelectionPopupProviderErrorDetail("providerUnavailable")
+
+    expect(disabled.title).not.toBe(unavailable.title)
+    expect(disabled.description).not.toBe(unavailable.description)
   })
 })
 
@@ -289,5 +342,49 @@ describe("selection popup with the real request path", () => {
     })
     expect(screen.getByRole("button", { name: "selectionPopup.openSettings" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "selectionPopup.retry" })).toBeInTheDocument()
+  })
+
+  it("shows the disabled-provider wording with only the settings action", async () => {
+    const providersConfig = store
+      .get(configFieldsAtomMap.providersConfig)
+      .map((provider) =>
+        provider.id === "openai-compatible-default" ? { ...provider, enabled: false } : provider,
+      )
+    await store.set(configFieldsAtomMap.providersConfig, providersConfig)
+
+    renderPopup()
+    await openCardForSelection()
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("selectionPopup.providerDisabled.title")
+    expect(alert).toHaveTextContent("selectionPopup.providerDisabled.description")
+    expect(alert).not.toHaveTextContent("selectionPopup.providerUnavailable.title")
+    expect(screen.getByRole("button", { name: "selectionPopup.openSettings" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "selectionPopup.retry" })).toBeNull()
+    expect(streamBackgroundTextMock).not.toHaveBeenCalled()
+  })
+
+  it("shows the unconfigured wording, not the disabled one, when the provider is gone", async () => {
+    await store.set(configFieldsAtomMap.selectionToolbar, {
+      ...structuredClone(DEFAULT_SELECTION_TOOLBAR_CONFIG),
+      features: {
+        ...DEFAULT_SELECTION_TOOLBAR_CONFIG.features,
+        translate: {
+          ...DEFAULT_SELECTION_TOOLBAR_CONFIG.features.translate,
+          providerId: "deleted-provider",
+        },
+      },
+    })
+
+    renderPopup()
+    await openCardForSelection()
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("selectionPopup.providerUnavailable.title")
+    expect(alert).toHaveTextContent("selectionPopup.providerUnavailable.description")
+    expect(alert).not.toHaveTextContent("selectionPopup.providerDisabled.title")
+    expect(screen.getByRole("button", { name: "selectionPopup.openSettings" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "selectionPopup.retry" })).toBeNull()
+    expect(streamBackgroundTextMock).not.toHaveBeenCalled()
   })
 })

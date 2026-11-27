@@ -83,6 +83,7 @@ export function useSelectionPopup() {
 export function SelectionTranslationProvider({ children }: { children: ReactNode }) {
   const selectionSession = useAtomValue(selectionSessionAtom)
   const translateRequest = useAtomValue(selectionToolbarTranslateRequestAtom)
+  const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const translateOn = useFeatureOn("selectionToolbar.translate")
   const [isCardOpen, setIsCardOpen] = useState(false)
@@ -180,7 +181,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       setThinking(null)
 
       const provider = translateRequest.provider
-      const precheck = checkSelectionTranslateProvider(provider)
+      const precheck = checkSelectionTranslateProvider(
+        providersConfig,
+        selectionToolbar.features.translate.providerId,
+      )
       if (precheck || !provider) {
         if (runIdRef.current === runId) {
           setProviderError(precheck ?? "providerUnavailable")
@@ -231,7 +235,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         }
       }
     },
-    [closeCard, translateRequest],
+    [closeCard, providersConfig, selectionToolbar.features.translate.providerId, translateRequest],
   )
 
   const startTranslation = useEffectEvent((session: SelectionSession, runId: number) => {

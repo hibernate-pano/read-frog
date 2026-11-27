@@ -1,5 +1,6 @@
 import type { SelectionToolbarTranslateRequestSlice } from "./atoms"
 import type { BackgroundTextStreamSnapshot, ThinkingSnapshot } from "@/types/background-stream"
+import type { Config } from "@/types/config/config"
 import type { LLMProviderConfig } from "@/types/config/provider"
 import type { SelectionPromptContext } from "@/utils/prompts/selection-context"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
@@ -13,6 +14,10 @@ import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summ
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveModelId } from "@/utils/providers/model-id"
 import { getProviderOptionsWithOverride } from "@/utils/providers/options"
+import {
+  getProviderUnavailableReason,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 
 // How a selection gets translated in this build: the user's own LLM provider,
 // streamed. Either caller passes the paragraph(s) the selection sits in, so a
@@ -134,18 +139,25 @@ export async function translateWithTextStream({
 
 /**
  * Why the configured provider cannot translate a selection right now, or
- * `null` when it can: the same prechecks the translate button makes before
- * it runs.
+ * `null` when it can.
+ *
+ * The capability resolver returns nothing for a provider that is switched off,
+ * so "no ref" alone cannot say which fix the reader needs. The reason comes
+ * from the same rule the page path uses (`validateTranslationConfigAndToast`):
+ * a provider that is still configured but disabled keeps its id, and the fix is
+ * to enable it, not to add a new one.
  */
 export function checkSelectionTranslateProvider(
-  provider: SelectionTranslationProviderRef | null,
+  providersConfig: Config["providersConfig"],
+  providerId: string,
 ): "providerUnavailable" | "providerDisabled" | null {
-  if (!provider) return "providerUnavailable"
-  if (!provider.config.enabled) return "providerDisabled"
-  if (!isTranslateProviderConfig(provider.config)) {
-    return "providerUnavailable"
+  if (resolveProviderRefForCapability("selectionTranslation", providersConfig, providerId)) {
+    return null
   }
-  return null
+
+  return getProviderUnavailableReason(providersConfig, providerId) === "disabled"
+    ? "providerDisabled"
+    : "providerUnavailable"
 }
 
 /**

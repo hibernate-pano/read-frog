@@ -8,7 +8,7 @@ import {
 } from "@/utils/constants/selection-overlay-layers"
 import { useCornerToastSurface } from "@/utils/content-runtime/corner-toasts"
 import { SelectionToolbar } from "./selection-toolbar"
-import { SelectionTranslationProvider } from "./selection-toolbar/translate-button/provider"
+import { SelectionTranslationProvider } from "./selection-toolbar/provider"
 
 export default function App({
   uiContainer,

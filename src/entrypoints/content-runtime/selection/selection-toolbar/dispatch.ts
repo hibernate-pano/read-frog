@@ -1,4 +1,4 @@
-import type { SelectionToolbarTranslateRequestSlice } from "../atoms"
+import type { SelectionToolbarTranslateRequestSlice } from "./atoms"
 import type { BackgroundTextStreamSnapshot, ThinkingSnapshot } from "@/types/background-stream"
 import type { LLMProviderConfig } from "@/types/config/provider"
 import type { SelectionPromptContext } from "@/utils/prompts/selection-context"

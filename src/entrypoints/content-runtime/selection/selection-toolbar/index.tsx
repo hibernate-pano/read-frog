@@ -2,12 +2,11 @@ import type { ModalDialogHostController } from "./modal-dialog-host"
 import type { SelectionVerticalBounds } from "./positioning"
 import type { DeferredSelectionOpenDetail } from "@/utils/constants/selection"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { configAtom } from "@/utils/atoms/config"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
 import {
   DEFERRED_SELECTION_OPEN_EVENT,
-  MARGIN,
   SELECTION_TOOLBAR_READY_EVENT,
 } from "@/utils/constants/selection"
 import {
@@ -23,7 +22,7 @@ import {
   isSelectionToolbarOpenAtom,
   setSelectionStateAtom,
 } from "./atoms"
-import { CloseButton, DropEvent } from "./close-button"
+import { SelectionPopupCard } from "./card"
 import { createModalDialogHostController } from "./modal-dialog-host"
 import {
   collectSelectionScrollTargets,
@@ -35,7 +34,11 @@ import {
   SelectionDirection,
   viewportPointToHostPoint,
 } from "./positioning"
-import { TranslateButton } from "./translate-button"
+import { useSelectionPopup } from "./provider"
+import { SelectionPopupTrigger } from "./trigger"
+
+/** The gap the popup keeps from the viewport's edges, in px. */
+const VIEWPORT_MARGIN = 8
 
 const SELECTION_GUARD_INTERACTIVE_SELECTOR = [
   "button",
@@ -202,6 +205,24 @@ function isMouseEventInsideSelectionOverlay(
   )
 }
 
+/**
+ * Puts the popup above a floating button that shares its z-index: same layer,
+ * so DOM order decides, and the selection host is otherwise mounted wherever
+ * the loader first put it. Moving the host keeps its shadow root, so the React
+ * state survives. A host inside a native dialog stays: it lives in the dialog's
+ * top layer, and moving it out would put it behind the dialog's backdrop.
+ */
+function raiseSelectionHost(container: HTMLElement | null) {
+  const root = container?.getRootNode()
+  if (!(root instanceof ShadowRoot) || !(root.host instanceof HTMLElement)) {
+    return
+  }
+
+  if (root.host.parentElement === document.body) {
+    document.body.appendChild(root.host)
+  }
+}
+
 export function SelectionToolbar() {
   const tooltipRef = useRef<HTMLDivElement>(null)
   const tooltipContainerRef = useRef<HTMLDivElement>(null)
@@ -217,6 +238,13 @@ export function SelectionToolbar() {
   const modalDialogHostControllerRef = useRef<ModalDialogHostController>(null)
   const isPointerDownInsideOverlayRef = useRef(false)
   const preserveSelectionStateRef = useRef(false)
+  // The selection left the viewport: the popup fades out but stays open, and
+  // fades back in when the selection scrolls back.
+  const [isAnchorOffscreen, setIsAnchorOffscreen] = useState(false)
+  // Bumped on every new selection so the placement effect runs even when the
+  // popup was already visible and React would otherwise see no dependency
+  // change (a second selection while the popup stays on screen).
+  const [placementNonce, setPlacementNonce] = useState(0)
   const [isSelectionToolbarOpen, setIsSelectionToolbarOpen] = useAtom(isSelectionToolbarOpenAtom)
   const setSelectionState = useSetAtom(setSelectionStateAtom)
   const clearSelectionState = useSetAtom(clearSelectionStateAtom)
@@ -224,6 +252,7 @@ export function SelectionToolbar() {
   const { selectionToolbar } = config
   const placement = selectionToolbar.placement
   const isHiddenUntilReload = useAtomValue(isSelectionToolbarHiddenUntilReloadAtom)
+  const { isCardOpen, closeCard, openRequest } = useSelectionPopup()
   const isHiddenOnPage =
     isHiddenUntilReload ||
     selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
@@ -232,9 +261,8 @@ export function SelectionToolbar() {
   // The toolbar has exactly one thing to show in this build: translate the
   // selection. Switched off, there is nothing to show.
   const hasAnyShownItem = selectionToolbar.features.translate.enabled
-  const isSelectionToolbarVisible =
-    isSelectionToolbarOpen && selectionToolbar.enabled && !isHiddenOnPage && hasAnyShownItem
-  const dropdownOpenRef = useRef(false)
+  const isPopupEnabled = selectionToolbar.enabled && !isHiddenOnPage && hasAnyShownItem
+  const isPopupVisible = isPopupEnabled && (isSelectionToolbarOpen || isCardOpen)
 
   const placeHostForSelection = useCallback(
     (ranges: Parameters<ModalDialogHostController["placeForRanges"]>[0]) => {
@@ -263,7 +291,7 @@ export function SelectionToolbar() {
       const viewportHost = tooltipContainerRef.current
       const selectionPosition = selectionPositionRef.current
 
-      if (!isSelectionToolbarVisible || !tooltip || !viewportHost || !selectionPosition) {
+      if (!isPopupVisible || !tooltip || !viewportHost || !selectionPosition) {
         return
       }
 
@@ -278,13 +306,16 @@ export function SelectionToolbar() {
           selectionBoundsRef.current = null
           selectionScrollTargetsRef.current = []
           selectionPositionRef.current = null
+          setIsAnchorOffscreen(false)
           clearSelectionState()
           setIsSelectionToolbarOpen(false)
+          closeCard()
           return
         }
 
         selectionAnchorTrackerRef.current = measurement.tracker
         selectionPositionRef.current = measurement.anchor
+        setIsAnchorOffscreen(measurement.status === "offscreen")
         if (measurement.bounds) {
           selectionBoundsRef.current = measurement.bounds
         }
@@ -304,7 +335,7 @@ export function SelectionToolbar() {
           height: tooltipRect.height || tooltip.offsetHeight,
         },
         viewport,
-        MARGIN,
+        VIEWPORT_MARGIN,
         placement,
         selectionBoundsRef.current,
       )
@@ -313,16 +344,44 @@ export function SelectionToolbar() {
       tooltip.style.top = `${hostPosition.y}px`
       tooltip.style.left = `${hostPosition.x}px`
     },
-    [clearSelectionState, isSelectionToolbarVisible, placement, setIsSelectionToolbarOpen],
+    [clearSelectionState, closeCard, isPopupVisible, placement, setIsSelectionToolbarOpen],
   )
+
+  // A shortcut or context-menu open carries its own anchor and selection; they
+  // replace whatever the last pointer selection left, so the card and the
+  // trigger share one placement algorithm.
+  useLayoutEffect(() => {
+    if (!isCardOpen || !openRequest) {
+      return
+    }
+
+    selectionPositionRef.current = openRequest.anchor
+    selectionAnchorTrackerRef.current = createSelectionAnchorTracker(
+      openRequest.session.selectionSnapshot.ranges,
+      openRequest.anchor,
+    )
+    selectionBoundsRef.current = null
+    selectionScrollTargetsRef.current = collectSelectionScrollTargets(
+      openRequest.session.selectionSnapshot.ranges,
+    )
+    updatePosition({ remeasureSelection: true })
+  }, [isCardOpen, openRequest, updatePosition])
 
   useLayoutEffect(() => {
     updatePosition({ remeasureSelection: true })
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the dependencies are re-run triggers, not values the effect body reads
-  }, [updatePosition])
+  }, [updatePosition, isCardOpen, placementNonce])
+
+  // Same layer as the page's floating button: the host goes last in the body
+  // when the popup opens.
+  useLayoutEffect(() => {
+    if (isPopupVisible) {
+      raiseSelectionHost(tooltipContainerRef.current)
+    }
+  }, [isPopupVisible])
 
   useEffect(() => {
-    if (!isSelectionToolbarVisible) {
+    if (!isPopupVisible) {
       return undefined
     }
 
@@ -371,7 +430,50 @@ export function SelectionToolbar() {
         cancelAnimationFrame(animationFrameId)
       }
     }
-  }, [isSelectionToolbarVisible, updatePosition])
+  }, [isPopupVisible, updatePosition])
+
+  useEffect(() => {
+    const dismissPopup = () => {
+      setIsAnchorOffscreen(false)
+      setIsSelectionToolbarOpen(false)
+      closeCard()
+    }
+
+    // Esc closes the card and the trigger. The page keeps the selection, so a
+    // shortcut can still translate it.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return
+      }
+
+      if (isCardOpen) {
+        dismissPopup()
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur()
+        }
+        return
+      }
+
+      if (isSelectionToolbarOpen) {
+        dismissPopup()
+      }
+    }
+
+    // A press inside an iframe never reaches this document; closing on the
+    // window's blur into the frame keeps the popup from hanging around.
+    const handleWindowBlur = () => {
+      if (document.activeElement instanceof HTMLIFrameElement) {
+        dismissPopup()
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown, true)
+    window.addEventListener("blur", handleWindowBlur)
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown, true)
+      window.removeEventListener("blur", handleWindowBlur)
+    }
+  }, [closeCard, isCardOpen, isSelectionToolbarOpen, setIsSelectionToolbarOpen])
 
   useEffect(() => {
     const handleMouseUp = (e: MouseEvent) => {
@@ -452,7 +554,11 @@ export function SelectionToolbar() {
           selectionScrollTargetsRef.current = collectSelectionScrollTargets(
             selectionSnapshot.ranges,
           )
+          setIsAnchorOffscreen(false)
+          // A new selection replaces the open card with the trigger.
+          closeCard()
           setIsSelectionToolbarOpen(true)
+          setPlacementNonce((nonce) => nonce + 1)
         }
       })
     }
@@ -482,9 +588,11 @@ export function SelectionToolbar() {
       selectionAnchorTrackerRef.current = null
       selectionBoundsRef.current = null
       selectionScrollTargetsRef.current = []
+      setIsAnchorOffscreen(false)
 
       clearSelectionState()
       setIsSelectionToolbarOpen(false)
+      closeCard()
     }
 
     const handleSelectionChange = () => {
@@ -516,8 +624,9 @@ export function SelectionToolbar() {
         selectionAnchorTrackerRef.current = null
         selectionBoundsRef.current = null
         selectionScrollTargetsRef.current = []
-        // Don't hide toolbar when dropdown is open to prevent unwanted dismissal
-        if (!dropdownOpenRef.current) setIsSelectionToolbarOpen(false)
+        setIsAnchorOffscreen(false)
+        setIsSelectionToolbarOpen(false)
+        closeCard()
       }
     }
 
@@ -548,15 +657,13 @@ export function SelectionToolbar() {
       document.removeEventListener("mousedown", handleMouseDown)
       document.removeEventListener("selectionchange", handleSelectionChange)
     }
-  }, [clearSelectionState, placeHostForSelection, setIsSelectionToolbarOpen, setSelectionState])
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      dropdownOpenRef.current = Boolean((e as CustomEvent).detail?.open)
-    }
-    window.addEventListener(DropEvent, handler)
-    return () => window.removeEventListener(DropEvent, handler)
-  }, [])
+  }, [
+    clearSelectionState,
+    closeCard,
+    placeHostForSelection,
+    setIsSelectionToolbarOpen,
+    setSelectionState,
+  ])
 
   return (
     <div
@@ -567,43 +674,30 @@ export function SelectionToolbar() {
         // makes Chrome claim horizontal touch pans on pages using
         // `touch-action: manipulation`, firing pointercancel and breaking
         // touch drag gestures (e.g. carousels) outside the toolbar.
-        isSelectionToolbarVisible
+        isPopupVisible
           ? `pointer-events-none fixed inset-0 ${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}`
           : "pointer-events-none fixed h-0 w-0",
       )}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
     >
-      {selectionToolbar.enabled && !isHiddenOnPage && hasAnyShownItem && (
+      {isPopupEnabled && (
         <div
           ref={tooltipRef}
-          inert={!isSelectionToolbarVisible}
+          inert={!isPopupVisible}
           className={cn(
-            `group absolute ${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay} overflow-visible transition-[opacity,transform] duration-150`,
-            isSelectionToolbarVisible
+            `group absolute ${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay} overflow-visible transition-opacity duration-[120ms]`,
+            isPopupVisible && !isAnchorOffscreen
               ? "pointer-events-auto opacity-100"
               : "pointer-events-none opacity-0",
           )}
         >
-          {/* The bar is one box: this element carries its border, background
-              and shadow. The toolbar is measured and placed by the buttons alone. */}
-          <div
-            data-slot="selection-toolbar-surface"
-            className="relative"
-            style={{ opacity: "var(--rf-selection-opacity, 1)" }}
-          >
-            <div
-              data-slot="selection-toolbar-chrome"
-              aria-hidden
-              className="absolute inset-0 rounded-lg border border-border bg-[var(--rf-glass-fill-solid)] shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)]"
-            />
-            <div
-              data-slot="selection-toolbar-buttons"
-              className="relative flex items-center overflow-hidden rounded-lg"
-            >
-              <TranslateButton />
-            </div>
-          </div>
-          <CloseButton />
+          {isCardOpen ? (
+            <SelectionPopupCard />
+          ) : (
+            // Keyed by the selection: a new trigger remounts, replaying its
+            // 100ms enter animation instead of only animating on first mount.
+            <SelectionPopupTrigger key={placementNonce} />
+          )}
         </div>
       )}
     </div>

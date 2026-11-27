@@ -1967,3 +1967,21 @@ popupSetup:
   testFailed: 失败
   testEmpty: 服务商没有返回任何内容。
   openSettings: 打开设置
+selectionPopup:
+  cardLabel: 选区翻译
+  triggerLabel: 翻译选中的文字
+  translate: 翻译
+  translating: 翻译中…
+  thinking: 思考中…
+  translationFailed: 翻译失败
+  errorFallback: 请检查接口地址、Key 与模型名后重试。
+  retry: 重试
+  copy: 复制译文
+  copied: 已复制
+  providerUnavailable:
+    title: 未配置翻译模型
+    description: 在设置里填好接口地址和 Key，就能翻译选中的文字。
+  providerDisabled:
+    title: 翻译模型已停用
+    description: 在设置里重新启用后即可翻译。
+  openSettings: 打开设置

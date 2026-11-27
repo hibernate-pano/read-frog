@@ -2104,3 +2104,21 @@ popupSetup:
   testFailed: Failed
   testEmpty: The provider answered with nothing.
   openSettings: Open settings
+selectionPopup:
+  cardLabel: Selection translation
+  triggerLabel: Translate selected text
+  translate: Translate
+  translating: Translating…
+  thinking: Thinking…
+  translationFailed: Translation failed
+  errorFallback: Check the endpoint, key and model name, then retry.
+  retry: Retry
+  copy: Copy translation
+  copied: Copied
+  providerUnavailable:
+    title: No translation model configured
+    description: Fill in the endpoint and key in settings to translate the selected text.
+  providerDisabled:
+    title: Translation model disabled
+    description: Re-enable it in settings to translate.
+  openSettings: Open settings

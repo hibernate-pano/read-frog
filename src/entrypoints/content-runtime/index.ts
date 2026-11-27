@@ -20,6 +20,8 @@ type RunPart = (ctx: ContentScriptContext) => Promise<void>
 // never loads them. What the parts share goes into chunks they all import.
 const LOAD_PART: Record<ContentRuntimePart, () => Promise<RunPart>> = {
   host: async () => (await import("./host/main")).runHostContent,
+  "input-translation": async () =>
+    (await import("./input-translation/main")).runInputTranslationContent,
   selection: async () => (await import("./selection/main")).runSelectionContent,
   side: async () => (await import("./side/main")).runSideContent,
   subtitles: async () => (await import("./subtitles/main")).runSubtitlesContent,
@@ -27,6 +29,7 @@ const LOAD_PART: Record<ContentRuntimePart, () => Promise<RunPart>> = {
 
 function isPartRunning(part: ContentRuntimePart) {
   if (part === "host") return window.__READ_FROG_HOST_INJECTED__ === true
+  if (part === "input-translation") return window.__READ_FROG_INPUT_TRANSLATION_INJECTED__ === true
   if (part === "selection") return window.__READ_FROG_SELECTION_INJECTED__ === true
   if (part === "subtitles") return window.__READ_FROG_SUBTITLES_INJECTED__ === true
   return false

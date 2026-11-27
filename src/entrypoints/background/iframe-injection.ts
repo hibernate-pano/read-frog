@@ -20,7 +20,7 @@ import { isSelectionToolbarHiddenInTab } from "./selection-toolbar-hidden"
 const log = createLogger("background/iframe-injection")
 
 // The parts of the content runtime an iframe can get; the side UI is top-frame only
-type IframeContentPart = Extract<ContentRuntimePart, "host" | "selection">
+type IframeContentPart = Extract<ContentRuntimePart, "host" | "input-translation" | "selection">
 
 const pendingScriptDocumentKeys = new Set<string>()
 const injectedDocumentKeysByFrameAndScript = new Map<string, string>()
@@ -136,10 +136,12 @@ function isFullRuntimeAutoInjectUrl(url: string | undefined, config: Config | nu
   return getEffectiveSiteRule(config ?? DEFAULT_CONFIG, url).injectIntoIframes === true
 }
 
+// Input translation belongs to the selection family here: it used to run as
+// part of the selection UI's React tree, and a frame that gets one gets both.
 function getIframeContentParts(
   options: InjectHostContentIntoTabIframesOptions,
 ): IframeContentPart[] {
-  return options.includeSelectionContent ? ["host", "selection"] : ["host"]
+  return options.includeSelectionContent ? ["host", "input-translation", "selection"] : ["host"]
 }
 
 async function getShouldInjectHostContentIntoTabIframes(

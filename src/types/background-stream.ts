@@ -6,11 +6,13 @@ import type { ErrorAction } from "@/utils/error-action"
 interface BaseBackgroundStreamSerializablePayload {
   providerId: string
   /**
-   * The provider config captured with the caller's cache identity. Carried so
-   * the background builds the model from the snapshot the caller decided on,
-   * not from a row another tab may have edited since.
+   * The provider config captured with the caller's cache identity. Required:
+   * the caller resolves it, and the background builds the model from this
+   * snapshot rather than from a row another tab may have edited since. A
+   * request without one fails before any provider is contacted, so leaving it
+   * off the type only produces calls that cannot work.
    */
-  providerConfig?: LLMProviderConfig
+  providerConfig: LLMProviderConfig
   instructions?: string
   prompt?: string
   messages?: JSONValue[]
@@ -27,8 +29,8 @@ interface BaseBackgroundStreamSerializablePayload {
 
 /**
  * A text stream request. Every provider is the user's own, so there is no
- * routing to do: the payload carries the config, and the background builds the
- * model from it.
+ * routing to do: the caller resolves the config, the payload carries it, and
+ * the background builds the model from it.
  */
 export type BackgroundStreamTextSerializablePayload = BaseBackgroundStreamSerializablePayload
 

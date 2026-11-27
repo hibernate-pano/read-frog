@@ -117,6 +117,8 @@
   --animate-subtitle-pending-breath: subtitle-pending-breath 2s ease-in-out infinite;
   --animate-subtitle-pending-appear: subtitle-pending-appear 250ms ease-out both;
   --animate-subtitle-fade-in: subtitle-fade-in 200ms ease-out both;
+  /* The selection popup's streaming caret: 1s, two steps, 1 ↔ 0.2. */
+  --animate-selection-caret: selection-caret 1s steps(2) infinite;
   /* Three pulses, 2.7s end to end — kept in sync with
      PROVIDER_FIELD_HIGHLIGHT_DURATION_MS, which clears the class afterwards. */
   --animate-ring-flash: ring-flash 0.9s ease-out 3;
@@ -158,6 +160,16 @@
     }
     to {
       opacity: 1;
+    }
+  }
+
+  @keyframes selection-caret {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.2;
     }
   }
 
@@ -468,6 +480,9 @@
     1 0 0 / 58%
   ); /* off-state switch in glass, 4:1 on the glass fill (75% fill needs >= 57.7%) */
   --rf-glass-control-fill: oklch(1 0 0 / 10%);
+  /* The selection popup's error icon: 7.0:1 on --rf-glass-fill-solid. Solid fill only —
+     on the 75% glass it does not clear 4.5. */
+  --rf-glass-danger: oklch(0.72 0.15 25);
   --rf-glass-radius-box: 14px; /* subtitle box */
   --rf-glass-radius-panel: 18px; /* settings panel */
   --rf-glass-radius-pill: 999px; /* translate button */

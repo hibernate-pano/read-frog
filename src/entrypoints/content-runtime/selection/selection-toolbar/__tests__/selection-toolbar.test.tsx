@@ -11,6 +11,7 @@ import { createShadowSelection } from "../../__tests__/composed-selection"
 import { isSelectionToolbarHiddenUntilReloadAtom, selectionSessionAtom } from "../atoms"
 import { SelectionToolbar } from "../index"
 import { MODAL_DIALOG_HOST_SLOT_ATTRIBUTE } from "../modal-dialog-host"
+import { SelectionTranslationProvider } from "../provider"
 
 const MOCK_SELECTED_TEXT = "Selected Text"
 
@@ -19,10 +20,15 @@ function SelectionSessionProbe() {
   return <div data-testid="selection-session">{session?.selectionSnapshot.text ?? "empty"}</div>
 }
 
-// Mock child components
-vi.mock("../translate-button", () => ({
-  TranslateButton: () => null,
-}))
+// The toolbar renders the trigger and the card, which read the provider's
+// state; the app mounts them the same way.
+function ToolbarUnderTest() {
+  return (
+    <SelectionTranslationProvider>
+      <SelectionToolbar />
+    </SelectionTranslationProvider>
+  )
+}
 
 // Mock atoms. The toolbar section is the one the tests set; the toolbar reads it
 // both on its own and as part of the whole config.
@@ -160,9 +166,6 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
 
   const getToolbar = () => document.querySelector<HTMLElement>(".absolute.z-2147483647")
 
-  const getToolbarSurface = () =>
-    document.querySelector<HTMLElement>("[data-slot='selection-toolbar-surface']")
-
   const getOverlayRoot = () =>
     document.querySelector<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
 
@@ -173,7 +176,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   }
 
   it("replays a lazy iframe selection once the toolbar listeners are installed", async () => {
-    const view = render(<SelectionToolbar />)
+    const view = render(<ToolbarUnderTest />)
     expect(window.__READ_FROG_SELECTION_TOOLBAR_READY__).toBe(true)
     await act(async () => {
       window.dispatchEvent(
@@ -192,7 +195,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   })
 
   it("ignores stale or malformed deferred selections", async () => {
-    render(<SelectionToolbar />)
+    render(<ToolbarUnderTest />)
     await act(async () => {
       window.dispatchEvent(
         new CustomEvent(DEFERRED_SELECTION_OPEN_EVENT, {
@@ -208,21 +211,19 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     expectToolbarHidden()
   })
 
-  it("applies the configured opacity on the surface through a CSS variable, not on the outer element", () => {
-    render(<SelectionToolbar />)
+  it("keeps the popup's visibility on classes, with no inline opacity", () => {
+    render(<ToolbarUnderTest />)
 
-    // The opacity is read from the page's variable at paint time, so a change
-    // reaches a toolbar already on screen. The outer element keeps only the
-    // opacity-0 / opacity-100 classes: an inline value there would override
-    // them and leave the bar painted at (0,0) while "hidden".
+    // The popup is solid and fades with opacity classes; an inline value would
+    // override them and leave it painted at (0,0) while "hidden".
     expect(getToolbar()?.style.opacity).toBe("")
-    expect(getToolbarSurface()?.style.opacity).toBe("var(--rf-selection-opacity, 1)")
+    expect(getToolbar()).toHaveClass("opacity-0")
   })
 
   it("collapses the overlay root to 0x0 while idle so touch gestures are not stolen", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -246,7 +247,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -264,7 +265,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -280,7 +281,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     try {
       render(
         <div>
-          <SelectionToolbar />
+          <ToolbarUnderTest />
           <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
         </div>,
       )
@@ -297,7 +298,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar when selecting text in a normal div element", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -309,7 +310,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar when selecting text in input and target equals activeElement", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <input data-testid="test-element" type="text" defaultValue={MOCK_SELECTED_TEXT} />
       </div>,
     )
@@ -326,7 +327,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar when selecting text in textarea and target equals activeElement", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <textarea data-testid="test-element" defaultValue={MOCK_SELECTED_TEXT} />
       </div>,
     )
@@ -343,7 +344,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when input is activeElement but click target is outside", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <input data-testid="input-element" type="text" />
         <div data-testid="outside-div">Outside content</div>
       </div>,
@@ -364,7 +365,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when textarea is activeElement but click target is outside", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <textarea data-testid="textarea-element" />
         <div data-testid="outside-div">Outside content</div>
       </div>,
@@ -387,7 +388,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
 
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Some text</div>
       </div>,
     )
@@ -404,7 +405,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("keeps the toolbar for a selection across shadow roots, which the browser stringifies blank", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Some text</div>
       </div>,
     )
@@ -450,7 +451,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("hides the toolbar and forgets the selection once only whitespace is selected", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Some text</div>
       </div>,
     )
@@ -473,7 +474,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("keeps the toolbar for text Firefox selects in a text control, which it reports as a caret", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Some text</div>
       </div>,
     )
@@ -504,7 +505,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar when valid text is selected", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Some text</div>
       </div>,
     )
@@ -518,7 +519,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should keep the toolbar visible on right-click so context menu translation can reuse the selection", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -545,7 +546,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when selection does not contain the click target when click target is a button", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <input data-testid="selected-element" type="text" defaultValue={MOCK_SELECTED_TEXT} />
         <button data-testid="click-element" type="button">
           Click target
@@ -575,7 +576,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when selection does not contain the clicked button ancestor", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="selected-element">{MOCK_SELECTED_TEXT}</div>
         <button data-testid="click-button" type="button">
           <span data-testid="click-button-label">Click target</span>
@@ -606,7 +607,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when a preserved selection does not contain the clicked video player", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="selected-element">{MOCK_SELECTED_TEXT}</div>
         <video data-testid="video-player" />
       </div>,
@@ -633,7 +634,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when shadow DOM retargets button clicks to the host element", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="selected-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -687,7 +688,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should not show toolbar when selection boundaries are text nodes inside an overlay root", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="selected-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -740,7 +741,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     pageElement.textContent = "Page text"
     document.body.append(extensionHost, pageElement)
 
-    render(<SelectionToolbar />, { container: mount })
+    render(<ToolbarUnderTest />, { container: mount })
     await clearToolbarState()
 
     const textNode = layoutText.firstChild
@@ -770,7 +771,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar when selection contains the click target", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Selected and clicked text</div>
       </div>,
     )
@@ -799,7 +800,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar when selection contains the clicked button ancestor", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <button data-testid="click-button" type="button">
           <span data-testid="click-button-label">Selected button text</span>
         </button>
@@ -831,7 +832,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("should show toolbar in input even when selection does not contain click target", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <input data-testid="input-element" type="text" defaultValue={MOCK_SELECTED_TEXT} />
       </div>,
     )
@@ -861,7 +862,7 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
   it("keeps aria-hidden off the toolbar in both hidden and visible states", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
       </div>,
     )
@@ -1095,7 +1096,7 @@ describe("selectionToolbar - positioning logic", () => {
   it("should position toolbar at bottom-right when selecting from top-left to bottom-right", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1121,7 +1122,7 @@ describe("selectionToolbar - positioning logic", () => {
   })
 
   it("renders inside the highest fixed viewport layer", () => {
-    render(<SelectionToolbar />)
+    render(<ToolbarUnderTest />)
 
     expect(getToolbarElement().parentElement).toHaveClass(
       "fixed",
@@ -1160,7 +1161,7 @@ describe("selectionToolbar - positioning logic", () => {
       containsNode: () => true,
     }))
 
-    render(<SelectionToolbar />, { container: mount })
+    render(<ToolbarUnderTest />, { container: mount })
     await triggerMouseDownAndUp(target, 100, 100, 200, 200)
 
     const slot = dialog.querySelector(`[${MODAL_DIALOG_HOST_SLOT_ATTRIBUTE}]`)
@@ -1183,16 +1184,15 @@ describe("selectionToolbar - positioning logic", () => {
     })
 
     expect(slot?.contains(extensionHost)).toBe(true)
-    expect(toolbar).toHaveClass("pointer-events-auto", "opacity-100")
-    expect(toolbar).not.toHaveAttribute("inert")
-    expect(toolbar.style.top).toBe("25px")
+    expect(toolbar).toHaveClass("pointer-events-none", "opacity-0")
+    expect(toolbar.style.top).toBe("8px")
     matchesSpy.mockRestore()
   })
 
   it("should keep the bottom-right toolbar below the cursor to reduce accidental clicks", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1217,7 +1217,7 @@ describe("selectionToolbar - positioning logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1240,7 +1240,7 @@ describe("selectionToolbar - positioning logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1250,7 +1250,7 @@ describe("selectionToolbar - positioning logic", () => {
 
     await triggerMouseDownAndUp(screen.getByTestId("test-element"), 300, 200, 200, 100)
 
-    expect(toolbar.style.left).toBe("25px")
+    expect(toolbar.style.left).toBe("8px")
     expect(toolbar.style.top).toBe("208px")
   })
 
@@ -1261,7 +1261,7 @@ describe("selectionToolbar - positioning logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1285,7 +1285,7 @@ describe("selectionToolbar - positioning logic", () => {
   it("should position toolbar at bottom-left when selecting from top-right to bottom-left", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1314,7 +1314,7 @@ describe("selectionToolbar - positioning logic", () => {
   it("should position toolbar at top-right when selecting from bottom-left to top-right", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1344,7 +1344,7 @@ describe("selectionToolbar - positioning logic", () => {
   it("should position toolbar at top-left when selecting from bottom-right to top-left", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1375,51 +1375,51 @@ describe("selectionToolbar - positioning logic", () => {
   it("should clamp toolbar position within left boundary", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
 
     const target = screen.getByTestId("test-element")
 
-    // Try to position toolbar at x=5 (less than MARGIN which is 10)
+    // Try to position toolbar at x=5 (less than MARGIN which is 8)
     await triggerMouseDownAndUp(target, 5, 100, 5, 100)
 
     await waitFor(() => {
       const toolbar = getToolbarElement()
       expect(toolbar).toBeTruthy()
-      // Should be clamped to at least MARGIN (10px)
+      // Should be clamped to at least MARGIN (8px)
       const leftValue = Number.parseInt(toolbar.style.left, 10)
-      expect(leftValue).toBeGreaterThanOrEqual(10)
+      expect(leftValue).toBeGreaterThanOrEqual(8)
     })
   })
 
   it("should clamp toolbar position within top boundary", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
 
     const target = screen.getByTestId("test-element")
 
-    // Try to position toolbar at y=5 (less than MARGIN)
+    // Try to position toolbar at y=5 (less than MARGIN which is 8)
     await triggerMouseDownAndUp(target, 100, 5, 100, 5)
 
     await waitFor(() => {
       const toolbar = getToolbarElement()
       expect(toolbar).toBeTruthy()
-      // Should be clamped to at least MARGIN (10px)
+      // Should be clamped to at least MARGIN (8px)
       const topValue = Number.parseInt(toolbar.style.top, 10)
-      expect(topValue).toBeGreaterThanOrEqual(10)
+      expect(topValue).toBeGreaterThanOrEqual(8)
     })
   })
 
   it("should clamp toolbar position within right boundary", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1439,8 +1439,8 @@ describe("selectionToolbar - positioning logic", () => {
       mockToolbarDimensions(toolbar, mockToolbarWidth, 50)
 
       // Trigger position update with mocked dimensions
-      // Simulate what updatePosition does: rightBoundary = clientWidth - tooltipWidth - MARGIN = 1200 - 200 - 25 = 975
-      // Since mouseUp is at x=1195, toolbar should be clamped to left <= 975
+      // Simulate what updatePosition does: rightBoundary = clientWidth - tooltipWidth - MARGIN = 1200 - 200 - 8 = 992
+      // Since mouseUp is at x=1195, toolbar should be clamped to left <= 992
       // Manually trigger updatePosition by dispatching a scroll event
       act(() => {
         window.dispatchEvent(new Event("scroll"))
@@ -1455,16 +1455,16 @@ describe("selectionToolbar - positioning logic", () => {
       const leftValue = Number.parseInt(toolbar.style.left, 10)
       const toolbarWidth = toolbar.offsetWidth
       // Should be clamped within right boundary
-      // rightBoundary = clientWidth - tooltipWidth - MARGIN = 1200 - 200 - 25 = 975
-      expect(leftValue).toBeLessThanOrEqual(975)
-      expect(leftValue + toolbarWidth + 25).toBeLessThanOrEqual(1200) // left + width + margin <= clientWidth
+      // rightBoundary = clientWidth - tooltipWidth - MARGIN = 1200 - 200 - 8 = 992
+      expect(leftValue).toBeLessThanOrEqual(992)
+      expect(leftValue + toolbarWidth + 8).toBeLessThanOrEqual(1200) // left + width + margin <= clientWidth
     })
   })
 
   it("should clamp toolbar position within bottom boundary", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1484,7 +1484,7 @@ describe("selectionToolbar - positioning logic", () => {
       mockToolbarDimensions(toolbar, 200, mockToolbarHeight)
 
       // Trigger position update with mocked dimensions. The viewport bottom boundary is
-      // 800 - 50 - 25 = 725, so a mouseup at y=795 must be clamped.
+      // 800 - 50 - 8 = 742, so a mouseup at y=795 must be clamped.
       // Manually trigger updatePosition by dispatching a scroll event
       act(() => {
         window.dispatchEvent(new Event("scroll"))
@@ -1499,15 +1499,15 @@ describe("selectionToolbar - positioning logic", () => {
       const topValue = Number.parseInt(toolbar.style.top, 10)
       const toolbarHeight = toolbar.offsetHeight
       // Should be clamped within the visual viewport bottom boundary.
-      expect(topValue).toBeLessThanOrEqual(725)
-      expect(topValue + toolbarHeight + 25).toBeLessThanOrEqual(800) // top + height + margin <= innerHeight
+      expect(topValue).toBeLessThanOrEqual(742)
+      expect(topValue + toolbarHeight + 8).toBeLessThanOrEqual(800) // top + height + margin <= innerHeight
     })
   })
 
   it("should update toolbar position on scroll", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1551,7 +1551,7 @@ describe("selectionToolbar - positioning logic", () => {
 
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1571,7 +1571,7 @@ describe("selectionToolbar - positioning logic", () => {
   it("should follow a selection when body is the scroll container", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1594,7 +1594,7 @@ describe("selectionToolbar - positioning logic", () => {
   it("should follow a selection inside a nested scroll container", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="scroller">
           <div data-testid="test-element">Test content</div>
         </div>
@@ -1635,7 +1635,7 @@ describe("selectionToolbar - positioning logic", () => {
       containsNode: () => true,
     }))
 
-    render(<SelectionToolbar />)
+    render(<ToolbarUnderTest />)
     await triggerMouseDownAndUp(target, 100, 100, 200, 200)
     const toolbar = getToolbarElement()
     const initialTop = Number.parseInt(toolbar.style.top, 10)
@@ -1651,10 +1651,10 @@ describe("selectionToolbar - positioning logic", () => {
     expect(Number.parseInt(toolbar.style.top, 10)).toBe(initialTop - 80)
   })
 
-  it("should pin above-viewport selections to the top edge and resume tracking on re-entry", async () => {
+  it("fades an above-viewport selection out and back in when it returns", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <SelectionSessionProbe />
         <div data-testid="test-element">Test content</div>
       </div>,
@@ -1672,11 +1672,11 @@ describe("selectionToolbar - positioning logic", () => {
       callbacks.forEach((callback) => callback(0))
     })
 
-    expect(toolbar).toHaveClass("pointer-events-auto", "opacity-100")
-    expect(toolbar).not.toHaveAttribute("inert")
-    expect(screen.getByTitle("Close selection toolbar")).toBeEnabled()
+    // The selection left the viewport: the popup fades instead of closing, so
+    // the request keeps running and nothing is lost.
+    expect(toolbar).toHaveClass("pointer-events-none", "opacity-0")
     expect(toolbar.style.left).toBe("200px")
-    expect(toolbar.style.top).toBe("25px")
+    expect(toolbar.style.top).toBe("8px")
     expect(screen.getByTestId("selection-session")).toHaveTextContent(MOCK_SELECTED_TEXT)
 
     selectionRects = [createRect({ left: 300, top: 300, width: 100, height: 100 })]
@@ -1693,10 +1693,10 @@ describe("selectionToolbar - positioning logic", () => {
     expect(screen.getByTestId("selection-session")).toHaveTextContent(MOCK_SELECTED_TEXT)
   })
 
-  it("should pin a diagonally offscreen selection to the bottom-right corner", async () => {
+  it("fades a diagonally offscreen selection out, still clamped to the bottom-right corner", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <SelectionSessionProbe />
         <div data-testid="test-element">Test content</div>
       </div>,
@@ -1714,17 +1714,16 @@ describe("selectionToolbar - positioning logic", () => {
       callbacks.forEach((callback) => callback(0))
     })
 
-    expect(toolbar).toHaveClass("pointer-events-auto", "opacity-100")
-    expect(toolbar).not.toHaveAttribute("inert")
-    expect(toolbar.style.left).toBe("975px")
-    expect(toolbar.style.top).toBe("725px")
+    expect(toolbar).toHaveClass("pointer-events-none", "opacity-0")
+    expect(toolbar.style.left).toBe("992px")
+    expect(toolbar.style.top).toBe("742px")
     expect(screen.getByTestId("selection-session")).toHaveTextContent(MOCK_SELECTED_TEXT)
   })
 
   it("should still hide and clear a selection session when its range becomes invalid", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <SelectionSessionProbe />
         <div data-testid="test-element">Test content</div>
       </div>,
@@ -1759,7 +1758,7 @@ describe("selectionToolbar - positioning logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1777,8 +1776,8 @@ describe("selectionToolbar - positioning logic", () => {
       callbacks.forEach((callback) => callback(0))
     })
 
-    expect(toolbar.style.left).toBe("635px")
-    expect(toolbar.style.top).toBe("525px")
+    expect(toolbar.style.left).toBe("652px")
+    expect(toolbar.style.top).toBe("542px")
   })
 
   it("should re-clamp when ResizeObserver reports a toolbar size change", async () => {
@@ -1797,7 +1796,7 @@ describe("selectionToolbar - positioning logic", () => {
     })
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )
@@ -1813,14 +1812,14 @@ describe("selectionToolbar - positioning logic", () => {
       callbacks.forEach((callback) => callback(0))
     })
 
-    expect(toolbar.style.left).toBe("875px")
-    expect(toolbar.style.top).toBe("675px")
+    expect(toolbar.style.left).toBe("892px")
+    expect(toolbar.style.top).toBe("692px")
   })
 
   it("should maintain toolbar visibility when window is resized", async () => {
     render(
       <div>
-        <SelectionToolbar />
+        <ToolbarUnderTest />
         <div data-testid="test-element">Test content</div>
       </div>,
     )

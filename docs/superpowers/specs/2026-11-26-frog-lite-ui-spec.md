@@ -516,6 +516,8 @@
 grep -rE "text-(xs|sm|base|lg|xl|2xl)\b" src --include="*.tsx" | grep -v preview | wc -l
 
 # 门 2 圆角已收敛（应为 0；玻璃 pill 与 preview 除外）
+# 注意：下面的排除是靠「输出里带路径」匹配的，别给这几条加 -h —— 加了路径消失，
+# preview 里的命中会被算进来（实测会从 0 变成 4）。
 grep -rE "rounded-(sm|md|xl|2xl|3xl|4xl|\[)" src --include="*.tsx" | grep -vE "preview|subtitles.content|--rf-glass-radius-pill" | wc -l
 
 # 门 3 主题中性裸色已收回语义层（应为 0；M1 树基线 51 → 六步分支 45）

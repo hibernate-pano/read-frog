@@ -19,6 +19,7 @@ import { DEFAULT_BATCH_CONFIG } from "@/utils/constants/translate"
 import { createLogger } from "@/utils/logging/logger"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
+import { takeBatch } from "@/utils/subtitles/processor/group-batch"
 import { translateSubtitleGroup } from "@/utils/subtitles/processor/group-translator"
 import {
   getSubtitlesPassLimits,
@@ -41,24 +42,6 @@ export interface TranslationCoordinatorOptions {
 
 function fragmentIdentity(fragment: Pick<SubtitlesFragment, "end" | "text">): string {
   return `${fragment.end}\0${fragment.text}`
-}
-
-/**
- * Leading cues that fit the limits; always at least one, so an oversized cue
- * still goes. The cut itself is deliberately unchanged (ADR-004): what M1
- * changed is what happens to a group once it is cut — one request for the whole
- * group instead of one per cue.
- */
-function takeBatch(pending: SubtitlesFragment[], limits: BatchQueueConfig): SubtitlesFragment[] {
-  const batch: SubtitlesFragment[] = []
-  let characters = 0
-  for (const fragment of pending) {
-    if (batch.length >= limits.maxItemsPerBatch) break
-    if (batch.length > 0 && characters + fragment.text.length > limits.maxCharactersPerBatch) break
-    batch.push(fragment)
-    characters += fragment.text.length
-  }
-  return batch
 }
 
 /**

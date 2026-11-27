@@ -2,7 +2,7 @@ import type { TranslatePromptResult } from "./translate"
 import type { SubtitlePromptContext } from "@/types/content"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import { appendGlossaryToSystemPrompt } from "@/utils/glossary/prompt"
-import { resolvePromptReplacementValue } from "./translate"
+import { resolvePromptReplacementValue } from "./replacement-value"
 
 /**
  * Bumped whenever the wording below changes in a way that changes the answer.

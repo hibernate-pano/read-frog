@@ -29,6 +29,7 @@ import {
   WEB_SUMMARY,
   WEB_TITLE,
 } from "../constants/prompt"
+import { resolvePromptReplacementValue } from "./replacement-value"
 
 const HTML_ATTRIBUTE_MARKER_SYSTEM_PROMPT = `## Protected HTML Marker Rules
 These mandatory rules override any conflicting instructions above:
@@ -61,12 +62,10 @@ export interface TranslatePromptResult {
   prompt: string
 }
 
-export function resolvePromptReplacementValue(
-  value: string | null | undefined,
-  fallback: string,
-): string {
-  return typeof value === "string" && value.trim() !== "" ? value : fallback
-}
+// The function itself lives in `./replacement-value` so that the subtitle
+// prompt path can be loaded without the browser storage this module imports.
+// It is re-exported here so every existing caller keeps working unchanged.
+export { resolvePromptReplacementValue }
 
 export function getTranslatePromptFromConfig(
   translateConfig: Pick<Config["pageTranslation"], "customPromptsConfig">,

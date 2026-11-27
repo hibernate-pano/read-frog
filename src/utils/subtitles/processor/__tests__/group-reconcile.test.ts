@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { extractSubtitleGroupEntries, reconcileSubtitleGroupItems } from "../group-reconcile"
+import {
+  extractSubtitleGroupEntries,
+  isEmptyTranslation,
+  reconcileSubtitleGroupItems,
+} from "../group-reconcile"
 
 const REQUESTED = new Set([1, 2, 3, 4, 5, 6])
 
@@ -18,6 +22,25 @@ describe("extractSubtitleGroupEntries", () => {
     expect(extractSubtitleGroupEntries(undefined)).toEqual([])
     expect(extractSubtitleGroupEntries("not json")).toEqual([])
     expect(extractSubtitleGroupEntries({ translations: "nope" })).toEqual([])
+  })
+})
+
+describe("isEmptyTranslation", () => {
+  it("calls a blank answer empty and anything with a visible character not", () => {
+    expect(isEmptyTranslation("")).toBe(true)
+    expect(isEmptyTranslation(" ")).toBe(true)
+    expect(isEmptyTranslation("\n\t\r ")).toBe(true)
+    // Anything the reader could see counts, including one character that is
+    // not a space — a line of punctuation is still a translation.
+    expect(isEmptyTranslation("…")).toBe(false)
+    expect(isEmptyTranslation(" a ")).toBe(false)
+    expect(isEmptyTranslation("0")).toBe(false)
+  })
+
+  it("treats a value that is not text at all as empty", () => {
+    expect(isEmptyTranslation(undefined)).toBe(true)
+    expect(isEmptyTranslation(null)).toBe(true)
+    expect(isEmptyTranslation(42)).toBe(true)
   })
 })
 
@@ -109,6 +132,101 @@ describe("reconcileSubtitleGroupItems", () => {
     expect(result.fresh).toEqual([{ id: 1, text: "one" }])
     expect(result.invalid).toHaveLength(5)
     expect(result.missing).toEqual([2, 3, 4, 5, 6])
+  })
+
+  it("treats an answer with no text in it as missing, not as a translation", () => {
+    // The failure this guards: a model answers `{"id":2,"text":""}` for cue 2.
+    // Counted as an answer, cue 2 would render as a blank line and never be
+    // asked for again — the reader loses that line with no trace of why.
+    const result = reconcileSubtitleGroupItems(
+      [
+        { id: 1, text: "one" },
+        { id: 2, text: "" },
+      ],
+      REQUESTED,
+    )
+
+    expect(result.fresh).toEqual([{ id: 1, text: "one" }])
+    expect(result.missing).toEqual([2, 3, 4, 5, 6])
+    // Not silently dropped: the entry itself is reported so it can be seen.
+    expect(result.invalid).toEqual([{ id: 2, text: "" }])
+  })
+
+  it("treats an answer that is only spaces as missing too", () => {
+    const result = reconcileSubtitleGroupItems(
+      [
+        { id: 1, text: "  " },
+        { id: 2, text: "\n\t " },
+      ],
+      new Set([1, 2]),
+    )
+
+    expect(result.fresh).toEqual([])
+    expect(result.missing).toEqual([1, 2])
+    expect(result.invalid).toEqual([
+      { id: 1, text: "  " },
+      { id: 2, text: "\n\t " },
+    ])
+  })
+
+  it("keeps an empty answer from taking back an id that already came back good", () => {
+    // The growing text is parsed again on every chunk. A second, blank entry
+    // for an id that already settled must not unsettle it: the good answer is
+    // already rendered.
+    const requested = new Set([1, 2])
+    const first = reconcileSubtitleGroupItems([{ id: 1, text: "one" }], requested)
+    expect(first.fresh).toEqual([{ id: 1, text: "one" }])
+
+    const second = reconcileSubtitleGroupItems(
+      [
+        { id: 1, text: "one" },
+        { id: 1, text: "" },
+        { id: 2, text: "two" },
+      ],
+      requested,
+      first.fresh,
+    )
+
+    expect(second.fresh).toEqual([{ id: 2, text: "two" }])
+    expect(second.missing).toEqual([])
+  })
+
+  it("settles an id as soon as its answer has text, however many blank ones came first", () => {
+    // What streaming actually looks like when a model is slow to fill a line:
+    // the id stays open through the blank parses and settles once, with text.
+    const requested = new Set([1, 2, 3])
+    const settled: { id: number; text: string }[] = []
+    const settledSizes: number[] = []
+    const missingSizes: number[] = []
+
+    const parses = [
+      [{ id: 1, text: "" }],
+      [
+        { id: 1, text: "one" },
+        { id: 2, text: "   " },
+      ],
+      [
+        { id: 1, text: "one" },
+        { id: 2, text: "two" },
+        { id: 3, text: "three" },
+      ],
+    ]
+
+    for (const received of parses) {
+      const { fresh, missing } = reconcileSubtitleGroupItems(received, requested, settled)
+      settled.push(...fresh)
+      settledSizes.push(settled.length)
+      missingSizes.push(missing.length)
+    }
+
+    // Settled only grows, missing only shrinks, and nothing blank got through.
+    expect(settledSizes).toEqual([0, 1, 3])
+    expect(missingSizes).toEqual([3, 2, 0])
+    expect(settled).toEqual([
+      { id: 1, text: "one" },
+      { id: 2, text: "two" },
+      { id: 3, text: "three" },
+    ])
   })
 
   it("accepts a quoted id, as some endpoints send them", () => {

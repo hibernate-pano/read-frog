@@ -47,7 +47,10 @@ async function parseLeniently(raw: string): Promise<unknown> {
   } catch {
     // Mid-stream the array is cut off; that is the normal case, not a failure.
     try {
-      return await parsePartialJson(cleaned)
+      // `parsePartialJson` answers `{ value, state }`, not the value: passing
+      // the wrapper on would leave every mid-stream parse looking like an
+      // empty answer, and each line would wait for the whole group to finish.
+      return (await parsePartialJson(cleaned)).value
     } catch {
       return undefined
     }

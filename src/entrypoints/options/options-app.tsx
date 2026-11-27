@@ -8,6 +8,8 @@ import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-noti
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
+import { fetchProviderModels } from "@/utils/providers/model-list"
 
 const t = i18n.t as unknown as (key: string) => string
 
@@ -333,6 +335,66 @@ function ProviderRow({
   provider: LLMProviderConfig
   onChange: (provider: LLMProviderConfig) => void
 }) {
+  const modelValue = provider.model.isCustomModel
+    ? (provider.model.customModel ?? "")
+    : provider.model.model
+  const [models, setModels] = React.useState<string[] | null>(null)
+  const [modelsError, setModelsError] = React.useState("")
+  const [isLoadingModels, setIsLoadingModels] = React.useState(false)
+  const [test, setTest] = React.useState<{
+    status: "idle" | "testing" | "ok" | "error"
+    message?: string
+  }>({ status: "idle" })
+
+  // The model list is a convenience, never a gate: a failed fetch leaves the
+  // text field exactly as it was, and the model stays saveable by hand.
+  const loadModels = async () => {
+    setIsLoadingModels(true)
+    setModelsError("")
+    try {
+      const list = await fetchProviderModels(provider)
+      setModels(list)
+      if (list.length === 0) {
+        setModelsError(t("optionsPage.providers.modelsEmpty"))
+      }
+    } catch (error) {
+      setModels(null)
+      setModelsError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setIsLoadingModels(false)
+    }
+  }
+
+  const testProvider = async () => {
+    setTest({ status: "testing" })
+    try {
+      const response = await sendMessage("backgroundGenerateText", {
+        providerRef: { kind: "local", config: provider },
+        instructions: "Reply with the single word: ok",
+        prompt: "ping",
+        maxRetries: 0,
+      })
+      setTest(
+        response.text.trim()
+          ? { status: "ok" }
+          : { status: "error", message: t("optionsPage.providers.testEmpty") },
+      )
+    } catch (error) {
+      setTest({
+        status: "error",
+        message: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+
+  const routingGroupModels = models?.filter((id) => id.startsWith("auto/")) ?? []
+  const otherModels = models?.filter((id) => !id.startsWith("auto/")) ?? []
+  const chooseModel = (model: string) =>
+    onChange({
+      ...provider,
+      model: { ...provider.model, isCustomModel: true, customModel: model },
+    })
+
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-center justify-between">
@@ -360,23 +422,88 @@ function ProviderRow({
         />
       </Row>
       <Row label={t("optionsPage.providers.model")}>
-        <input
-          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
-          value={
-            provider.model.isCustomModel ? (provider.model.customModel ?? "") : provider.model.model
-          }
-          onChange={(event) =>
-            onChange({
-              ...provider,
-              model: {
-                ...provider.model,
-                isCustomModel: true,
-                customModel: event.target.value,
-              },
-            })
-          }
-        />
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <input
+              className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
+              value={modelValue}
+              onChange={(event) => chooseModel(event.target.value)}
+            />
+            {provider.provider === "openai-compatible" && (
+              <button
+                type="button"
+                className="rounded-lg border px-2 py-1 text-caption disabled:opacity-50"
+                disabled={!provider.baseURL || isLoadingModels}
+                onClick={() => void loadModels()}
+              >
+                {isLoadingModels
+                  ? t("optionsPage.providers.loadingModels")
+                  : t("optionsPage.providers.loadModels")}
+              </button>
+            )}
+          </div>
+          {models && models.length > 0 && (
+            <select
+              className="max-w-72 rounded-lg border bg-background px-2 py-1 text-body"
+              value={models.includes(modelValue) ? modelValue : ""}
+              onChange={(event) => chooseModel(event.target.value)}
+            >
+              <option value="" disabled>
+                {t("optionsPage.providers.pickModel")}
+              </option>
+              {routingGroupModels.length > 0 && (
+                <optgroup label={t("optionsPage.providers.routingGroups")}>
+                  {routingGroupModels.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {otherModels.length > 0 && (
+                <optgroup label={t("optionsPage.providers.models")}>
+                  {otherModels.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          )}
+          {modelsError && (
+            <p
+              className="max-w-72 text-caption break-words whitespace-pre-wrap text-destructive"
+              title={modelsError}
+            >
+              {modelsError}
+            </p>
+          )}
+        </div>
       </Row>
+      <div className="flex flex-col items-end gap-1">
+        <button
+          type="button"
+          className="rounded-lg border px-2 py-1 text-caption disabled:opacity-50"
+          disabled={test.status === "testing"}
+          onClick={() => void testProvider()}
+        >
+          {test.status === "testing"
+            ? t("optionsPage.providers.testing")
+            : t("optionsPage.providers.test")}
+        </button>
+        {test.status === "ok" && (
+          <span className="text-caption text-emerald-600">{t("optionsPage.providers.testOk")}</span>
+        )}
+        {test.status === "error" && (
+          <p
+            className="max-w-72 text-caption break-words whitespace-pre-wrap text-destructive"
+            title={test.message}
+          >
+            {test.message}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

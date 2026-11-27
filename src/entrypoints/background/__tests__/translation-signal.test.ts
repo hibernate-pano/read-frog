@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { browser, storage } from "#imports"
-import { CONFIG_STORAGE_KEY, DEFAULT_DETECTED_CODE } from "@/utils/constants/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG, DEFAULT_DETECTED_CODE } from "@/utils/constants/config"
 import { getDetectedCodeStateKey, getTranslationStateKey } from "@/utils/constants/storage-keys"
 import { captureLogs, logRecord } from "@/utils/logging/testing"
 
@@ -445,6 +445,48 @@ describe("translationMessage", () => {
 
     expect(storageGetItemMock).not.toHaveBeenCalled()
     expect(storageRemoveItemMock).not.toHaveBeenCalled()
+  })
+
+  describe("auto-translation config read", () => {
+    function mockStoredConfig(config: unknown) {
+      storageGetItemMock.mockImplementation(async (key: string) => {
+        if (key === `local:${CONFIG_STORAGE_KEY}`) return config
+        return undefined
+      })
+    }
+
+    it("uses the recovered config instead of an unreadable stored document", async () => {
+      await setupSubject()
+      shouldEnableAutoTranslationMock.mockResolvedValue(true)
+      mockStoredConfig({
+        ...structuredClone(DEFAULT_CONFIG),
+        contextMenu: { enabled: "sometimes" },
+      })
+
+      await getHandler("reportDetectedPageLanguage")({
+        data: { detectedCodeOrUnd: "en", url: "https://example.com/articles/2" },
+        sender: { tab: { id: 42 }, frameId: 0 },
+      })
+
+      // contextMenu is the section that does not parse; the decision is made
+      // from its default, not from the unreadable bytes on disk.
+      expect(shouldEnableAutoTranslationMock).toHaveBeenCalledWith(
+        "https://example.com/articles/2",
+        "en",
+        expect.objectContaining({ contextMenu: DEFAULT_CONFIG.contextMenu }),
+      )
+    })
+
+    it("does not auto-translate when no config is stored", async () => {
+      await setupSubject()
+
+      await getHandler("reportDetectedPageLanguage")({
+        data: { detectedCodeOrUnd: "en", url: "https://example.com/articles/2" },
+        sender: { tab: { id: 42 }, frameId: 0 },
+      })
+
+      expect(shouldEnableAutoTranslationMock).not.toHaveBeenCalled()
+    })
   })
 
   describe("user-disable suppression (#2011)", () => {

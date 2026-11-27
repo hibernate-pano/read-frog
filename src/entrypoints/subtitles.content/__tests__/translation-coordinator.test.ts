@@ -55,12 +55,24 @@ function cues(count: number): SubtitlesFragment[] {
   }))
 }
 
-async function storeConfig(batchLimits?: {
-  maxItemsPerBatch: number
-  maxCharactersPerBatch: number
-}) {
+/**
+ * The config the coordinator loads. The default provider carries the key a real
+ * install needs before subtitles may call a remote endpoint; the key-guard tests
+ * override it.
+ */
+async function storeConfig(
+  batchLimits?: {
+    maxItemsPerBatch: number
+    maxCharactersPerBatch: number
+  },
+  providerOverrides: { apiKey?: string; baseURL?: string } = { apiKey: "sk-test" },
+) {
+  const providerId = DEFAULT_CONFIG.videoSubtitles.providerId
   await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
     ...DEFAULT_CONFIG,
+    providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+      provider.id === providerId ? { ...provider, ...providerOverrides } : provider,
+    ),
     ...(batchLimits && {
       videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, batchQueueConfig: batchLimits },
     }),
@@ -372,6 +384,60 @@ describe("translation coordinator groups", () => {
     expect((coordinator as any).translatedStarts.has(0)).toBe(false)
     // Old baseline identity must not stick around as if still valid.
     expect((coordinator as any).knownIdentities.get(0)).not.toBe("2000\0hello world")
+  })
+})
+
+describe("translation coordinator provider key guard", () => {
+  beforeEach(async () => {
+    await storeConfig({ maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 })
+  })
+
+  it("sends nothing and asks for a key once when the provider has none", async () => {
+    await storeConfig(
+      { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
+      { apiKey: "", baseURL: "https://api.deepseek.com/v1" },
+    )
+    const spy = await stubGroupTranslator()
+    const video = createVideo()
+    const { coordinator, onStateChange } = createCoordinator(() => cues(4), video)
+
+    coordinator.start()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // Further playback must not retry it per cue or per pass.
+    for (let seconds = 1; seconds <= 3; seconds++) {
+      video.currentTime = seconds
+      coordinator.requestTick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+
+    expect(spy).not.toHaveBeenCalled()
+    // One prompt, in the page path's own words, and it stays up.
+    expect(onStateChange.mock.calls.filter(([state]) => state === "error")).toEqual([
+      ["error", { message: "noAPIKeyConfig.warning", persistent: true }],
+    ])
+    coordinator.stop()
+  })
+
+  it("sends normally when the provider has a key", async () => {
+    const spy = await stubGroupTranslator()
+    const { coordinator } = createCoordinator(() => cues(2), createVideo())
+
+    coordinator.start()
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
+    coordinator.stop()
+  })
+
+  it("still sends to a loopback endpoint without a key", async () => {
+    await storeConfig(
+      { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
+      { apiKey: "", baseURL: "http://127.0.0.1:3425/v1" },
+    )
+    const spy = await stubGroupTranslator()
+    const { coordinator } = createCoordinator(() => cues(2), createVideo())
+
+    coordinator.start()
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
+    coordinator.stop()
   })
 })
 

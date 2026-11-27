@@ -158,10 +158,18 @@ export async function clearConfigRecoveryNotice(): Promise<void> {
  * The bytes the notice's download button offers: the backup taken before a write
  * replaced the document, or — when recovery has not written anything — the
  * untouched stored document itself.
+ *
+ * The stored notice wins over the one the caller holds: a panel can keep a
+ * notice it read before a write path replaced the document and recorded a
+ * backup, and downloading the live document in that state would hand the reader
+ * the replacement instead of the original. When the stored notice is gone, the
+ * caller's copy is the only remaining knowledge of its backup.
  */
 export async function readConfigRecoverySource(notice: ConfigRecoveryNotice): Promise<unknown> {
-  if (notice.backupKey) {
-    const backup = await readConfigBackup(notice.backupKey)
+  const fresh = await readConfigRecoveryNotice()
+  const effective = fresh ?? notice
+  if (effective.backupKey) {
+    const backup = await readConfigBackup(effective.backupKey)
     return backup?.config ?? null
   }
   return storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`)

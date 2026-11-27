@@ -3,6 +3,8 @@ import { franc } from "franc"
 import { data as francData } from "franc/data.js"
 import { expressions as francScripts } from "franc/expressions.js"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { captureLogs, logRecord } from "@/utils/logging/testing"
 
 vi.mock("franc", () => ({
   franc: vi.fn<(...args: any[]) => any>(),
@@ -159,6 +161,36 @@ describe("detectLanguageWithSource", () => {
 
       expect(sendMessageMock).not.toHaveBeenCalled()
       expect(toastAddMock).not.toHaveBeenCalled()
+    })
+
+    it("falls back to franc, without an LLM call, when the configured provider is disabled", async () => {
+      const logs = captureLogs()
+      const configuredId = DEFAULT_CONFIG.providersConfig[0]!.id
+      getLocalConfigMock.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        languageDetection: { mode: "llm", providerId: configuredId },
+        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+          provider.id === configuredId
+            ? { ...provider, enabled: false }
+            : { ...provider, enabled: true },
+        ),
+      })
+      mockFranc.mockReturnValue("eng")
+
+      await expect(
+        detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true }),
+      ).resolves.toEqual({ code: "en", source: "franc" })
+
+      // A disabled provider is a legal state, not a failure: no request, no
+      // toast, and one log line saying which state it was.
+      expect(sendMessageMock).not.toHaveBeenCalled()
+      expect(toastAddMock).not.toHaveBeenCalled()
+      expect(logs).toContainEqual(
+        logRecord("info", "Provider cannot run language detection", {
+          providerId: configuredId,
+          reason: "disabled",
+        }),
+      )
     })
   })
 })

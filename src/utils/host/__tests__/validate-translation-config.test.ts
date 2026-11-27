@@ -66,6 +66,28 @@ describe("validateTranslationConfigAndToast", () => {
     })
   })
 
+  it("reports a disabled provider as disabled and asks to enable it", () => {
+    const providerId = DEFAULT_CONFIG.pageTranslation.providerId
+    const config: ValidationConfig = {
+      providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+        provider.id === providerId
+          ? { ...provider, enabled: false }
+          : { ...provider, enabled: true, apiKey: API_KEY },
+      ),
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId },
+      language: DEFAULT_CONFIG.language,
+    }
+
+    // Its id is still stored, so the fix is to switch it back on — a different
+    // message from "no provider is configured".
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenCalledWith({
+      type: "error",
+      title: "translation.providerDisabled",
+    })
+  })
+
   it("stays quiet when the provider resolves and has a key", () => {
     const config = configWith(DEFAULT_CONFIG.pageTranslation.providerId, API_KEY)
 

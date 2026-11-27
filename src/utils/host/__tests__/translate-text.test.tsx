@@ -333,6 +333,25 @@ describe("translate-text", () => {
         expect(mockSendMessage).toHaveBeenCalled()
       })
     })
+
+    it("sends no request when the configured provider is disabled, even if another is enabled", async () => {
+      const configuredId = DEFAULT_CONFIG.pageTranslation.providerId
+      mockGetConfigFromStorage.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+          provider.id === configuredId
+            ? { ...provider, enabled: false }
+            : { ...provider, enabled: true, apiKey: "test-key" },
+        ),
+      })
+
+      await expect(translateTextForPage("test text")).rejects.toThrow(new RegExp(configuredId))
+
+      // The gate runs before the page context and before the queue: nothing
+      // goes out, and no other provider is borrowed.
+      expect(mockSendMessage).not.toHaveBeenCalled()
+      expect(mockGetOrCreateWebPageContext).not.toHaveBeenCalled()
+    })
   })
 
   describe("translateTextForPageTitle", () => {
@@ -517,6 +536,24 @@ describe("translate-text", () => {
         "enqueueTranslateRequest",
         expect.objectContaining({ webSummary: undefined }),
       )
+    })
+
+    it("refuses a disabled provider before sending anything", async () => {
+      const configuredId = DEFAULT_CONFIG.inputTranslation.providerId
+      mockGetConfigFromStorage.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+          provider.id === configuredId
+            ? { ...provider, enabled: false }
+            : { ...provider, enabled: true, apiKey: "sk-test" },
+        ),
+      })
+
+      await expect(translateTextForInput("hello", "en", "zh-Hans")).rejects.toThrow(
+        new RegExp(configuredId),
+      )
+
+      expect(mockSendMessage).not.toHaveBeenCalled()
     })
   })
 })

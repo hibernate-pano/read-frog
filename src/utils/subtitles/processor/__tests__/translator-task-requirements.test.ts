@@ -76,6 +76,34 @@ describe("subtitles task requirements", () => {
     })
   })
 
+  it("reports a disabled provider as none instead of borrowing another enabled one", async () => {
+    const { resolveSubtitlesProvider } = await import("../translator")
+    const config = {
+      ...configWithProvider(PROVIDER),
+      providersConfig: [
+        { ...PROVIDER, enabled: false },
+        { ...DEFAULT_PROVIDER_CONFIG.anthropic, enabled: true },
+      ],
+      videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, providerId: PROVIDER.id },
+    } as never
+
+    // Switching the provider off keeps the reference, but subtitles cannot run
+    // on it — and the enabled provider next to it is not a substitute.
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "none",
+    })
+  })
+
+  it("keeps resolving the configured provider while it is enabled", async () => {
+    const { resolveSubtitlesProvider } = await import("../translator")
+    const config = configWithProvider(PROVIDER) as never
+
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "ok",
+      ref: { kind: "local", config: PROVIDER },
+    })
+  })
+
   it("uses a passed-through session ref for the summary instead of re-resolving", async () => {
     const { fetchSubtitlesSummary } = await import("../translator")
     const config = {

@@ -21,6 +21,41 @@ export interface LocalProviderRef<T extends ProviderConfig = ProviderConfig> {
  */
 export type ResolvedProviderRef<T extends ProviderConfig = ProviderConfig> = LocalProviderRef<T>
 
+/**
+ * Whether a configured provider may serve anything right now: the user has it
+ * switched on, and it is a kind this build can talk to. Both resolvers decide
+ * through this, so "usable" cannot drift between them.
+ */
+export function isProviderResolvable(providerConfig: ProviderConfig): boolean {
+  return providerConfig.enabled && isLLMProviderConfig(providerConfig)
+}
+
+export type ProviderUnavailableReason = "missing" | "disabled" | "incompatible"
+
+/**
+ * Why a stored provider id resolves to nothing, or null when it resolves.
+ *
+ * "disabled" is its own answer rather than a kind of missing: the provider is
+ * still there and its references are intact, so the fix is to switch it back
+ * on, not to configure a new one.
+ */
+export function getProviderUnavailableReason(
+  providersConfig: ProvidersConfig,
+  providerId: string,
+): ProviderUnavailableReason | null {
+  const providerConfig = providersConfig.find((provider) => provider.id === providerId)
+  if (!providerConfig) {
+    return "missing"
+  }
+  if (!providerConfig.enabled) {
+    return "disabled"
+  }
+  if (!isLLMProviderConfig(providerConfig)) {
+    return "incompatible"
+  }
+  return null
+}
+
 const LOCAL_PROVIDER_CAPABILITY_PREDICATES = {
   pageTranslation: isTranslateProviderConfig,
   videoSubtitles: isTranslateProviderConfig,
@@ -110,7 +145,9 @@ export function getSelectableProvidersForCapability(
 
 /**
  * Resolution never depends on a model list: a stored id resolves to the
- * provider the user configured, or to nothing.
+ * provider the user configured and has enabled, or to nothing. A provider the
+ * user switched off is not a candidate — its references stay stored, but no
+ * request may go out through it (see ADR-005).
  */
 export function resolveProviderRefForCapability<C extends ProviderCapability>(
   capability: C,
@@ -118,7 +155,7 @@ export function resolveProviderRefForCapability<C extends ProviderCapability>(
   providerId: string,
 ): ProviderRefForCapability<C> | null {
   const providerConfig = providersConfig.find((provider) => provider.id === providerId)
-  if (!providerConfig) {
+  if (!providerConfig || !isProviderResolvable(providerConfig)) {
     return null
   }
   if (!isLocalProviderConfigCompatibleWithCapability(capability, providerConfig)) {

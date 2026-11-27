@@ -1,3 +1,4 @@
+import type { ConfigRecoveryNotice } from "../recovery"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MAX_BACKUPS_COUNT } from "@/utils/constants/backup"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -93,6 +94,45 @@ describe("config recovery notice", () => {
     const notice = await writeConfigRecoveryNotice({ resetSections: [], backupKey: null })
 
     await expect(readConfigRecoverySource(notice)).resolves.toEqual(stored)
+  })
+
+  it("downloads the backup recorded on disk even when the panel holds a stale notice", async () => {
+    const original = { original: true }
+    const backup = await createConfigBackup(original, SAVED_AT)
+    // The write path replaced the document and recorded the backup after the
+    // panel had already read its notice without one.
+    memory.set("local:config", { replaced: true })
+    await writeConfigRecoveryNotice({ resetSections: ["contextMenu"], backupKey: backup.key })
+    const staleNotice: ConfigRecoveryNotice = {
+      recoveredAt: 0,
+      resetSections: ["contextMenu"],
+      backupKey: null,
+    }
+
+    await expect(readConfigRecoverySource(staleNotice)).resolves.toEqual(original)
+  })
+
+  it("follows the panel's notice when the stored one is gone", async () => {
+    const original = { original: true }
+    const backup = await createConfigBackup(original, SAVED_AT)
+    const staleNotice: ConfigRecoveryNotice = {
+      recoveredAt: 0,
+      resetSections: [],
+      backupKey: backup.key,
+    }
+
+    // No notice on disk: the panel's own copy is the only knowledge of the backup.
+    await expect(readConfigRecoverySource(staleNotice)).resolves.toEqual(original)
+  })
+
+  it("returns null when the notice names a backup that no longer exists", async () => {
+    const staleNotice: ConfigRecoveryNotice = {
+      recoveredAt: 0,
+      resetSections: [],
+      backupKey: "local:config.backup.404",
+    }
+
+    await expect(readConfigRecoverySource(staleNotice)).resolves.toBeNull()
   })
 
   it("clears the notice when the reader dismisses it", async () => {

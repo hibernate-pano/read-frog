@@ -176,14 +176,28 @@ export function getSelectionDirection(startX: number, startY: number, endX: numb
 }
 
 /**
+ * How much room the toolbar has on each side of the anchor. The toolbar opens
+ * CURSOR_CLEARANCE past the cursor, so that is where the room starts.
+ */
+function getVerticalRoom(anchor: ViewportPoint, viewport: ViewportRect) {
+  return {
+    above: anchor.y - CURSOR_CLEARANCE - viewport.top,
+    below: viewport.bottom - (anchor.y + CURSOR_CLEARANCE),
+  }
+}
+
+/**
  * Where the toolbar's top left corner goes. Horizontally it always starts at the
  * cursor, on the side the drag went. Vertically, "followDirection" opens it past
  * the cursor in the direction the drag went: below for a drag downward or along
- * one line, above for one upward. "above" and "below" pin it past that edge of
- * the selection (and the cursor); when that side has no room in the viewport it
- * moves past the other edge, and when neither edge leaves room (a selection
- * taller than the viewport) it opens by the cursor instead. Whatever is chosen
- * is kept inside the viewport.
+ * one line, above for one upward. When the toolbar is taller than the room on
+ * that side, it opens on the other side of the cursor — the side with more
+ * room — instead of being pulled back into the viewport over the selection it
+ * belongs to. "above" and "below" pin it past that edge of the selection (and
+ * the cursor); when that side has no room in the viewport it moves past the
+ * other edge, and when neither edge leaves room (a selection taller than the
+ * viewport) it opens by the cursor instead. Whatever is chosen is kept inside
+ * the viewport.
  */
 export function getToolbarViewportPosition(
   direction: SelectionDirection,
@@ -231,7 +245,26 @@ export function getToolbarViewportPosition(
       candidates.find((candidate) => candidate >= minTop && candidate <= maxTop) ??
       topByCursor[placement]
   } else {
-    top = isUpward ? topByCursor.above : topByCursor.below
+    // The drag's direction picks the side. A card is far taller than the
+    // trigger, so the side the drag chose often has no room for it: the
+    // toolbar then opens on the other side of the cursor, where there is
+    // room, rather than being pulled back into the viewport over the
+    // selection it belongs to.
+    const preferred = isUpward ? "above" : "below"
+    const other = preferred === "above" ? "below" : "above"
+    const room = getVerticalRoom(anchor, viewport)
+    const fits = (candidate: number) => candidate >= minTop && candidate <= maxTop
+
+    if (fits(topByCursor[preferred])) {
+      top = topByCursor[preferred]
+    } else if (fits(topByCursor[other])) {
+      // The side that fits is by definition the roomier one: the side that
+      // does not fit has less room than the toolbar needs.
+      top = topByCursor[other]
+    } else {
+      // Neither side has room: the roomier one, then the viewport clamp.
+      top = topByCursor[room[other] > room[preferred] ? other : preferred]
+    }
   }
 
   return {

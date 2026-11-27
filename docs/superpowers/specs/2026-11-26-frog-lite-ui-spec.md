@@ -515,10 +515,14 @@
 # 门 1 字号已收敛（应为 0）
 grep -rE "text-(xs|sm|base|lg|xl|2xl)\b" src --include="*.tsx" | grep -v preview | wc -l
 
-# 门 2 圆角已收敛（应为 0；玻璃 pill 与 preview 除外）
-# 注意：下面的排除是靠「输出里带路径」匹配的，别给这几条加 -h —— 加了路径消失，
-# preview 里的命中会被算进来（实测会从 0 变成 4）。
-grep -rE "rounded-(sm|md|xl|2xl|3xl|4xl|\[)" src --include="*.tsx" | grep -vE "preview|subtitles.content|--rf-glass-radius-pill" | wc -l
+# 门 2 圆角已收敛（目标 0；玻璃 pill/box/panel 与 preview 除外）
+# 六步分支（3541617d）现状 1：subtitles-sidebar/sidebar-shell.tsx:18 的 rounded-[20px]
+#   + bg-popover/90 + backdrop-blur-2xl 死模糊，不在任何玻璃规格内，无豁免资格，待修。
+# 排除必须由 grep 自己完成（文件选择 / 内容匹配），不能靠输出里的路径匹配 ——
+#   按路径排除时加个 -h 就静默失效（实测 0 变 4）。另：`--` 只能放在末尾那条 grep
+#   的 pattern 前（其 pattern 以 - 开头）；放在第一条 pattern 前会把后面的
+#   --include/--exclude 当文件名（ugrep 会警告并忽略）。
+grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' --exclude='*preview*' | grep -vE -- '--rf-glass-radius-(pill|box|panel)' | wc -l
 
 # 门 3 主题中性裸色已收回语义层（应为 0；M1 树基线 51 → 六步分支 45）
 grep -rhoE "\b(text|bg|border)-(neutral|slate|zinc|gray)-[0-9]+" src --include="*.tsx" | wc -l

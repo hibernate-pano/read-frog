@@ -87,6 +87,11 @@ function cues(...ids: number[]): SubtitleGroupItem[] {
   return ids.map((id) => ({ id, text: `line ${id}` }))
 }
 
+/** A cue with exact source text, for the blank-source cases. */
+function cueWithText(id: number, text: string): SubtitleGroupItem {
+  return { id, text }
+}
+
 /** Answers every cue with `t:<text>`, unless the plan says otherwise. */
 function answerEverything(): AnswerPlan {
   return (wanted) => ({ final: wanted.map((cue) => ({ id: cue.id, text: `t:${cue.text}` })) })
@@ -258,5 +263,64 @@ describe("translateSubtitleGroup", () => {
       { id: 2, text: "t:line 2" },
     ])
     expect(requests).toHaveLength(1)
+  })
+
+  it("sends no request at all when every cue in the group has blank source text", async () => {
+    // The VTT parser can produce cues with no text, and the coordinator does
+    // not filter them out. Sending one only invites a blank answer, which
+    // counts as missing and would keep the group asking again every few
+    // seconds for a line that can never translate.
+    const items = await translate([cueWithText(1, ""), cueWithText(2, "   ")])
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+    // Reported to the caller up front, so it settles them like any answer.
+    expect(rendered).toEqual([
+      { id: 1, text: "" },
+      { id: 2, text: "" },
+    ])
+    // The return contract: answered by the model plus the cues that needed no
+    // translation, in input order.
+    expect(items).toEqual([
+      { id: 1, text: "" },
+      { id: 2, text: "" },
+    ])
+  })
+
+  it("sends only the cues with text when blank and non-blank cues share a group", async () => {
+    const items = await translate([
+      cueWithText(1, ""),
+      cueWithText(2, "line 2"),
+      cueWithText(3, "   "),
+      cueWithText(4, "line 4"),
+    ])
+
+    // One request, and the blank cues are not in it.
+    expect(requests).toEqual([[cueWithText(2, "line 2"), cueWithText(4, "line 4")]])
+    // The whole group still comes back, in input order: a blank source cue is
+    // answered with its own emptiness.
+    expect(items).toEqual([
+      { id: 1, text: "" },
+      { id: 2, text: "t:line 2" },
+      { id: 3, text: "" },
+      { id: 4, text: "t:line 4" },
+    ])
+  })
+
+  it("never drags a blank-source cue into the re-ask", async () => {
+    installPlan((wanted, attempt) => ({
+      final: wanted
+        .filter((cue) => !(cue.id === 2 && attempt === 0))
+        .map((cue) => ({ id: cue.id, text: `t:${cue.text}` })),
+    }))
+
+    const items = await translate([cueWithText(1, ""), cueWithText(2, "line 2")])
+
+    // Both requests carry cue 2 only: the pre-filled blank cue is already
+    // answered, so it is not missing and cannot be re-sent.
+    expect(requests).toEqual([[cueWithText(2, "line 2")], [cueWithText(2, "line 2")]])
+    expect(items).toEqual([
+      { id: 1, text: "" },
+      { id: 2, text: "t:line 2" },
+    ])
   })
 })

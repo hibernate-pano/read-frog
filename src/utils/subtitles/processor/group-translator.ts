@@ -38,7 +38,8 @@ export interface TranslateSubtitleGroupInput {
   providerRef: SerializableProviderRef
   /**
    * Called as each item completes, before the group finishes, so the line can
-   * render while the rest of the group is still being written.
+   * render while the rest of the group is still being written. Blank-source
+   * cues are reported first, before any request goes out.
    */
   onItems?: (items: SubtitleGroupItem[]) => void
 }
@@ -46,6 +47,10 @@ export interface TranslateSubtitleGroupInput {
 /**
  * Translate one group of cues (design §4.3): one request, one streaming answer
  * keyed by cue id.
+ *
+ * A cue whose source text is blank needs no translation. It is pre-filled as
+ * answered with its own empty text, so it is never sent to the model and never
+ * counts as missing. A group of nothing but blank cues makes no request at all.
  *
  * The ids that come back are checked against the ids that went out. Anything
  * missing is asked for once more, on its own — a model that skipped a line does
@@ -58,6 +63,10 @@ export interface TranslateSubtitleGroupInput {
  * the point: a model answering the same cue with an empty line over and over
  * costs the user exactly two requests, never a loop. Do not turn this into a
  * retry loop — an unbounded one spends the user's quota on one stubborn cue.
+ *
+ * Returns what the model answered plus the cues that needed no translation
+ * (blank source), in input order. A cue still unanswered after the one re-ask
+ * is absent from the result, which is how the caller learns it failed.
  */
 export async function translateSubtitleGroup(
   input: TranslateSubtitleGroupInput,
@@ -65,8 +74,25 @@ export async function translateSubtitleGroup(
   ensureSubscribed()
 
   const { cues, videoContext, config, providerRef } = input
-  const requested = new Map(cues.map((cue) => [cue.id, cue]))
   const received = new Map<number, SubtitleGroupItem>()
+
+  // A blank source line has nothing to translate. Pre-fill it as answered with
+  // its own empty text: it is never sent to the model and never counts as
+  // missing, so it cannot trigger a re-ask. Reporting it through `onItems` is
+  // what settles it in the caller — a cue left out entirely would still look
+  // untranslated and be asked for again on the next pass.
+  const blankItems = cues
+    .filter((cue) => isEmptyTranslation(cue.text))
+    .map((cue) => ({ id: cue.id, text: "" }))
+  for (const item of blankItems) received.set(item.id, item)
+  if (blankItems.length > 0) input.onItems?.(blankItems)
+
+  // Only the cues with text go to the model.
+  const cuesToAsk = cues.filter((cue) => !isEmptyTranslation(cue.text))
+  // A group of nothing but blank cues has nothing to ask: no request at all.
+  if (cuesToAsk.length === 0) return cues.map((cue) => received.get(cue.id) ?? cue)
+
+  const requested = new Map(cuesToAsk.map((cue) => [cue.id, cue]))
 
   const collect = (items: readonly SubtitleGroupItem[]) => {
     const fresh = items.filter(
@@ -87,7 +113,7 @@ export async function translateSubtitleGroup(
   // Resolved once for the whole group, against the text the group is sent with:
   // the glossary is scoped to the page, which only this side knows, and a
   // per-id retry must not quietly drop the terms the first request carried.
-  const groupText = cues.map((cue) => cue.text).join("\n")
+  const groupText = cuesToAsk.map((cue) => cue.text).join("\n")
   const { terms: glossaryTerms, revision: glossaryRevision } = await resolveGlossaryTerms(
     groupText,
     config.glossary.enabled,
@@ -119,12 +145,12 @@ export async function translateSubtitleGroup(
     }
   }
 
-  await requestOnce(cues)
+  await requestOnce(cuesToAsk)
 
   // One re-ask, and only for the ids still unanswered (blank answers included).
   // Straight-line on purpose: no loop, no recursion, so this is the whole retry
   // budget however the model behaves.
-  const missing = cues.filter((cue) => !received.has(cue.id))
+  const missing = cuesToAsk.filter((cue) => !received.has(cue.id))
   if (missing.length > 0) {
     log.debug("A group came back short; asking for the missing ids", {
       missing: missing.map((cue) => cue.id),

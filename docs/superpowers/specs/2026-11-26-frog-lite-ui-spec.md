@@ -239,6 +239,9 @@
   1 0 0 / 58%
 ); /* 玻璃里的关闭态开关，对玻璃底 4:1（75% 底上需 ≥57.7%） */
 --rf-glass-control-fill: oklch(1 0 0 / 10%);
+--rf-glass-danger: oklch(
+  0.72 0.15 25
+); /* 选区浮层的错误图标；对实底 7.0:1。只在实底上用，75% 玻璃上不达标 */
 --rf-glass-radius-box: 14px; /* 字幕框 */
 --rf-glass-radius-panel: 18px; /* 设置面板 */
 --rf-glass-radius-pill: 999px; /* 翻译按钮 */
@@ -323,13 +326,18 @@
 | 底部       | 两枚按钮 28px：次「重置」+ 主「完成」（柠檬实底 + `#201A06` 文字）                                       |
 | **必须删** | `panel-shell.tsx` 里 `bg-popover` + `backdrop-blur-2xl` 的组合 —— 不透明底上做模糊是**死模糊**，白烧 GPU |
 
-### 2.6 选区浮层（工具层实底）
+### 2.6 选区翻译浮层（工具层实底）
 
 **不是玻璃。** 选区浮层落在任意页面上，背后背景不可预期；用 `backdrop-filter` 既保证不了对比度，也是白烧 GPU。
 
-容器 = `--rf-glass-fill-solid` 实底 + 1px `--rf-border` 描边 + 8px 圆角，高 32，内边距 0 12，图标 14 + 文字 13/500 `--rf-glass-foreground`。柠檬只做左侧 6px 圆点。**页面浮动按钮用同一套**——实底，不用 `backdrop-filter`。
+完整规格见 `docs/superpowers/specs/2026-11-27-selection-popup-spec.md`（M2，形态甲：选中 → 浮层 → 点翻译 → 译文）。本节的旧「32 高工具栏」描述已作废，摘要：
 
-**浮动按钮外侧的关闭/锁定/设置三个控件同规则**：`bg-[var(--rf-glass-fill-solid)] text-[var(--rf-glass-foreground)] rounded-full`。它们裸着浮在页面上时是 `text-neutral-300`，浅色页面上 1.4:1，等于看不见；**背景不可预期就不借背景**。配套改 `floating-button/__tests__/index.test.tsx` 的 7 条断言（`:207 :210 :211 :233 :236 :237 :253`）的字符串，**断言行为保留**。
+- 材质：`--rf-glass-fill-solid` 实底 + 1px `--rf-glass-line-strong`（22%）+ `--rf-glass-highlight` + `0 12px 32px -12px oklch(0 0 0/55%)`，8px 圆角，**不出现 `backdrop-filter`**，`.dark` 不覆盖。
+- 触发器 32 高（图标 14 + 文字 13/500）；翻译卡宽 `min(360px, 100vw−16px)`；原文 13/1.5 dim 两行截断，译文 15/1.6 白。
+- **柠檬不出现**在这一层：单一动作面不需要品牌点（原「左侧 6px 圆点」随旧工具栏废弃）。
+- 与页面浮动按钮同一材质；浮动按钮仍用 `--rf-glass-line`（14%），浮层用 `--rf-glass-line-strong`（22%）——浮层更大，且深色页上这条线是唯一分界。
+
+**页面浮动按钮用同一套实底**（不用 `backdrop-filter`）；浮动按钮外侧的关闭/锁定/设置三个控件同规则：`bg-[var(--rf-glass-fill-solid)] text-[var(--rf-glass-foreground)] rounded-full`。它们裸着浮在页面上时是 `text-neutral-300`，浅色页面上 1.4:1，等于看不见；**背景不可预期就不借背景**。配套改 `floating-button/__tests__/index.test.tsx` 的 7 条断言（`:207 :210 :211 :233 :236 :237 :253`）的字符串，**断言行为保留**。
 
 ### 2.7 翻译中心
 

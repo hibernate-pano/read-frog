@@ -27,7 +27,7 @@ export function TranslationPanelActions() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="order-2 flex shrink-0 items-center gap-2 min-[408px]:order-none">
       <Button
         variant="outline"
         size="icon"

@@ -45,9 +45,9 @@ export function TranslationServiceDropdown() {
   )
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="order-3 flex w-full min-w-0 items-center gap-2 min-[408px]:order-none min-[408px]:w-auto">
       <Select multiple value={selectedIds} onValueChange={setSelectedIds}>
-        <SelectTrigger className="w-52 min-w-0">
+        <SelectTrigger className="w-52 min-w-0 flex-1 min-[408px]:flex-initial">
           <SelectValue className="min-w-0" placeholder={i18n.t("translateService.selectServices")}>
             {selectedIds.length > 0 ? (
               <div className="flex min-w-0 items-center gap-2">

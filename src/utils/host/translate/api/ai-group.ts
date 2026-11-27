@@ -145,6 +145,13 @@ export async function aiTranslateSubtitleGroup(
       // it leaves the cue missing, which costs at most one bounded re-ask and
       // is the same trade AI SDK's own `output.array()` makes
       // (`elements.slice(0, -1)`). An exact parse keeps every entry.
+      //
+      // Every repair takes that same drop, including two where the last entry
+      // is whole: closing brackets missing at the end, and prose after the `]`
+      // (the model explaining its answer — `JSON.parse` fails on the text after
+      // the array, while the repaired read returns all of it). Dropping a whole
+      // entry too is the accepted cost of never letting a half-written one
+      // land: one bounded re-ask, the same as above.
       entries = entries.slice(0, -1)
     }
     emit(readSettledItems(entries, requestedIds, emitted))

@@ -288,6 +288,7 @@ export class TranslationCoordinator {
     this.translatingStarts.delete(start)
     this.translatedStarts.delete(start)
     this.failedCues.delete(start)
+    this.cueFailures.delete(start)
   }
 
   private rememberIdentity(fragment: SubtitlesFragment) {

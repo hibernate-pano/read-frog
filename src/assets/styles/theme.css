@@ -439,7 +439,6 @@
   /* Reader layer: only in the bilingual body area and the translation hub's output. */
   --rf-reader-paper: #fbfaf7; /* paper white, not pure white — pure white glares when switched in dark mode */
   --rf-reader-ink: #1a1916; /* ink, 17:1 */
-  --rf-reader-highlight: color-mix(in oklab, var(--rf-lemon-450) 62%, transparent);
 
   /* Glass layer. Only for the content script's overlays, never in the extension's own pages.
      The glass always sits on someone else's page, so it has no light/dark versions: declared

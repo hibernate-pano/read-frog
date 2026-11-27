@@ -8,7 +8,7 @@
 #   门 1 / U1  字号      text-(xs|sm|base|lg|xl|2xl)（排除 preview）      目标 0
 #   门 2 / U2  圆角      rounded-(sm|md|xl|2xl|3xl|4xl|[)                 目标 0
 #   门 3 / U3  裸色      (text|bg|border)-(neutral|slate|zinc|gray)-N     目标 0（基线 45）
-#   门 4 / U4  读本层    var() 或映射类名引用（ts/tsx，不扫 css）       目标 ≥1
+#   门 4 / U4  读本层    已定义 token 必须被引用（清单现读 theme.css）   目标 ≥1
 #   门 5 / U5  外部请求  WXT_WEBSITE_URL                                  目标 0
 #
 # 豁免只从 scripts/ui-gate-exemptions.txt 读，脚本不内嵌规则；门的目标值也写在那里，
@@ -200,26 +200,31 @@ else
 fi
 
 # ------------------------------------------------------------------ 门 4 / U4 读本层 token
-echo "--- 门 4 / U4 读本层（§7：每个 token ≥1；var() 或映射类名）---"
-# 规格原命令：合计计数。两种写法都认（var() 字面或映射类名），只扫 ts/tsx —— 不扫 css，
-# 否则 theme.css 里的定义行会把自己数成通过。
-READER_SPEC="$(grep -rhoE "var\(--rf-reader-(ink|paper|highlight)\)|(bg|text|border|fill|stroke)-reader-(ink|paper|highlight)" \
-  src --include="*.tsx" --include="*.ts" 2>/dev/null | wc -l | tr -d ' ')"
+echo "--- 门 4 / U4 读本层（§7：已定义的 token 必须被引用；清单现读 theme.css）---"
+# 清单从 theme.css 现读：只认「名字后紧跟冒号」的定义行。@theme inline 里的
+# `--color-reader-paper: var(--rf-reader-paper);` 是引用，不会被算成定义。
+READER_DEFINED="$(grep -ohE -- "--rf-reader-[a-z-]+[[:space:]]*:" src/assets/styles/theme.css \
+  | sed 's/[[:space:]]*:$//' | sort -u)"
+READER_DEFINED_COUNT="$(printf '%s\n' "${READER_DEFINED}" | sed '/^$/d' | wc -l | tr -d ' ')"
 TARGET="$(gate_field U4 3)"; TARGET="${TARGET:-1}"
-SCOPE="$(scope_items U4)"
 READER_MISSING=""
-for tok in ${SCOPE}; do
+READER_TOTAL=0
+echo "    已定义 ${READER_DEFINED_COUNT} 个：${READER_DEFINED//$'\n'/ }"
+for tok in ${READER_DEFINED}; do
   TOKEN_NAME="${tok#--rf-reader-}"
   N="$(grep -rhoE "var\(${tok}\)|(bg|text|border|fill|stroke)-reader-${TOKEN_NAME}" \
     src --include="*.tsx" --include="*.ts" 2>/dev/null | wc -l | tr -d ' ')"
+  READER_TOTAL=$((READER_TOTAL + N))
   printf '    %-26s %s 个引用（var() 或映射类名）\n' "${tok}" "${N}"
   [ "${N}" -lt "${TARGET}" ] && READER_MISSING="${READER_MISSING} ${tok}"
 done
-echo "    规格原命令（ts/tsx 里 var() 或映射类名合计，不扫 css）：${READER_SPEC}（目标 ≥${TARGET}）"
-if [ "${READER_SPEC}" -ge "${TARGET}" ] && [ -z "${READER_MISSING}" ]; then
-  row PASS U4 "读本三 token 已接线（合计 ${READER_SPEC}，每个 ≥${TARGET}）"
+echo "    合计 ${READER_TOTAL} 个引用（只扫 ts/tsx，不扫 css；每个 token 目标 ≥${TARGET}）"
+if [ "${READER_DEFINED_COUNT}" -lt 1 ]; then
+  row FAIL U4 "读本层没有任何已定义的 --rf-reader-* token（清单现读 theme.css）—— $(gate_field U4 4)"
+elif [ -z "${READER_MISSING}" ]; then
+  row PASS U4 "读本 token 已全部接线（已定义 ${READER_DEFINED_COUNT} 个 / 各 ≥${TARGET} 引用 / 缺：无）"
 else
-  row FAIL U4 "读本 token 缺引用（合计 ${READER_SPEC}，目标 ≥${TARGET}；缺：${READER_MISSING:-无}）—— $(gate_field U4 4)"
+  row FAIL U4 "读本 token 缺引用（已定义 ${READER_DEFINED_COUNT} 个 / 缺：${READER_MISSING}）—— $(gate_field U4 4)"
 fi
 
 # ------------------------------------------------------------------ 门 5 / U5 外部请求

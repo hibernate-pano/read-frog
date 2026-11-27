@@ -180,7 +180,7 @@ KEPT="$(wc -l < "${KEEP}" | tr -d ' ')"
 echo "    规格原命令（token 精确排除 --rf-glass-radius-pill）：${SPEC_U2}"
 echo "    本门口径（原始 grep + 豁免清单的 class 条目）：原始 ${RAW} → 剩余 ${KEPT}"
 if [ "${SPEC_U2}" = "${KEPT}" ]; then
-  echo "    两个口径一致 ✓（豁免只来自 class/token，没有按文件排除）"
+  echo "    两个口径的计数一致 ✓"
 else
   echo "    两个口径不一致 ✗ —— 规格命令 ${SPEC_U2}，本门 ${KEPT}，检查豁免清单"
 fi

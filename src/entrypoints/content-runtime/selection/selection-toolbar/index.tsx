@@ -583,7 +583,6 @@ export function SelectionToolbar() {
               ? "pointer-events-auto opacity-100"
               : "pointer-events-none opacity-0",
           )}
-          style={{ opacity: "var(--rf-selection-opacity, 1)" }}
         >
           {/* The bar is one box: this element carries its border, background
               and shadow. The toolbar is measured and placed by the buttons alone. */}

@@ -72,23 +72,23 @@ export function ConfigRecoveryNotice() {
   return (
     <div
       role="alert"
-      className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+      className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-body"
     >
       <p className="font-medium">{i18n.t("configRecovery.title")}</p>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         {notice.backupKey
           ? i18n.t("configRecovery.descriptionBackedUp")
           : i18n.t("configRecovery.descriptionPreserved")}
       </p>
       {notice.resetSections.length > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           {i18n.t("configRecovery.resetSections", [String(notice.resetSections.length)])}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded border px-2 py-1 text-xs hover:bg-muted/70 disabled:opacity-50"
+          className="rounded border px-2 py-1 text-caption hover:bg-muted/70 disabled:opacity-50"
           disabled={isDownloading}
           onClick={() => void handleDownload()}
         >
@@ -96,7 +96,7 @@ export function ConfigRecoveryNotice() {
         </button>
         <button
           type="button"
-          className="rounded border px-2 py-1 text-xs text-muted-foreground hover:bg-muted/70"
+          className="rounded border px-2 py-1 text-caption text-muted-foreground hover:bg-muted/70"
           onClick={() => void handleDismiss()}
         >
           {i18n.t("configRecovery.dismiss")}

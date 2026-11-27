@@ -68,14 +68,14 @@ export function OptionsApp() {
           />
         ))}
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {t("optionsPage.providers.addPreset")}
           </span>
           {PROVIDER_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
-              className="text-xs rounded border px-2 py-1 hover:bg-muted/70"
+              className="rounded border px-2 py-1 text-caption hover:bg-muted/70"
               onClick={() => addPreset(preset)}
             >
               {preset.label}

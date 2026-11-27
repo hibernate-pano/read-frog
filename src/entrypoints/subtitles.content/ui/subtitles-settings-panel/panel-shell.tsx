@@ -172,8 +172,8 @@ export function PanelShell({ children, open, onClose, header, transition }: Pane
       ref={rootRef}
       className={
         inControls
-          ? "pointer-events-none relative z-40 h-full font-light"
-          : "[container-type:size] pointer-events-none absolute inset-0 z-40 overflow-visible font-light"
+          ? "pointer-events-none relative z-40 h-full"
+          : "[container-type:size] pointer-events-none absolute inset-0 z-40 overflow-visible"
       }
     >
       {/* Activity pauses Jotai subscriptions while hidden, leaving the switch stale after navigation. */}

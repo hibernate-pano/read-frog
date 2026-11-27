@@ -3,6 +3,7 @@ import type { ProviderConfig } from "@/types/config/provider"
 import type { FeatureTag } from "@/utils/features"
 import { isTranslateProvider } from "@/types/config/provider"
 import { isShown } from "@/utils/features"
+import { isProviderResolvable } from "@/utils/providers/provider-registry"
 import { mergeWithArrayOverwrite } from "../atoms/config"
 import { getProviderConfigById } from "../config/helpers"
 
@@ -104,12 +105,18 @@ export function resolveProviderConfig(config: Config, featureKey: FeatureKey) {
   return providerConfig
 }
 
+/**
+ * The provider a feature is configured on, or null when it cannot run right
+ * now. The same rule as the capability resolver: an id naming a provider the
+ * user has switched off resolves to nothing, and never to another provider.
+ */
 export function resolveProviderConfigOrNull(
   config: Config,
   featureKey: FeatureKey,
 ): ProviderConfig | null {
   const providerId = getFeatureProviderId(config, featureKey)
-  return getProviderConfigById(config.providersConfig, providerId) ?? null
+  const providerConfig = getProviderConfigById(config.providersConfig, providerId)
+  return providerConfig && isProviderResolvable(providerConfig) ? providerConfig : null
 }
 
 /**

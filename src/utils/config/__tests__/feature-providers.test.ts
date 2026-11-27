@@ -109,6 +109,32 @@ describe("feature providers", () => {
       expect(resolveProviderConfigOrNull(config, "pageTranslation")).toBeNull()
       expect(() => resolveProviderConfig(config, "pageTranslation")).toThrow(/gone/)
     })
+
+    it("returns null for a disabled provider rather than another enabled one", () => {
+      const config = {
+        ...DEFAULT_CONFIG,
+        providersConfig: [
+          { ...getProviderById(OPENAI), enabled: false },
+          { ...getProviderById(ANTHROPIC), enabled: true },
+        ],
+        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: OPENAI },
+      }
+
+      // The reference is kept and the document legal; resolution refuses it and
+      // never borrows the enabled provider next to it.
+      expect(resolveProviderConfigOrNull(config, "pageTranslation")).toBeNull()
+      expect(() => resolveProviderConfig(config, "pageTranslation")).toThrow(new RegExp(OPENAI))
+    })
+
+    it("keeps resolving the configured provider while it is enabled", () => {
+      const config = {
+        ...DEFAULT_CONFIG,
+        providersConfig: [{ ...getProviderById(OPENAI), enabled: true }],
+        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: OPENAI },
+      }
+
+      expect(resolveProviderConfig(config, "pageTranslation").id).toBe(OPENAI)
+    })
   })
 
   describe("computeProviderFallbacksAfterDeletion", () => {

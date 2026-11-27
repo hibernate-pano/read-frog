@@ -17,7 +17,10 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
 import { getProviderCacheIdentity, serializeProviderRef } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  getProviderUnavailableReason,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { TranslationCancelledError } from "@/utils/request/cancellation"
 import { Sha256Hex } from "../../hash"
 import { sendMessage } from "../../message"
@@ -341,10 +344,20 @@ export function validateTranslationConfigAndToast(
     // A missing provider must be reported, not swallowed: returning false
     // silently is indistinguishable from a translation that did nothing.
     // Resolution never falls back to another provider (ADR-005), so this is
-    // the only place the user can learn why nothing happened.
-    toastManager.add({ type: "error", title: i18n.t("translation.noProviderConfigured") })
+    // the only place the user can learn why nothing happened. A provider that
+    // is still configured but switched off gets its own wording — its id is
+    // kept, so the fix is to enable it, not to add a new one.
+    const reason = getProviderUnavailableReason(providersConfig, translateConfig.providerId)
+    toastManager.add({
+      type: "error",
+      title:
+        reason === "disabled"
+          ? i18n.t("translation.providerDisabled")
+          : i18n.t("translation.noProviderConfigured"),
+    })
     log.info("Page translation not started: the configured provider cannot translate", {
       providerId: translateConfig.providerId,
+      reason,
     })
     return false
   }

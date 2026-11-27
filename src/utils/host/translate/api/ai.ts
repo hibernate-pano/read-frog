@@ -3,7 +3,7 @@ import type { MatchedTerm } from "@/utils/glossary/types"
 import type { TranslatePromptOptions, TranslatePromptResult } from "@/utils/prompts/translate"
 import { generateText } from "ai"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
-import { getModelById } from "@/utils/providers/model"
+import { getLanguageModelForConfig } from "@/utils/providers/model"
 import { resolveModelId } from "@/utils/providers/model-id"
 import { getProviderOptionsWithOverride } from "@/utils/providers/options"
 import { attachRequestErrorMeta, getRequestErrorMeta } from "@/utils/request/retry-policy"
@@ -32,14 +32,16 @@ export async function aiTranslate<TContext>(
   },
 ) {
   const {
-    id: providerId,
     model: providerModel,
     provider,
     providerOptions: userProviderOptions,
     temperature,
   } = providerConfig
   const modelName = resolveModelId(providerModel)
-  const model = await getModelById(providerId)
+  // Build from the config the resolver approved. Looking the id up in storage
+  // again would bypass that decision — and could pair this request's params
+  // with a row edited after the ref was captured.
+  const model = getLanguageModelForConfig(providerConfig)
 
   const providerOptions = getProviderOptionsWithOverride(
     modelName ?? "",

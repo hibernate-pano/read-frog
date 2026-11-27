@@ -4,6 +4,7 @@ import { createStore } from "jotai"
 import { describe, expect, it } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { FEATURE_PROVIDER_DEFS } from "@/utils/constants/feature-providers"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { featureProviderRefAtom, updateLLMProviderConfig, updateProviderConfig } from "../provider"
 
@@ -88,4 +89,21 @@ describe("feature provider refs", () => {
 
     expect(store.get(featureProviderRefAtom("pageTranslation"))).toBeNull()
   })
+
+  it.each(["selectionTranslation", "inputTranslation"] as const)(
+    "resolves to null for a disabled %s provider, even when another is enabled",
+    (featureKey) => {
+      const store = createStore()
+      const config = structuredClone(DEFAULT_CONFIG)
+      const configuredId = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)
+      config.providersConfig = config.providersConfig.map((provider) =>
+        provider.id === configuredId
+          ? { ...provider, enabled: false }
+          : { ...provider, enabled: true },
+      )
+      store.set(configAtom, config)
+
+      expect(store.get(featureProviderRefAtom(featureKey))).toBeNull()
+    },
+  )
 })

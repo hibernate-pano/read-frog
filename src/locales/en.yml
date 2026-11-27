@@ -1838,6 +1838,7 @@ languageDetection:
 translation:
   sameLanguage: Source and target languages must be different
   noProviderConfigured: No translation provider is configured. Add or enable one on the options page first.
+  providerDisabled: The selected translation service is disabled. Enable it or choose another one.
   autoModeSameLanguage: Detected language '$1' is the same as target language
   extensionContextInvalidated: The extension was updated. Refresh this page and try again.
   inputTranslationFailed: "Input translation failed"

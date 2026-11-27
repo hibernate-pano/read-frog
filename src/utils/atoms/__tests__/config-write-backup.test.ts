@@ -1,6 +1,7 @@
 import type { Config } from "@/types/config/config"
 import { createStore } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { configSchema } from "@/types/config/config"
 import { readConfigBackup } from "@/utils/config/backup"
 import { readConfigRecoveryNotice } from "@/utils/config/recovery"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -106,5 +107,41 @@ describe("writeConfigAtom with an unreadable stored document", () => {
     expect(writtenKeys.some((key) => key.startsWith("local:config.backup."))).toBe(false)
     expect((memory.get(configKey) as Config).floatingButton.enabled).toBe(false)
     await expect(readConfigRecoveryNotice()).resolves.toBeNull()
+  })
+})
+
+describe("writeConfigAtom with a provider enabled toggle", () => {
+  it("writes only the provider's enabled flag and leaves every feature id alone", async () => {
+    const before = structuredClone(DEFAULT_CONFIG)
+    memory.set(configKey, structuredClone(before))
+    const store = createStore()
+    const toggledId = before.providersConfig[0]!.id
+
+    // Exactly the update the ProviderRow switch performs.
+    await store.set(writeConfigAtom, (current) => ({
+      providersConfig: current.providersConfig.map((provider) =>
+        provider.id === toggledId ? { ...provider, enabled: false } : provider,
+      ),
+    }))
+
+    const written = memory.get(configKey) as Config
+    const expected = configSchema.parse({
+      ...before,
+      providersConfig: before.providersConfig.map((provider) =>
+        provider.id === toggledId ? { ...provider, enabled: false } : provider,
+      ),
+    })
+
+    // Byte for byte: switching a provider off changes its row and nothing else.
+    expect(JSON.stringify(written)).toBe(JSON.stringify(expected))
+
+    // Spelled out, because these are the references a fallback would rewrite.
+    expect(written.pageTranslation.providerId).toBe(before.pageTranslation.providerId)
+    expect(written.videoSubtitles.providerId).toBe(before.videoSubtitles.providerId)
+    expect(written.inputTranslation.providerId).toBe(before.inputTranslation.providerId)
+    expect(written.selectionToolbar.features.translate.providerId).toBe(
+      before.selectionToolbar.features.translate.providerId,
+    )
+    expect(written.languageDetection).toEqual(before.languageDetection)
   })
 })

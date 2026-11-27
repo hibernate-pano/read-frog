@@ -12,7 +12,10 @@ import {
   parseDetectedLanguageCode,
 } from "@/utils/prompts/language-detection"
 import { serializeProviderRef } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  getProviderUnavailableReason,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { cleanText } from "./utils"
 
 const log = createLogger("content/language")
@@ -152,7 +155,12 @@ export async function detectLanguageWithLLM(
         ldProviderId,
       )
       if (!resolved) {
-        log.info("Provider cannot run language detection", { providerId: ldProviderId })
+        // Say which failure it was: a disabled provider is the reader's own
+        // switch, a missing one is a dangling id. Both fall back to franc.
+        log.info("Provider cannot run language detection", {
+          providerId: ldProviderId,
+          reason: getProviderUnavailableReason(globalConfig.providersConfig, ldProviderId),
+        })
         return null
       }
       ref = serializeProviderRef(resolved)

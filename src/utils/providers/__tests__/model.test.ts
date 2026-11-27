@@ -1,8 +1,7 @@
+import type { LLMProviderConfig } from "@/types/config/provider"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { storage } from "#imports"
 import { FORCED_PROVIDER_HEADERS } from "@/utils/constants/providers"
-
-let getStorageItemMock: ReturnType<typeof vi.fn>
+import { getLanguageModelForConfig } from "../model"
 
 const {
   anthropicLanguageModelMock,
@@ -67,7 +66,7 @@ vi.mock("ai-sdk-ollama", () => ({
   createOllama: createOllamaMock,
 }))
 
-function createAnthropicProviderConfig(headers?: Record<string, unknown>) {
+function createAnthropicProviderConfig(headers?: Record<string, unknown>): LLMProviderConfig {
   return {
     id: "anthropic-default",
     name: "Anthropic",
@@ -84,7 +83,7 @@ function createAnthropicProviderConfig(headers?: Record<string, unknown>) {
   }
 }
 
-function createGoogleProviderConfig() {
+function createGoogleProviderConfig(): LLMProviderConfig {
   return {
     id: "google-default",
     name: "Google",
@@ -99,7 +98,7 @@ function createGoogleProviderConfig() {
   }
 }
 
-function createOllamaProviderConfig(providerOptions?: Record<string, unknown>) {
+function createOllamaProviderConfig(providerOptions?: Record<string, unknown>): LLMProviderConfig {
   return {
     id: "ollama-default",
     name: "Ollama",
@@ -115,24 +114,17 @@ function createOllamaProviderConfig(providerOptions?: Record<string, unknown>) {
   }
 }
 
-describe("getModelById", () => {
+describe("getLanguageModelForConfig", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     anthropicLanguageModelMock.mockReturnValue("anthropic-model")
     googleLanguageModelMock.mockReturnValue("google-model")
     openAICompatibleLanguageModelMock.mockReturnValue("custom-model")
     ollamaLanguageModelMock.mockReturnValue("ollama-model")
-    getStorageItemMock = vi.fn<(...args: any[]) => any>()
-    ;(storage.getItem as unknown as ReturnType<typeof vi.fn>) = getStorageItemMock
   })
 
-  it("builds Anthropic with its own SDK and the forced browser-access header", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [createAnthropicProviderConfig()],
-    })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("anthropic-default")
+  it("builds Anthropic with its own SDK and the forced browser-access header", () => {
+    const result = getLanguageModelForConfig(createAnthropicProviderConfig())
 
     expect(result).toBe("anthropic-model")
     expect(createAnthropicMock).toHaveBeenCalledWith({
@@ -143,26 +135,16 @@ describe("getModelById", () => {
     expect(anthropicLanguageModelMock).toHaveBeenCalledWith("claude-haiku-4-5")
   })
 
-  it("builds Google with its own SDK", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [createGoogleProviderConfig()],
-    })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("google-default")
+  it("builds Google with its own SDK", () => {
+    const result = getLanguageModelForConfig(createGoogleProviderConfig())
 
     expect(result).toBe("google-model")
     expect(createGoogleMock).toHaveBeenCalledWith({ apiKey: "google-key" })
     expect(googleLanguageModelMock).toHaveBeenCalledWith("gemini-2.5-flash")
   })
 
-  it("passes Ollama root base URL and disables think on the language model", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [createOllamaProviderConfig({ think: true })],
-    })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("ollama-default")
+  it("passes Ollama root base URL and disables think on the language model", () => {
+    const result = getLanguageModelForConfig(createOllamaProviderConfig({ think: true }))
 
     expect(result).toBe("ollama-model")
     expect(createOllamaMock).toHaveBeenCalledWith({
@@ -171,13 +153,8 @@ describe("getModelById", () => {
     expect(ollamaLanguageModelMock).toHaveBeenCalledWith("gemma3:4b", { think: false })
   })
 
-  it("merges user headers over Anthropic's forced browser-access header", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [createAnthropicProviderConfig({ "X-Test": "1" })],
-    })
-
-    const { getModelById } = await import("../model")
-    await getModelById("anthropic-default")
+  it("merges user headers over Anthropic's forced browser-access header", () => {
+    getLanguageModelForConfig(createAnthropicProviderConfig({ "X-Test": "1" }))
 
     expect(createAnthropicMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -189,13 +166,8 @@ describe("getModelById", () => {
     )
   })
 
-  it("still sends Anthropic's forced header when user headers are an explicit empty object", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [createAnthropicProviderConfig({})],
-    })
-
-    const { getModelById } = await import("../model")
-    await getModelById("anthropic-default")
+  it("still sends Anthropic's forced header when user headers are an explicit empty object", () => {
+    getLanguageModelForConfig(createAnthropicProviderConfig({}))
 
     expect(createAnthropicMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -204,31 +176,24 @@ describe("getModelById", () => {
     )
   })
 
-  it("passes custom headers for OpenAI-compatible providers", async () => {
-    getStorageItemMock.mockResolvedValue({
-      providersConfig: [
-        {
-          id: "custom-openai",
-          name: "Custom Provider",
-          enabled: true,
-          provider: "openai-compatible",
-          apiKey: "custom-key",
-          baseURL: "http://127.0.0.1:1234/v1",
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "huihui-hy-mt1.5-1.8b-abliterated",
-          },
-          headers: {
-            "HTTP-Referer": "https://example.com",
-            "X-Title": "Read Frog",
-          },
-        },
-      ],
+  it("passes custom headers for OpenAI-compatible providers", () => {
+    const result = getLanguageModelForConfig({
+      id: "custom-openai",
+      name: "Custom Provider",
+      enabled: true,
+      provider: "openai-compatible",
+      apiKey: "custom-key",
+      baseURL: "http://127.0.0.1:1234/v1",
+      model: {
+        model: "use-custom-model",
+        isCustomModel: true,
+        customModel: "huihui-hy-mt1.5-1.8b-abliterated",
+      },
+      headers: {
+        "HTTP-Referer": "https://example.com",
+        "X-Title": "Read Frog",
+      },
     })
-
-    const { getModelById } = await import("../model")
-    const result = await getModelById("custom-openai")
 
     expect(result).toBe("custom-model")
     expect(createOpenAICompatibleMock).toHaveBeenCalledWith(

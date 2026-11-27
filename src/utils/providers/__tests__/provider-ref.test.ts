@@ -120,6 +120,37 @@ describe("provider refs", () => {
     expect(resolvePageTranslationProviderOrNull(config)).toBeNull()
   })
 
+  it("reports a disabled configured id instead of translating with it", () => {
+    const configuredId = DEFAULT_CONFIG.pageTranslation.providerId
+    const config = {
+      ...DEFAULT_CONFIG,
+      providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+        provider.id === configuredId
+          ? { ...provider, enabled: false }
+          : { ...provider, enabled: true },
+      ),
+    }
+
+    // Switching a provider off keeps the document legal and the reference
+    // intact; only resolution refuses it, and it does not borrow another one.
+    expect(configSchema.safeParse(config).success).toBe(true)
+    expect(getPageTranslationProviderId(config)).toBe(configuredId)
+    expect(() => resolvePageTranslationProvider(config)).toThrow(new RegExp(configuredId))
+    expect(resolvePageTranslationProviderOrNull(config)).toBeNull()
+  })
+
+  it("still resolves the configured provider while it is enabled", () => {
+    const configuredId = DEFAULT_CONFIG.pageTranslation.providerId
+    const config = {
+      ...DEFAULT_CONFIG,
+      providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+        provider.id === configuredId ? { ...provider, enabled: true } : provider,
+      ),
+    }
+
+    expect(resolvePageTranslationProvider(config).id).toBe(configuredId)
+  })
+
   it("resolves the same provider whether useOnlyMyKey is on or off", () => {
     const chosen = DEFAULT_CONFIG.providersConfig[1]!.id
 

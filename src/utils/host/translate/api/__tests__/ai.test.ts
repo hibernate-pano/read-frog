@@ -5,7 +5,7 @@ import { aiTranslate } from "../ai"
 
 const mocks = vi.hoisted(() => ({
   generateText: vi.fn<(...args: any[]) => any>(),
-  getModelById: vi.fn<(...args: any[]) => any>(),
+  getLanguageModelForConfig: vi.fn<(...args: any[]) => any>(),
   resolveModelId: vi.fn<(...args: any[]) => any>(),
   getProviderOptionsWithOverride: vi.fn<(...args: any[]) => any>(),
 }))
@@ -15,7 +15,7 @@ vi.mock("ai", () => ({
 }))
 
 vi.mock("@/utils/providers/model", () => ({
-  getModelById: mocks.getModelById,
+  getLanguageModelForConfig: mocks.getLanguageModelForConfig,
 }))
 
 vi.mock("@/utils/providers/model-id", () => ({
@@ -44,9 +44,17 @@ const promptResolver = vi.fn<(...args: any[]) => any>().mockResolvedValue({
 describe("aiTranslate", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.getModelById.mockResolvedValue("model")
+    mocks.getLanguageModelForConfig.mockReturnValue("model")
     mocks.resolveModelId.mockReturnValue("gpt-5-mini")
     mocks.getProviderOptionsWithOverride.mockReturnValue({})
+  })
+
+  it("builds the model from the resolved config instead of looking the id up again", async () => {
+    mocks.generateText.mockResolvedValue({ text: "你好" })
+
+    await aiTranslate("hello", "Chinese", providerConfig, promptResolver)
+
+    expect(mocks.getLanguageModelForConfig).toHaveBeenCalledWith(providerConfig)
   })
 
   it("preserves AI SDK error metadata for retry policy decisions", async () => {

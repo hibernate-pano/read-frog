@@ -1,30 +1,11 @@
-import type { Config } from "@/types/config/config"
 import type { LLMProviderConfig } from "@/types/config/provider"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { createOllama } from "ai-sdk-ollama"
-import { storage } from "#imports"
-import { getLLMProvidersConfig, getProviderConfigById } from "../config/helpers"
-import { CONFIG_STORAGE_KEY } from "../constants/config"
 import { getProviderHeadersWithOverride } from "./headers"
 import { resolveModelId } from "./model-id"
 import { ProviderSetupError } from "./provider-setup-error"
-
-async function getLanguageModelById(providerId: string) {
-  const config = await storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`)
-  if (!config) {
-    throw new ProviderSetupError("Config not found")
-  }
-
-  const LLMProvidersConfig = getLLMProvidersConfig(config.providersConfig)
-  const providerConfig = getProviderConfigById(LLMProvidersConfig, providerId)
-  if (!providerConfig) {
-    throw new ProviderSetupError(`Provider ${providerId} not found`)
-  }
-
-  return getLanguageModelForConfig(providerConfig)
-}
 
 /**
  * Build a model from a config the caller already holds.
@@ -68,8 +49,4 @@ export function getLanguageModelForConfig(providerConfig: LLMProviderConfig) {
     default:
       throw new ProviderSetupError("Unsupported provider")
   }
-}
-
-export async function getModelById(providerId: string) {
-  return getLanguageModelById(providerId)
 }

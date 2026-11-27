@@ -2,7 +2,7 @@
 
 日期：2026-11-26
 分支：`feature/m1-strip`（worktree `translate-m1-strip`）
-评审口径：`faebc639..HEAD`；代码提交止于 `35f77ab4`，其后的 `docs` 提交只增加本报告、`.agents/V1-scope-section.md` 与 `.env.example` 清理。
+评审口径：`faebc639..771054aa`，共 12 个 commit；代码止点 `771054aa`。
 基线：`faebc639` = Read Frog v1.62.1（GPL-3.0）。
 
 ## 结论
@@ -31,7 +31,7 @@ d04e68b8 refactor(hosted)!: remove every server-backed surface
 35f77ab4 refactor(entrypoints)!: rebuild the extension around the local-only core
 ```
 
-累计：886 个文件变更，+8045 / −124591 行；删除文件 663 个，其中测试文件 191 个。
+累计：913 个文件变更，+8840 / −124760 行；删除文件 667 个，其中测试文件 193 个。
 
 ## G0 通用
 
@@ -43,7 +43,7 @@ d04e68b8 refactor(hosted)!: remove every server-backed surface
 | G0.4 不留密钥 | PASS | `git ls-files` 无 `.env`（只有 `.env.example`，本次已清空为说明文字）；全仓无 `sk-*` / `AIza*` 形态的真实 key。API key 只存 `chrome.storage.local`，不进仓库、不进产物、不进日志。 |
 | G0.5 字幕抓取不被误伤 | PASS | `src/utils/subtitles/fetchers/{youtube,netflix,bilibili,text-track,udemy,edx}` 与 `src/utils/host/dom/` 的 DOM 遍历/插入逻辑保留；本次对 `utils/host` 的改动只在 `translate/` 的 provider 接线与 hosted 分支。 |
 | G0.6 配置 schema 不退化 | PASS | 追加式：`CONFIG_SCHEMA_VERSION = 132`，新增 `v131-to-v132.ts`，v1..v131 全链保留；`all-migrations.test.ts` 134 passed。 |
-| G0.7 基线数字 | PASS（数字下降已解释） | 当前 `SKIP_FREE_API=true pnpm test` → `Tests 3915 passed (3915)`，341 个测试文件。基线 5878 passed / 668 个测试文件。下降来自 191 个测试文件随被删功能一起删除，不是回归；保留功能的测试全部修复并通过（逐文件见提交 `910e0e5a` 与后续各 commit）。 |
+| G0.7 基线数字 | PASS（数字下降已解释） | 当前 `SKIP_FREE_API=true pnpm test` → `Tests 3930 passed (3930)`，342 个测试文件。基线 5878 passed / 668 个测试文件。下降来自 191 个测试文件随被删功能一起删除，不是回归；保留功能的测试全部修复并通过（逐文件见提交 `910e0e5a` 与后续各 commit）。 |
 | G0.8 测试数下降不是回归 | PASS | 同上：删的是入口点/功能目录内的测试；`translation-coordinator`、`group-reconcile`、`cache-key`、`model`、`config` 等保留路径均有新增或修复后的覆盖。 |
 
 ## G1 删代码类
@@ -188,7 +188,7 @@ PASS=32  FAIL=0  INCONCLUSIVE=1
 ## 复现命令
 
 ```bash
-SKIP_FREE_API=true pnpm exec vitest run        # 341 files / 3915 passed
+SKIP_FREE_API=true pnpm exec vitest run        # 342 files / 3930 passed
 pnpm type-check                                # exit 0
 pnpm build                                     # exit 0 / 7.21 MB
 bash scripts/check-fork-gates.sh               # PASS=32 FAIL=0 INCONCLUSIVE=1

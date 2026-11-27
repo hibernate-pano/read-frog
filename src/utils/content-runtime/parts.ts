@@ -2,7 +2,13 @@
 // so it must stay free of imports: the loader is injected into every page.
 
 /** The parts of the content runtime, each formerly its own content script. */
-export const CONTENT_RUNTIME_PARTS = ["host", "selection", "side", "subtitles"] as const
+export const CONTENT_RUNTIME_PARTS = [
+  "host",
+  "input-translation",
+  "selection",
+  "side",
+  "subtitles",
+] as const
 
 export type ContentRuntimePart = (typeof CONTENT_RUNTIME_PARTS)[number]
 
@@ -12,6 +18,7 @@ export type ContentRuntimePart = (typeof CONTENT_RUNTIME_PARTS)[number]
  */
 export const PAGE_CONTENT_PARTS = [
   "host",
+  "input-translation",
   "selection",
   "side",
 ] as const satisfies readonly ContentRuntimePart[]

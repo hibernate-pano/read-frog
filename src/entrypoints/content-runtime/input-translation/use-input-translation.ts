@@ -8,7 +8,7 @@ import { translateTextForInput } from "@/utils/host/translate/translate-variants
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 
-const log = createLogger("selection/input-translation")
+const log = createLogger("input-translation")
 
 const SPACE_KEY = " "
 const TRIGGER_COUNT = 3

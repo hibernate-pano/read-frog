@@ -7,7 +7,6 @@ import {
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
 import { useCornerToastSurface } from "@/utils/content-runtime/corner-toasts"
-import { useInputTranslation } from "./input-translation"
 import { SelectionToolbar } from "./selection-toolbar"
 import { SelectionTranslationProvider } from "./selection-toolbar/translate-button/provider"
 
@@ -20,7 +19,6 @@ export default function App({
   // root itself would sit beside it and keep the light tokens in dark mode.
   portalContainer: HTMLElement
 }) {
-  useInputTranslation()
   const opacity = useAtomValue(configFieldsAtomMap.selectionToolbar).opacity / 100
 
   useEffect(() => {

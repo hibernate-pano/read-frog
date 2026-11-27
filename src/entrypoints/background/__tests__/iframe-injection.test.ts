@@ -172,7 +172,11 @@ describe("setupIframeInjection", () => {
     expect(executeScriptMock).toHaveBeenCalledTimes(2)
     expect(executeScriptMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        args: loaderContextArgs("https://example.com/app", ["host", "selection"]),
+        args: loaderContextArgs("https://example.com/app", [
+          "host",
+          "input-translation",
+          "selection",
+        ]),
         target: { tabId: currentTabId, documentIds: ["doc-1"] },
       }),
     )
@@ -333,7 +337,7 @@ describe("setupIframeInjection", () => {
         func: expect.any(Function),
         args: loaderContextArgs(
           "https://reader.example/content/wikipedia_en_all_maxi_2026-02/A/Computer_science",
-          ["host", "selection"],
+          ["host", "input-translation", "selection"],
         ),
       }),
     )
@@ -372,7 +376,11 @@ describe("setupIframeInjection", () => {
       1,
       expect.objectContaining({
         target: { tabId: currentTabId, frameIds: [2] },
-        args: loaderContextArgs("https://reader.example/viewer", ["host", "selection"]),
+        args: loaderContextArgs("https://reader.example/viewer", [
+          "host",
+          "input-translation",
+          "selection",
+        ]),
       }),
     )
     expect(executeScriptMock).toHaveBeenNthCalledWith(
@@ -402,7 +410,11 @@ describe("setupIframeInjection", () => {
       1,
       expect.objectContaining({
         target: { tabId: currentTabId, documentIds: ["doc-late"] },
-        args: loaderContextArgs("https://reader.example/viewer", ["host", "selection"]),
+        args: loaderContextArgs("https://reader.example/viewer", [
+          "host",
+          "input-translation",
+          "selection",
+        ]),
       }),
     )
     expect(executeScriptMock).toHaveBeenNthCalledWith(
@@ -466,7 +478,7 @@ describe("setupIframeInjection", () => {
     expect(executeScriptMock).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: currentTabId, frameIds: [2] },
-        args: loaderContextArgs(topUrl, ["host", "selection"]),
+        args: loaderContextArgs(topUrl, ["host", "input-translation", "selection"]),
       }),
     )
 
@@ -476,7 +488,7 @@ describe("setupIframeInjection", () => {
     expect(executeScriptMock).toHaveBeenCalledTimes(2)
     expect(executeScriptMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        args: loaderContextArgs(topUrl, ["host", "selection"]),
+        args: loaderContextArgs(topUrl, ["host", "input-translation", "selection"]),
       }),
     )
     expect(executeScriptMock).toHaveBeenCalledWith(
@@ -515,7 +527,11 @@ describe("setupIframeInjection", () => {
     await onCompleted(createDetails({ url: "https://other.example/frame" }))
     expect(executeScriptMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        args: loaderContextArgs("https://reader.example/viewer", ["host", "selection"]),
+        args: loaderContextArgs("https://reader.example/viewer", [
+          "host",
+          "input-translation",
+          "selection",
+        ]),
       }),
     )
   })
@@ -639,7 +655,10 @@ describe("setupIframeInjection", () => {
       1,
       expect.objectContaining({
         target: { tabId: currentTabId, frameIds: [2] },
-        args: loaderContextArgs("https://reader.example/content/article", ["selection"]),
+        args: loaderContextArgs("https://reader.example/content/article", [
+          "input-translation",
+          "selection",
+        ]),
       }),
     )
     expect(executeScriptMock).toHaveBeenNthCalledWith(
@@ -669,10 +688,14 @@ describe("setupIframeInjection", () => {
         SITE_CONTROL_URL_WINDOW_KEY,
         "https://example.com/frame",
         CONTENT_RUNTIME_PARTS_WINDOW_KEY,
-        ["selection"],
+        ["input-translation", "selection"],
       )
 
-      expect(frameGlobal[CONTENT_RUNTIME_PARTS_WINDOW_KEY]).toEqual(["host", "selection"])
+      expect(frameGlobal[CONTENT_RUNTIME_PARTS_WINDOW_KEY]).toEqual([
+        "host",
+        "input-translation",
+        "selection",
+      ])
     } finally {
       delete frameGlobal[CONTENT_RUNTIME_PARTS_WINDOW_KEY]
       delete frameGlobal[SITE_CONTROL_URL_WINDOW_KEY]

@@ -454,6 +454,122 @@ describe("translation coordinator when a group fails", () => {
   })
 })
 
+describe("translation coordinator when a cue keeps coming back unanswered", () => {
+  beforeEach(async () => {
+    await storeConfig({ maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 })
+  })
+
+  it("gives up on a cue skipped three times, without giving up the rest of its group", async () => {
+    vi.useFakeTimers()
+    const groupTranslator = await import("@/utils/subtitles/processor/group-translator")
+    const spy = vi
+      .spyOn(groupTranslator, "translateSubtitleGroup")
+      .mockImplementation(async (input) => {
+        // "line 1" is never answered; "line 0" is, on the first pass.
+        const items = input.cues
+          .filter((cue) => cue.text !== "line 1")
+          .map((cue) => ({ id: cue.id, text: `t:${cue.text}` }))
+        input.onItems?.(items)
+        return items
+      })
+    const { coordinator } = createCoordinator(() => cues(2), createVideo())
+
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    // First pass: the whole group goes, and only "line 1" is left unanswered.
+    expect(spy.mock.calls.map(([input]) => input.cues.map((cue) => cue.text))).toEqual([
+      ["line 0", "line 1"],
+    ])
+
+    // Each miss waits out its 10 s and is asked for again, until the third.
+    for (let miss = 2; miss <= SUBTITLE_GROUP_MAX_FAILURES; miss++) {
+      await vi.advanceTimersByTimeAsync(FAILED_BATCH_RETRY_MS)
+    }
+    expect(spy).toHaveBeenCalledTimes(SUBTITLE_GROUP_MAX_FAILURES)
+
+    // Given up: the original text stays, and the cue is never asked for again.
+    expect((coordinator as any).translatedStarts.has(2000)).toBe(true)
+    expect((coordinator as any).cueFailures.has(2000)).toBe(false)
+    await vi.advanceTimersByTimeAsync(FAILED_BATCH_RETRY_MS * 5)
+    expect(spy).toHaveBeenCalledTimes(SUBTITLE_GROUP_MAX_FAILURES)
+
+    coordinator.stop()
+  })
+
+  it("clears a cue's failure count once it comes back answered", async () => {
+    vi.useFakeTimers()
+    const groupTranslator = await import("@/utils/subtitles/processor/group-translator")
+    let call = 0
+    const spy = vi
+      .spyOn(groupTranslator, "translateSubtitleGroup")
+      .mockImplementation(async (input) => {
+        call += 1
+        // The second pass answers the line the first one skipped.
+        const items = input.cues
+          .filter((cue) => call > 1 || cue.text !== "line 1")
+          .map((cue) => ({ id: cue.id, text: `t:${cue.text}` }))
+        input.onItems?.(items)
+        return items
+      })
+    const { coordinator } = createCoordinator(() => cues(2), createVideo())
+
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect((coordinator as any).cueFailures.get(2000)).toEqual({
+      identity: "4000\u0000line 1",
+      count: 1,
+    })
+
+    await vi.advanceTimersByTimeAsync(FAILED_BATCH_RETRY_MS)
+    expect(spy).toHaveBeenCalledTimes(2)
+    expect((coordinator as any).cueFailures.has(2000)).toBe(false)
+    expect((coordinator as any).translatedStarts.has(2000)).toBe(true)
+
+    coordinator.stop()
+  })
+
+  it("drops a recut cue's failure count so no stale identity is left behind", async () => {
+    vi.useFakeTimers()
+    const groupTranslator = await import("@/utils/subtitles/processor/group-translator")
+    vi.spyOn(groupTranslator, "translateSubtitleGroup").mockImplementation(async (input) => {
+      // "line 1" is never answered, so it keeps missing.
+      const items = input.cues
+        .filter((cue) => cue.text !== "line 1")
+        .map((cue) => ({ id: cue.id, text: `t:${cue.text}` }))
+      input.onItems?.(items)
+      return items
+    })
+    let fragments = cues(2)
+    const { coordinator } = createCoordinator(() => fragments, createVideo())
+
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect((coordinator as any).cueFailures.get(2000)).toEqual({
+      identity: "4000\u0000line 1",
+      count: 1,
+    })
+
+    // The same start is recut as a shorter line: a different cue.
+    fragments = [
+      { text: "line 0", start: 0, end: 2000 },
+      { text: "line 1", start: 2000, end: 3000 },
+    ]
+    coordinator.noteFragmentListChanged()
+
+    // The count belonged to the cue that no longer exists, so it goes with it.
+    expect((coordinator as any).cueFailures.has(2000)).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(0)
+    // The new cue's first miss starts its own count at one.
+    expect((coordinator as any).cueFailures.get(2000)).toEqual({
+      identity: "3000\u0000line 1",
+      count: 1,
+    })
+
+    coordinator.stop()
+  })
+})
+
 describe("translation coordinator seeking", () => {
   beforeEach(async () => {
     await storeConfig({ maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 })

@@ -112,4 +112,104 @@ describe("aiTranslateSubtitleGroup", () => {
     ])
     expect(streamed).toEqual(answer)
   })
+
+  it("drops the last entry when the stream ends mid-string, so a repaired line never lands", async () => {
+    async function* textStream() {
+      yield '[{"id":1,"text":"第一句"},{"id":2,"text":"第二'
+    }
+
+    mocks.streamText.mockReturnValue({ textStream: textStream() })
+
+    const streamed: SubtitleGroupItem[] = []
+    const answer = await aiTranslateSubtitleGroup(providerConfig, prompts, new Set([1, 2]), {
+      onItems: (items) => streamed.push(...items),
+    })
+
+    // The parser completes the quote (`"第二` reads as `"第二"`), so the entry
+    // looks whole even though the model was cut off. It is not emitted: the
+    // cue stays missing and the caller asks for it again.
+    expect(answer).toEqual([{ id: 1, text: "第一句" }])
+    expect(streamed).toEqual([{ id: 1, text: "第一句" }])
+  })
+
+  it("drops the last entry when only the closing brackets are missing", async () => {
+    async function* textStream() {
+      yield '[{"id":1,"text":"第一句"},{"id":2,"text":"第二句"}'
+    }
+
+    mocks.streamText.mockReturnValue({ textStream: textStream() })
+
+    const answer = await aiTranslateSubtitleGroup(providerConfig, prompts, new Set([1, 2]))
+
+    // Accepted cost, not an oversight: the last entry reads as complete here,
+    // and the parser cannot tell it from one that was cut off. Asking for the
+    // cue once more is bounded; landing a possibly-cut line is not fixable.
+    expect(answer).toEqual([{ id: 1, text: "第一句" }])
+  })
+
+  it("keeps every entry when the answer parses exactly", async () => {
+    async function* textStream() {
+      yield '[{"id":1,"text":"第一句"},'
+      yield '{"id":2,"text":"第二句"}]'
+    }
+
+    mocks.streamText.mockReturnValue({ textStream: textStream() })
+
+    const answer = await aiTranslateSubtitleGroup(providerConfig, prompts, new Set([1, 2]))
+
+    // A complete answer is an exact parse, so its last entry is not suspect.
+    expect(answer).toEqual([
+      { id: 1, text: "第一句" },
+      { id: 2, text: "第二句" },
+    ])
+  })
+
+  it("applies the same last-entry rule to a wrapped answer", async () => {
+    async function* textStream() {
+      yield '{"translations":[{"id":1,"text":"第一句"},{"id":2,"text":"第二句"}'
+    }
+
+    mocks.streamText.mockReturnValue({ textStream: textStream() })
+
+    const answer = await aiTranslateSubtitleGroup(providerConfig, prompts, new Set([1, 2]))
+
+    expect(answer).toEqual([{ id: 1, text: "第一句" }])
+  })
+
+  it("does not hand the last settled entry to onItems before the group ends", async () => {
+    let finishStream!: () => void
+    const streamMayFinish = new Promise<void>((resolve) => {
+      finishStream = resolve
+    })
+
+    async function* textStream() {
+      yield '[{"id":1,"text":"第一句"},'
+      yield '{"id":2,"text":"第二句"}'
+      await streamMayFinish
+      yield "]"
+    }
+
+    mocks.streamText.mockReturnValue({ textStream: textStream() })
+
+    const streamed: SubtitleGroupItem[][] = []
+    const answer = aiTranslateSubtitleGroup(providerConfig, prompts, new Set([1, 2]), {
+      onItems: (items) => streamed.push([...items]),
+    })
+
+    // The second entry is settled, but while the array is still open it could
+    // be the one being written: only the first is safe to render.
+    await vi.waitFor(() => expect(streamed).toEqual([[{ id: 1, text: "第一句" }]]))
+    expect(streamed.flat()).not.toContainEqual({ id: 2, text: "第二句" })
+
+    finishStream()
+
+    await expect(answer).resolves.toEqual([
+      { id: 1, text: "第一句" },
+      { id: 2, text: "第二句" },
+    ])
+    expect(streamed.flat()).toEqual([
+      { id: 1, text: "第一句" },
+      { id: 2, text: "第二句" },
+    ])
+  })
 })

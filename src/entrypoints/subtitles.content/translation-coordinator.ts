@@ -80,6 +80,16 @@ export class TranslationCoordinator {
    * reporting an error for the whole video.
    */
   private groupFailures = new Map<string, number>()
+  /**
+   * How many times one cue has come back without a usable answer, keyed by its
+   * start, with the identity (`end+text`) the count belongs to: a recut line is
+   * a new cue and starts over. At `SUBTITLE_GROUP_MAX_FAILURES` the cue is given
+   * up on the way a failed group is — it keeps the original text and is not
+   * asked for again. Counted per cue, not per group, and independently of
+   * `groupFailures`: a model can skip the same line every time while the rest
+   * of its group answers fine, and neither counter stands in for the other.
+   */
+  private cueFailures = new Map<number, { identity: string; count: number }>()
   /** The previous group's tail: read-only context for the next request. */
   private previousGroupTail: SubtitlesFragment[] = []
   /** Set by `hold`: nothing is sent until `retryFailed`. */
@@ -160,6 +170,7 @@ export class TranslationCoordinator {
     this.knownIdentities.clear()
     this.failedCues.clear()
     this.groupFailures.clear()
+    this.cueFailures.clear()
     this.previousGroupTail = []
     this.held = false
     this.lastEmittedState = "idle"
@@ -250,6 +261,7 @@ export class TranslationCoordinator {
   retryFailed() {
     this.clearFailed()
     this.groupFailures.clear()
+    this.cueFailures.clear()
     this.requestTick()
   }
 
@@ -276,6 +288,7 @@ export class TranslationCoordinator {
     this.translatingStarts.delete(start)
     this.translatedStarts.delete(start)
     this.failedCues.delete(start)
+    this.cueFailures.delete(start)
   }
 
   private rememberIdentity(fragment: SubtitlesFragment) {
@@ -436,11 +449,36 @@ export class TranslationCoordinator {
       })
       if (missing.length > 0) {
         // Lines the model skipped even after the retry: they failed, and go
-        // again with the next pass rather than sitting blank forever.
-        this.handleFailedGroup(
-          missing,
-          new Error(`No translation came back for ${missing.length} line(s)`),
-        )
+        // again with the next pass rather than sitting blank forever — unless
+        // this is the third pass that skipped them, when one stubborn line
+        // would otherwise be asked for on every pass for the rest of the video.
+        const retrying: SubtitlesFragment[] = []
+        for (const fragment of this.filterIdentityValid(missing)) {
+          const identity = fragmentIdentity(fragment)
+          const previous = this.cueFailures.get(fragment.start)
+          const count = previous?.identity === identity ? previous.count + 1 : 1
+          if (count < SUBTITLE_GROUP_MAX_FAILURES) {
+            this.cueFailures.set(fragment.start, { identity, count })
+            retrying.push(fragment)
+            continue
+          }
+          // Same landing as a group given up on: resolved with no translation.
+          // The source track already carries the original text, and this stops
+          // the cue from being asked again.
+          this.cueFailures.delete(fragment.start)
+          this.translatedStarts.add(fragment.start)
+          this.failedCues.delete(fragment.start)
+          log.debug("Giving up on a line; it keeps the original text", {
+            fragment,
+            failures: count,
+          })
+        }
+        if (retrying.length > 0) {
+          this.handleFailedGroup(
+            retrying,
+            new Error(`No translation came back for ${retrying.length} line(s)`),
+          )
+        }
       }
     } catch (error) {
       if (!this.isCurrentRun(runId)) return
@@ -467,6 +505,9 @@ export class TranslationCoordinator {
       if (!fragment) continue
       if (this.filterIdentityValid([fragment]).length === 0) continue
       if (this.translatedStarts.has(fragment.start)) continue
+      // An answer landed, so whatever this cue did before is history: the next
+      // miss starts its count from one.
+      this.cueFailures.delete(fragment.start)
       translated.push({ ...fragment, translation: item.text })
     }
     if (translated.length === 0) return

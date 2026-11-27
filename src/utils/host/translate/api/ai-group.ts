@@ -21,38 +21,49 @@ function stripCodeFences(raw: string): string {
 }
 
 /**
- * The answers in one parse that are new, read out of a possibly-partial value.
+ * The answers in one parse that are new, read out of the entries it produced.
  *
  * The decision itself lives in `processor/group-reconcile.ts`, where it has no
  * dependency on the SDK or the browser and can be checked on its own; this is
- * only the call that hands it the parse, the ids that went out, and what has
+ * only the call that hands it the entries, the ids that went out, and what has
  * already been handed to the caller.
  */
 function readSettledItems(
-  value: unknown,
+  entries: readonly unknown[],
   requestedIds: ReadonlySet<number>,
   settled: ReadonlyMap<number, SubtitleGroupItem>,
 ): SubtitleGroupItem[] {
-  return reconcileSubtitleGroupItems<SubtitleGroupItem>(
-    extractSubtitleGroupEntries(value),
-    requestedIds,
-    [...settled.values()],
-  ).fresh
+  return reconcileSubtitleGroupItems<SubtitleGroupItem>(entries, requestedIds, [
+    ...settled.values(),
+  ]).fresh
 }
 
-async function parseLeniently(raw: string): Promise<unknown> {
+type ParseState = "undefined-input" | "successful-parse" | "repaired-parse" | "failed-parse"
+
+interface LenientParse {
+  value: unknown
+  /**
+   * How exact the read is. Only `successful-parse` means the text parsed as
+   * written; the others may have been completed by `parsePartialJson`.
+   */
+  state: ParseState
+}
+
+async function parseLeniently(raw: string): Promise<LenientParse> {
   const cleaned = stripCodeFences(raw)
   try {
-    return JSON.parse(cleaned)
+    return { value: JSON.parse(cleaned), state: "successful-parse" }
   } catch {
     // Mid-stream the array is cut off; that is the normal case, not a failure.
     try {
       // `parsePartialJson` answers `{ value, state }`, not the value: passing
       // the wrapper on would leave every mid-stream parse looking like an
       // empty answer, and each line would wait for the whole group to finish.
-      return (await parsePartialJson(cleaned)).value
+      // The state is kept as well, because the final flush has to tell a read
+      // that was merely repaired from one that parsed exactly: see there.
+      return await parsePartialJson(cleaned)
     } catch {
-      return undefined
+      return { value: undefined, state: "failed-parse" }
     }
   }
 }
@@ -76,7 +87,11 @@ export interface TranslateSubtitleGroupOptions {
  *
  * Items are handed to `onItems` as soon as they are complete: while the array
  * is still open its last element may be cut in half, so everything before the
- * last one is final, and the last one is emitted at the end.
+ * last one is final, and the last one is emitted at the end only when the
+ * answer parsed exactly. A repaired read (cut off, or missing its closing
+ * brackets) drops its last entry instead, because that entry may be a string
+ * the parser completed: the cue stays missing and is asked for again, which is
+ * cheaper than landing a cut-off line that could never be corrected.
  */
 export async function aiTranslateSubtitleGroup(
   providerConfig: LLMProviderConfig,
@@ -110,12 +125,29 @@ export async function aiTranslateSubtitleGroup(
     let raw = ""
     for await (const chunk of result.textStream) {
       raw += chunk
-      const items = readSettledItems(await parseLeniently(raw), requestedIds, emitted)
+      const parsed = await parseLeniently(raw)
+      const items = readSettledItems(
+        extractSubtitleGroupEntries(parsed.value),
+        requestedIds,
+        emitted,
+      )
       // The last element may be half-written; everything before it is settled.
       if (items.length > 1) emit(items.slice(0, -1))
     }
 
-    emit(readSettledItems(await parseLeniently(raw), requestedIds, emitted))
+    const parsed = await parseLeniently(raw)
+    let entries = extractSubtitleGroupEntries(parsed.value)
+    if (parsed.state !== "successful-parse") {
+      // A read that needed repairing may have completed a string the model was
+      // still writing: `fixJson` closes the quote, so a cut-off last entry is
+      // indistinguishable from a whole one once parsed. Emitting it would
+      // settle its id, and the wrong line could never be corrected. Dropping
+      // it leaves the cue missing, which costs at most one bounded re-ask and
+      // is the same trade AI SDK's own `output.array()` makes
+      // (`elements.slice(0, -1)`). An exact parse keeps every entry.
+      entries = entries.slice(0, -1)
+    }
+    emit(readSettledItems(entries, requestedIds, emitted))
   } catch (error) {
     const message = extractAISDKErrorMessage(error)
     const meta = getRequestErrorMeta(error)

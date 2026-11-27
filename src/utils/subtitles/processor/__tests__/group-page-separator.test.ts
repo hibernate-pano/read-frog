@@ -91,11 +91,13 @@ describe("the webpage batch path still goes through %%", () => {
 describe("the grouped subtitle path never speaks %%", () => {
   /**
    * The grouped translation protocol: the decision, the request that carries
-   * it, and the model call that answers it. The settings UI and the platform
-   * adapters are not part of the protocol and are left out.
+   * it, the model call that answers it, and the content script that applies
+   * the answers. The settings UI and the platform adapters are not part of the
+   * protocol and are left out.
    */
   const GROUPED_PATH = [
     "src/utils/subtitles/processor",
+    "src/entrypoints/subtitles.content",
     "src/entrypoints/background/subtitles-translation.ts",
     "src/utils/host/translate/api/ai-group.ts",
   ]
@@ -115,22 +117,42 @@ describe("the grouped subtitle path never speaks %%", () => {
     target.endsWith(".ts") ? [target] : sourceFilesUnder(target),
   ).filter((file) => file !== THIS_FILE)
 
+  const readSource = (file: string) => readFileSync(path.resolve(file), "utf8")
+
+  /** Which of `files` carry `needle`; `source` is injectable so a positive control can plant one. */
+  function filesMentioning(
+    targets: readonly string[],
+    needle: string,
+    source: (file: string) => string = readSource,
+  ): string[] {
+    return targets.filter((file) => source(file).includes(needle))
+  }
+
   it("names a real set of protocol files", () => {
     expect(files).toContain("src/utils/subtitles/processor/group-translator.ts")
     expect(files).toContain("src/utils/subtitles/processor/group-reconcile.ts")
     expect(files).toContain("src/entrypoints/background/subtitles-translation.ts")
     expect(files).toContain("src/utils/host/translate/api/ai-group.ts")
+    expect(files).toContain("src/entrypoints/subtitles.content/translation-coordinator.ts")
   })
 
   it("mentions the separator in none of them", () => {
     // The grouped path answers by cue id; a `%%` anywhere in it would mean the
     // two protocols had been mixed, and a paragraph's translation could land on
     // a subtitle line.
-    const offenders = files.filter((file) =>
-      readFileSync(path.resolve(file), "utf8").includes(BATCH_SEPARATOR),
+    expect(filesMentioning(files, BATCH_SEPARATOR)).toEqual([])
+  })
+
+  it("would catch the separator leaking into the subtitle content script", () => {
+    // Positive control for the newly scanned directory: a leak planted in its
+    // slot must be named by the same scan. An empty result would mean the
+    // directory is not in the set and the guard has a hole exactly there.
+    const offender = "src/entrypoints/subtitles.content/translation-coordinator.ts"
+    const offenders = filesMentioning(files, BATCH_SEPARATOR, (file) =>
+      file === offender ? `parts.join("${BATCH_SEPARATOR}")` : readSource(file),
     )
 
-    expect(offenders).toEqual([])
+    expect(offenders).toEqual([offender])
   })
 
   it("asks for an id-keyed answer instead, so a dropped line can be named", () => {

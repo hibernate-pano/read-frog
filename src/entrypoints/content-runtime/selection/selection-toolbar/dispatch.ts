@@ -115,6 +115,9 @@ export async function translateWithTextStream({
   const translatedText = await streamBackgroundText(
     {
       providerId,
+      // The background builds the model from this snapshot instead of looking
+      // one up by id, so the config has to travel with the request.
+      providerConfig,
       instructions: systemPrompt,
       prompt,
       providerOptions,

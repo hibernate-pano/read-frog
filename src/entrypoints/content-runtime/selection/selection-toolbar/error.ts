@@ -24,6 +24,12 @@ const UNEXPECTED_ERROR_MESSAGE = "Unexpected error occurred"
 const AUTH_ERROR_PATTERN =
   /\b(401|403)\b|unauthorized|forbidden|invalid api key|incorrect api key|authentication|api key/i
 
+// A stream the background refused is an extension bug, not advice the reader
+// can act on: "A text stream requires a provider config" once reached users as
+// if checking their key would help. The request payload now carries the config
+// by type, so this is a safety net that keeps internal wording out of the card.
+const INTERNAL_STREAM_ERROR_PATTERN = /requires a provider config/i
+
 export function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError"
 }
@@ -55,7 +61,11 @@ function toErrorDescription(error: unknown) {
   }
 
   const message = extractAISDKErrorMessage(error)
-  if (!message || message === UNEXPECTED_ERROR_MESSAGE) {
+  if (
+    !message ||
+    message === UNEXPECTED_ERROR_MESSAGE ||
+    INTERNAL_STREAM_ERROR_PATTERN.test(message)
+  ) {
     return i18n.t("selectionPopup.errorFallback")
   }
 

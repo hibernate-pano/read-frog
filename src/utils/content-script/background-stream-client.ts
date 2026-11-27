@@ -12,6 +12,13 @@ export interface ContentScriptStreamOptions<TResponse = string> {
   keepAliveIntervalMs?: number
 }
 
+/**
+ * `providerConfig` is required on the payload even though the background's
+ * runtime parser still accepts a message without one: that leniency is for a
+ * content script from an older version. A sender in this build always has the
+ * config in hand — the background builds the model from it, so a request
+ * without one fails before any HTTP call.
+ */
 export function streamBackgroundText(
   serializablePayload: BackgroundStreamTextSerializablePayload,
   options: ContentScriptStreamOptions<BackgroundStreamResponseMap["streamText"]> = {},

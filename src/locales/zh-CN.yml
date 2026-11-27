@@ -106,6 +106,17 @@ optionsPage:
     apiKey: API Key
     model: 模型
     addPreset: 添加服务商
+    loadModels: 拉取模型
+    loadingModels: 拉取中…
+    pickModel: 选择拉取到的模型
+    routingGroups: 路由组
+    models: 模型
+    modelsEmpty: 接口没有返回任何模型，请手动填写。
+    test: 测试
+    testing: 测试中…
+    testOk: 连接正常
+    testEmpty: 模型没有返回任何内容。
+    testNoModel: 请先填写模型。
   translation:
     title: 翻译
     sourceLanguage: 原文语言

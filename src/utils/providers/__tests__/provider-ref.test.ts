@@ -179,3 +179,44 @@ describe("provider refs", () => {
     expectTypeOf(canProviderRefGenerateText).guards.toEqualTypeOf<PromptableProviderRef>()
   })
 })
+
+describe("provider cache identity (ADR-002)", () => {
+  it("treats a trailing slash as the same endpoint, so a preset and a hand-typed URL share a bucket", () => {
+    const withoutSlash = getProviderCacheIdentity({
+      kind: "local",
+      config: { ...LOCAL_PROVIDER, baseURL: "http://127.0.0.1:3425/v1" },
+    })
+    const withSlash = getProviderCacheIdentity({
+      kind: "local",
+      config: { ...LOCAL_PROVIDER, baseURL: "http://127.0.0.1:3425/v1/" },
+    })
+
+    expect(withSlash).toBe(withoutSlash)
+  })
+
+  it("keeps localhost and 127.0.0.1 as different endpoints", () => {
+    const loopbackIp = getProviderCacheIdentity({
+      kind: "local",
+      config: { ...LOCAL_PROVIDER, baseURL: "http://127.0.0.1:3425/v1" },
+    })
+    const loopbackName = getProviderCacheIdentity({
+      kind: "local",
+      config: { ...LOCAL_PROVIDER, baseURL: "http://localhost:3425/v1" },
+    })
+
+    expect(loopbackName).not.toBe(loopbackIp)
+  })
+
+  it("gives an empty key the same identity as no key at all", () => {
+    const noKey = getProviderCacheIdentity({
+      kind: "local",
+      config: { ...LOCAL_PROVIDER, apiKey: undefined },
+    })
+    const emptyKey = getProviderCacheIdentity({
+      kind: "local",
+      config: { ...LOCAL_PROVIDER, apiKey: "" },
+    })
+
+    expect(emptyKey).toBe(noKey)
+  })
+})

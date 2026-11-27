@@ -58,7 +58,7 @@ export const GOOGLE_PROVIDER_ID = "google-default"
  * a template.
  *
  * This is the single list every add-provider surface reads, including the
- * local-gateway preset MAGPIE will add.
+ * local-gateway preset MAGPIE adds.
  */
 export interface ProviderPreset {
   /** Stable template id, also the seed for the added provider's id. */
@@ -111,6 +111,26 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     provider: "ollama",
     baseURL: "http://localhost:11434/v1",
     model: "gemma3:4b",
+    needsApiKey: false,
+  },
+  {
+    /**
+     * MAGPIE's local gateway (ADR-002, case A): a prefilled
+     * `openai-compatible` provider, not a provider literal of its own. The
+     * gateway needs no API key, and its model list is fetched at settings
+     * time, so no model is suggested here.
+     *
+     * The base URL is fixed without a trailing slash. The cache identity
+     * normalizes one away anyway (see `getProviderCacheIdentity`), but a
+     * template should hand the form the canonical spelling in the first place.
+     * `localhost` is deliberately NOT rewritten to `127.0.0.1`: the two are
+     * different strings and the identity must not pretend they are one service.
+     */
+    id: "magpie-local-gateway",
+    label: "MAGPIE 本地网关",
+    provider: "openai-compatible",
+    baseURL: "http://127.0.0.1:3425/v1",
+    model: "",
     needsApiKey: false,
   },
 ]

@@ -74,9 +74,21 @@ export function resolvePageTranslationProviderOrNull(
  * world, and putting it in the key would both leak it into every cache entry
  * and throw the cache away on every rotation. One helper so every cache
  * (page, subtitles, summaries, segmentation) keys the same way.
+ *
+ * `baseURL` is normalized by dropping trailing slashes before it enters the
+ * identity: `http://127.0.0.1:3425/v1` and `.../v1/` are one endpoint, and a
+ * preset that spells it one way must share a cache with a reader who typed the
+ * other. Only the trailing slash is folded. `localhost` and `127.0.0.1` stay
+ * different identities — nothing can tell reliably whether they are the same
+ * service, and guessing would make two endpoints share answers. An empty
+ * `apiKey` needs no special case: removing the key already leaves one identity
+ * for no key, an empty key and a key.
  */
 export function getProviderCacheIdentity(ref: SerializableProviderRef): string {
   const { apiKey: _apiKey, ...rest } = ref.config as { apiKey?: string } & Record<string, unknown>
+  if (typeof rest.baseURL === "string") {
+    rest.baseURL = rest.baseURL.replace(/\/+$/, "")
+  }
   return JSON.stringify(rest)
 }
 

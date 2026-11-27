@@ -106,6 +106,17 @@ optionsPage:
     apiKey: API key
     model: Model
     addPreset: Add a provider
+    loadModels: Load models
+    loadingModels: Loading…
+    pickModel: Pick a fetched model
+    routingGroups: Routing groups
+    models: Models
+    modelsEmpty: The endpoint returned no models. Type the model by hand.
+    test: Test
+    testing: Testing…
+    testOk: Connected
+    testEmpty: The model answered with nothing.
+    testNoModel: Fill in a model first.
   translation:
     title: Translation
     sourceLanguage: Source language

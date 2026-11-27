@@ -28,6 +28,19 @@ function configWith(providerId: string, apiKey?: string): ValidationConfig {
   }
 }
 
+/** The default OpenAI-compatible provider, moved to `baseURL`. */
+function configWithBaseURL(baseURL: string, apiKey?: string): ValidationConfig {
+  const providerId = DEFAULT_CONFIG.pageTranslation.providerId
+  const providersConfig = DEFAULT_CONFIG.providersConfig.map((provider) =>
+    provider.id === providerId ? { ...provider, baseURL, apiKey } : provider,
+  )
+  return {
+    providersConfig,
+    pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId },
+    language: DEFAULT_CONFIG.language,
+  }
+}
+
 describe("validateTranslationConfigAndToast", () => {
   beforeEach(() => {
     toastAdd.mockReset()
@@ -130,5 +143,74 @@ describe("validateTranslationConfigAndToast", () => {
       type: "error",
       title: "translation.noProviderConfigured",
     })
+  })
+})
+
+// A loopback endpoint has no account to authenticate to, so an empty key is not
+// a missing key there. The exemption is decided by the baseURL, exactly, and
+// only for literal loopback hosts: everything else keeps the old warning.
+describe("validateTranslationConfigAndToast loopback exemption", () => {
+  beforeEach(() => {
+    toastAdd.mockReset()
+  })
+
+  it("allows the local gateway preset's address with an empty key", () => {
+    const config = configWithBaseURL("http://127.0.0.1:3425/v1")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(true)
+    expect(toastAdd).not.toHaveBeenCalled()
+  })
+
+  it("allows localhost with an empty key", () => {
+    const config = configWithBaseURL("http://localhost:11434/v1")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(true)
+    expect(toastAdd).not.toHaveBeenCalled()
+  })
+
+  it("allows the IPv6 loopback with an empty key", () => {
+    // `URL.hostname` keeps the brackets of an IPv6 literal.
+    const config = configWithBaseURL("http://[::1]:3425/v1")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(true)
+    expect(toastAdd).not.toHaveBeenCalled()
+  })
+
+  it("still warns for a remote endpoint with an empty key", () => {
+    const config = configWithBaseURL("https://api.deepseek.com/v1")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
+  it("does not mistake a hostname that merely starts with a loopback address", () => {
+    // A suffix or prefix match would read this as loopback and send a keyless
+    // request to a remote host.
+    const config = configWithBaseURL("http://127.0.0.1.evil.com/v1")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
+  it("does not mistake a hostname that merely ends with localhost", () => {
+    const config = configWithBaseURL("http://localhost.example.com/v1")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
+  it("fails closed on an unparseable baseURL", () => {
+    const config = configWithBaseURL("not a url")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
+  it("leaves a loopback provider with a key working as before", () => {
+    const config = configWithBaseURL("http://127.0.0.1:3425/v1", API_KEY)
+
+    expect(validateTranslationConfigAndToast(config)).toBe(true)
+    expect(toastAdd).not.toHaveBeenCalled()
   })
 })

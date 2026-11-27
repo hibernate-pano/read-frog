@@ -49,6 +49,25 @@ describe("fresh-install defaults (ADR-005)", () => {
     expect(fresh.selectionToolbar.features.translate.providerId).toBe(OPENAI_COMPATIBLE_PROVIDER_ID)
   })
 
+  it("keeps every default provider reference off loopback", () => {
+    const referencedIds = [
+      fresh.pageTranslation.providerId,
+      fresh.videoSubtitles.providerId,
+      fresh.inputTranslation.providerId,
+      fresh.selectionToolbar.features.translate.providerId,
+    ]
+
+    for (const providerId of referencedIds) {
+      const provider = fresh.providersConfig.find((entry) => entry.id === providerId)
+      expect(provider).toBeDefined()
+      expect(isLoopbackTarget(provider?.baseURL)).toBe(false)
+    }
+
+    // The assertion above only means something if a loopback target is present
+    // somewhere in the preset list to begin with.
+    expect(isLoopbackTarget(getProviderPreset("magpie-local-gateway")?.baseURL)).toBe(true)
+  })
+
   it("keeps the exported default list in step with the fresh config", () => {
     expect(fresh.providersConfig).toEqual(DEFAULT_PROVIDER_CONFIG_LIST)
   })
@@ -84,5 +103,35 @@ describe("provider presets", () => {
     expect(second.id).not.toBe(first.id)
     expect(second.name).not.toBe(first.name)
     expect(providersConfigSchema.parse([first, second])).toHaveLength(2)
+  })
+
+  it("offers MAGPIE's local gateway as a prefilled openai-compatible provider", () => {
+    const preset = getProviderPreset("magpie-local-gateway")!
+
+    expect(preset).toMatchObject({
+      provider: "openai-compatible",
+      baseURL: "http://127.0.0.1:3425/v1",
+      model: "",
+      needsApiKey: false,
+    })
+    // The canonical spelling the cache identity normalizes to: no trailing slash.
+    expect(preset.baseURL.endsWith("/")).toBe(false)
+  })
+
+  it("builds the MAGPIE provider with no key and no default model, off the fresh config", () => {
+    const preset = getProviderPreset("magpie-local-gateway")!
+    const fresh = buildFreshDefaultConfig()
+    const config = buildProviderConfigFromPreset(preset, fresh.providersConfig)
+
+    expect(providerConfigItemSchema.parse(config)).toEqual(config)
+    expect(config.provider).toBe("openai-compatible")
+    expect(config.baseURL).toBe("http://127.0.0.1:3425/v1")
+    expect(config.enabled).toBe(true)
+    expect(config.apiKey).toBeUndefined()
+    expect(config.model).toMatchObject({ isCustomModel: true, customModel: "" })
+    expect(fresh.providersConfig.some((provider) => provider.id === config.id)).toBe(false)
+    expect(fresh.providersConfig.some((provider) => provider.baseURL === preset.baseURL)).toBe(
+      false,
+    )
   })
 })

@@ -94,6 +94,7 @@ configRecovery:
   descriptionPreserved: Your saved settings are still untouched. For this session, only the parts that could not be read are using defaults.
   descriptionBackedUp: Some of your previous settings could not be read, so they were backed up first. The affected parts are using defaults.
   resetSections: "$1 section(s) are using defaults."
+  droppedProviderRows: "$1 provider row(s) were dropped as invalid."
   download: Download the original settings
   dismiss: Dismiss
 optionsPage:

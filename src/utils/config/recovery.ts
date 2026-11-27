@@ -121,6 +121,8 @@ export interface ConfigRecoveryNotice {
   recoveredAt: number
   /** Sections that could not be read and are using defaults for now. */
   resetSections: ConfigSectionKey[]
+  /** Provider rows dropped while salvaging an otherwise unreadable providers list. */
+  droppedProviderRows: number
   /** A preserved copy of the previous document, when a write has already replaced it. */
   backupKey: `local:${string}` | null
 }
@@ -133,17 +135,21 @@ export async function readConfigRecoveryNotice(): Promise<ConfigRecoveryNotice |
   return {
     recoveredAt: notice.recoveredAt,
     resetSections: notice.resetSections,
+    // Notices written before the count existed are read as "none dropped".
+    droppedProviderRows: notice.droppedProviderRows ?? 0,
     backupKey: notice.backupKey ?? null,
   }
 }
 
 export async function writeConfigRecoveryNotice(input: {
   resetSections: ConfigSectionKey[]
+  droppedProviderRows?: number
   backupKey: `local:${string}` | null
 }): Promise<ConfigRecoveryNotice> {
   const notice: ConfigRecoveryNotice = {
     recoveredAt: Date.now(),
     resetSections: input.resetSections,
+    droppedProviderRows: input.droppedProviderRows ?? 0,
     backupKey: input.backupKey,
   }
   await storage.setItem<ConfigRecoveryNotice>(`local:${CONFIG_RECOVERY_NOTICE_KEY}`, notice)

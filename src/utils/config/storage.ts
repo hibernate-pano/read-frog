@@ -64,8 +64,10 @@ export async function backupInvalidStoredConfig(
   }
 
   const backup = await createConfigBackup(rawConfig)
+  const recovery = recoverConfig(rawConfig)
   await writeConfigRecoveryNotice({
-    resetSections: recoverConfig(rawConfig).resetSections,
+    resetSections: recovery.resetSections,
+    droppedProviderRows: recovery.droppedProviderRows,
     backupKey: backup.key,
   })
   return backup.key

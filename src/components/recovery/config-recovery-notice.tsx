@@ -101,6 +101,11 @@ export function ConfigRecoveryNotice() {
           {i18n.t("configRecovery.resetSections", [String(notice.resetSections.length)])}
         </p>
       )}
+      {notice.droppedProviderRows > 0 && (
+        <p className="text-caption text-muted-foreground">
+          {i18n.t("configRecovery.droppedProviderRows", [String(notice.droppedProviderRows)])}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

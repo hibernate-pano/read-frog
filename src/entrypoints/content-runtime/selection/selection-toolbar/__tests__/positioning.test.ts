@@ -123,7 +123,7 @@ describe("selection toolbar positioning", () => {
     expect(getSelectionDirection(startX, startY, endX, endY)).toBe(direction)
   })
 
-  it("positions and clamps a toolbar inside the viewport", () => {
+  it("positions a toolbar inside the viewport and clamps it horizontally", () => {
     expect(
       getToolbarViewportPosition(
         SelectionDirection.BOTTOM_RIGHT,
@@ -132,7 +132,7 @@ describe("selection toolbar positioning", () => {
         viewport,
         25,
       ),
-    ).toEqual({ x: 975, y: 725 })
+    ).toEqual({ x: 975, y: 720 })
   })
 
   describe("placement", () => {
@@ -214,6 +214,136 @@ describe("selection toolbar positioning", () => {
           { top: -200, bottom: -100 },
         ),
       ).toEqual({ x: 200, y: 25 })
+    })
+  })
+
+  describe("flipping to the side with room", () => {
+    // The QA viewport: 900px tall, the pointer released on the last line.
+    const tallViewport = {
+      top: 0,
+      right: 1265,
+      bottom: 900,
+      left: 0,
+      width: 1265,
+      height: 900,
+    }
+    // A viewport too short for the card on either side of the cursor.
+    const shortViewport = {
+      top: 0,
+      right: 1200,
+      bottom: 200,
+      left: 0,
+      width: 1200,
+      height: 200,
+    }
+    // The card as it measures itself: 360 wide, 97 tall.
+    const cardSize = { width: 360, height: 97 }
+    // The 32px trigger.
+    const triggerSize = { width: 72, height: 32 }
+
+    it("keeps the toolbar below the cursor when it fits there", () => {
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.BOTTOM_RIGHT,
+          { x: 694, y: 400 },
+          cardSize,
+          tallViewport,
+          8,
+        ),
+      ).toEqual({ x: 694, y: 420 })
+    })
+
+    it("keeps the trigger below the cursor where the card has to flip", () => {
+      // The same anchor, a smaller toolbar: the trigger fits below, the card
+      // does not. One algorithm, one anchor, the measured size decides.
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.BOTTOM_RIGHT,
+          { x: 694, y: 788.625 },
+          triggerSize,
+          tallViewport,
+          8,
+        ),
+      ).toEqual({ x: 694, y: 808.625 })
+    })
+
+    it("flips above the cursor when the card does not fit below", () => {
+      // The QA case: the pointer was released at 788.625, the card is 97 tall,
+      // so below it reaches 905.6 — past the viewport's bottom minus the 8px
+      // margin. Above the cursor there is 768.6 of room.
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.BOTTOM_RIGHT,
+          { x: 694, y: 788.625 },
+          cardSize,
+          tallViewport,
+          8,
+        ),
+      ).toEqual({ x: 694, y: 671.625 })
+    })
+
+    it("flips above the cursor for an anchor at the viewport's bottom edge", () => {
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.BOTTOM_RIGHT,
+          { x: 694, y: 808 },
+          cardSize,
+          tallViewport,
+          8,
+        ),
+      ).toEqual({ x: 694, y: 691 })
+    })
+
+    it("stays below the cursor when an upward drag has no room above", () => {
+      // The top of the viewport: above the cursor there is no room at all,
+      // below it there is plenty.
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.TOP_RIGHT,
+          { x: 694, y: 20 },
+          cardSize,
+          tallViewport,
+          8,
+        ),
+      ).toEqual({ x: 694, y: 40 })
+    })
+
+    it("takes the roomier side below when neither side fits", () => {
+      // Room above: 100, room below: 60 — neither holds a 97px card.
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.BOTTOM_RIGHT,
+          { x: 300, y: 120 },
+          cardSize,
+          shortViewport,
+          8,
+        ),
+      ).toEqual({ x: 300, y: 8 })
+    })
+
+    it("takes the roomier side above when neither side fits", () => {
+      // Room above: 60, room below: 100 — neither holds a 97px card.
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.TOP_RIGHT,
+          { x: 300, y: 80 },
+          cardSize,
+          shortViewport,
+          8,
+        ),
+      ).toEqual({ x: 300, y: 95 })
+    })
+
+    it("clamps the card horizontally when it flips", () => {
+      expect(
+        getToolbarViewportPosition(
+          SelectionDirection.BOTTOM_RIGHT,
+          { x: 1200, y: 788.625 },
+          cardSize,
+          tallViewport,
+          8,
+        ),
+      ).toEqual({ x: 897, y: 671.625 })
     })
   })
 

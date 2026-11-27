@@ -1777,7 +1777,9 @@ describe("selectionToolbar - positioning logic", () => {
     })
 
     expect(toolbar.style.left).toBe("652px")
-    expect(toolbar.style.top).toBe("542px")
+    // The cursor is 30px from the shrunken viewport's bottom, so the toolbar
+    // no longer fits below it and opens above the cursor instead.
+    expect(toolbar.style.top).toBe("500px")
   })
 
   it("should re-clamp when ResizeObserver reports a toolbar size change", async () => {
@@ -1813,7 +1815,9 @@ describe("selectionToolbar - positioning logic", () => {
     })
 
     expect(toolbar.style.left).toBe("892px")
-    expect(toolbar.style.top).toBe("692px")
+    // The toolbar grew to 100px, so it no longer fits below the cursor and
+    // opens above it instead of being pulled back to the viewport's bottom.
+    expect(toolbar.style.top).toBe("580px")
   })
 
   it("should maintain toolbar visibility when window is resized", async () => {

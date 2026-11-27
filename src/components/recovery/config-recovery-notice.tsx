@@ -1,8 +1,10 @@
 import { kebabCase } from "case-anything"
 import { saveAs } from "file-saver"
 import { useEffect, useState } from "react"
+import { storage } from "#imports"
 import {
   clearConfigRecoveryNotice,
+  CONFIG_RECOVERY_NOTICE_KEY,
   readConfigRecoveryNotice,
   readConfigRecoverySource,
   type ConfigRecoveryNotice as ConfigRecoveryNoticeData,
@@ -27,15 +29,28 @@ export function ConfigRecoveryNotice() {
 
   useEffect(() => {
     let active = true
-    void readConfigRecoveryNotice()
-      .then((value) => {
-        if (active) setNotice(value)
-      })
-      .catch(() => {
-        // The notice is informational; failing to load it must not break the page.
-      })
+    let latestRead = 0
+    // Read through the normalized reader rather than using the raw watched
+    // value: it validates the shape and turns an absent notice into null. The
+    // raw `storage.watch` is the point — unlike `storageAdapter.watch`, it
+    // reports removals, so a dismissed notice disappears here too.
+    const refresh = () => {
+      const read = ++latestRead
+      void readConfigRecoveryNotice()
+        .then((value) => {
+          // Only the newest read wins: the first read must not put an older
+          // notice back after a change notification has already updated it.
+          if (active && read === latestRead) setNotice(value)
+        })
+        .catch(() => {
+          // The notice is informational; failing to load it must not break the page.
+        })
+    }
+    refresh()
+    const unwatch = storage.watch<unknown>(`local:${CONFIG_RECOVERY_NOTICE_KEY}`, refresh)
     return () => {
       active = false
+      unwatch()
     }
   }, [])
 
@@ -61,7 +76,8 @@ export function ConfigRecoveryNotice() {
   }
 
   const handleDismiss = async () => {
-    setNotice(null)
+    // The stored notice is the source of truth: clearing it makes the watch
+    // above hide this panel, so a failed clear keeps it visible.
     try {
       await clearConfigRecoveryNotice()
     } catch {

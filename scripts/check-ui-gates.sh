@@ -6,7 +6,8 @@
 #
 # 五条门，编号与规格 §7（2026-11-26 裁定后的版本）一一对应：
 #   门 1 / U1  字号      text-(xs|sm|base|lg|xl|2xl)（排除 preview）      目标 0
-#   门 2 / U2  圆角      rounded-(sm|md|xl|2xl|3xl|4xl|[)                 目标 0
+#   门 2 / U2  圆角      rounded-(sm|md|xl|2xl|3xl|4xl|[)（排除 preview
+#                        与玻璃 token --rf-glass-radius-(pill|box|panel)） 目标 0
 #   门 3 / U3  裸色      (text|bg|border)-(neutral|slate|zinc|gray)-N     目标 0（基线 45）
 #   门 4 / U4  读本层    已定义 token 必须被引用（清单现读 theme.css）   目标 ≥1
 #   门 5 / U5  外部请求  WXT_WEBSITE_URL                                  目标 0
@@ -159,7 +160,7 @@ echo
 # ------------------------------------------------------------------ 门 1 / U1 字号
 echo "--- 门 1 / U1 字号（§7：应为 0）---"
 HITS="${TMP}/u1"; KEEP="${TMP}/u1.keep"; DROP="${TMP}/u1.drop"
-grep -rnE 'text-(xs|sm|base|lg|xl|2xl)\b' src --include='*.tsx' 2>/dev/null | grep -v preview > "${HITS}" || true
+grep -rnE 'text-(xs|sm|base|lg|xl|2xl)\b' src --include='*.tsx' --exclude='*preview*' 2>/dev/null > "${HITS}" || true
 RAW="$(wc -l < "${HITS}" | tr -d ' ')"
 filter_hits U1 "${HITS}" "${KEEP}" "${DROP}"
 judge U1 "${KEEP}" "${DROP}" "${RAW}" "字号收敛"
@@ -167,18 +168,24 @@ judge U1 "${KEEP}" "${DROP}" "${RAW}" "字号收敛"
 [ -s "${KEEP}" ] && sed 's/^/    残留 /' "${KEEP}"
 
 # ------------------------------------------------------------------ 门 2 / U2 圆角
-echo "--- 门 2 / U2 圆角（§7：应为 0；玻璃 pill 与 preview 除外）---"
-# 规格原命令：排除项按 token 精确匹配（--rf-glass-radius-pill），不按文件排除。
-SPEC_U2="$(grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' 2>/dev/null \
-  | grep -vE 'preview|subtitles.content|--rf-glass-radius-pill' | wc -l | tr -d ' ')"
+echo "--- 门 2 / U2 圆角（§7：应为 0；排除 preview 与玻璃 token --rf-glass-radius-(pill|box|panel)）---"
+# 规格原命令：preview 的排除落在 grep 的文件选择上（不经过输出管道）；玻璃半径按 token
+# 精确匹配（pill / box / panel 三个），不按文件排除 —— token 留在行内容上，-h 也不会失效。
+# 第一条 grep 不加 `--`：之后的 --include / --exclude 会被当成文件名操作数而静默失效。
+U2_RAW="$(grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' --exclude='*preview*' 2>/dev/null | wc -l | tr -d ' ')"
+SPEC_U2="$(grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' --exclude='*preview*' 2>/dev/null \
+  | grep -vE -- '--rf-glass-radius-(pill|box|panel)' | wc -l | tr -d ' ')"
 HITS="${TMP}/u2"; KEEP="${TMP}/u2.keep"; DROP="${TMP}/u2.drop"
-grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' 2>/dev/null | grep -vE 'preview|subtitles.content' > "${HITS}" || true
+grep -rnE 'rounded-(sm|md|xl|2xl|3xl|4xl|\[)' src --include='*.tsx' --exclude='*preview*' 2>/dev/null \
+  | grep -vE -- '--rf-glass-radius-(pill|box|panel)' > "${HITS}" || true
 RAW="$(wc -l < "${HITS}" | tr -d ' ')"
 filter_hits U2 "${HITS}" "${KEEP}" "${DROP}"
 judge U2 "${KEEP}" "${DROP}" "${RAW}" "圆角收敛"
 KEPT="$(wc -l < "${KEEP}" | tr -d ' ')"
-echo "    规格原命令（token 精确排除 --rf-glass-radius-pill）：${SPEC_U2}"
-echo "    本门口径（原始 grep + 豁免清单的 class 条目）：原始 ${RAW} → 剩余 ${KEPT}"
+EXEMPTED="$(wc -l < "${DROP}" | tr -d ' ')"
+GLASS_EXCLUDED=$((U2_RAW - RAW))
+echo "    规格原命令（玻璃 token 精确排除 --rf-glass-radius-(pill|box|panel)）：${SPEC_U2}"
+echo "    本门口径：原始 ${U2_RAW} → 玻璃 token 排除 ${GLASS_EXCLUDED} → 豁免 ${EXEMPTED} → 剩余 ${KEPT}"
 if [ "${SPEC_U2}" = "${KEPT}" ]; then
   echo "    两个口径的计数一致 ✓"
 else

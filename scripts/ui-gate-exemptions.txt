@@ -10,17 +10,17 @@
 #
 # 门（规格 §7，2026-11-26 裁定后的五条）：
 #   U1 字号         text-(xs|sm|base|lg|xl|2xl)（排除 preview）         —— 目标 0
-#   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)（排除 preview、
-#                   subtitles.content，玻璃 pill token 豁免）            —— 目标 0
+#   U2 圆角         rounded-(sm|md|xl|2xl|3xl|4xl|[)（排除 preview 与玻璃
+#                   token --rf-glass-radius-(pill|box|panel)）           —— 目标 0
 #   U3 裸色         (text|bg|border)-(neutral|slate|zinc|gray)-N        —— 目标 0（基线 45）
 #   U4 读本层 token 已定义必须被引用（扫 ts/tsx，不扫 css）           —— 目标 1
 #      U4 的 token 清单不在此维护：脚本从 theme.css 的定义行现读。
 #   U5 外部请求     WXT_WEBSITE_URL                                     —— 目标 0
 #
 # 豁免只按 class 表达（token 级），不接受 path 条目：按文件排除会把同文件里的真违规
-# 一起放过（§7 口径修正第 3 条）。脚本见到 path 条目会直接报错退出。preview 与
-# subtitles.content 的排除不在本清单里 —— 它们是 §7 那几条 grep 命令自带的排除，
-# 属于「检查本身」，不是白名单。
+# 一起放过（§7 口径修正第 3 条）。脚本见到 path 条目会直接报错退出。preview 是演示
+# fixture 的路径排除，属于「检查本身」，不是白名单；玻璃半径按 token
+# （--rf-glass-radius-(pill|box|panel)）排除，理由同一层。
 #
 # oxlint 侧的限制（所以 .oxlintrc.json 没有动）：
 #   .oxlintrc.json 装的是 import/react/typescript/vitest 等语义规则，没有「禁用某些
@@ -29,9 +29,9 @@
 #   拿掉（放弃检查），不是豁免。oxlint 也没有自定义规则入口，所以这层白名单只能落在
 #   本清单 + check-ui-gates.sh 里。
 
-EXEMPT	U2	class	rounded-\[var\(--rf-glass-radius-pill\)\]	§7 口径修正第 3 条：「门 2 的排除项按 token 精确匹配（--rf-glass-radius-pill），不要按文件排除整个 selection-toolbar —— 否则同文件里的真违规会被一起放过」。玻璃 pill 是 §1.9 的 --rf-glass-radius-pill（999px），是玻璃自己的形状，不是 chrome 的 8px 档位。box / panel 两个玻璃半径只出现在 subtitles.content（命令已排除），所以这里只列 pill 一个 token
+EXEMPT	U2	class	rounded-\[var\(--rf-glass-radius-pill\)\]	§7 口径修正第 3 条：「门 2 的排除项按 token 精确匹配（--rf-glass-radius-pill），不要按文件排除整个 selection-toolbar —— 否则同文件里的真违规会被一起放过」。玻璃 pill 是 §1.9 的 --rf-glass-radius-pill（999px），是玻璃自己的形状，不是 chrome 的 8px 档位。box / panel 两个玻璃 token 已由门 2 的 grep 按 token 排除，所以豁免清单里只留 pill 这一条；它当前不再产生 drop。
 GATE	U1	pass	0	§7 门 1「字号已收敛（应为 0）」：text-(xs|sm|base|lg|xl|2xl) 全站应为 0（命令自带 preview 排除）
-GATE	U2	pass	0	§7 门 2「圆角已收敛（应为 0；玻璃 pill 与 preview 除外）」：命令自带 preview / subtitles.content 排除，剩下的按上面的 token 豁免后应为 0
+GATE	U2	pass	0	§7 门 2「圆角已收敛（应为 0；玻璃 token 与 preview 除外）」：命令自带 preview 路径排除与 --rf-glass-radius-(pill|box|panel) 玻璃 token 排除（不按文件排除），剩下的按上面的 token 豁免后应为 0
 GATE	U3	pass	0	§7 门 3「主题中性裸色已收回语义层（应为 0；M1 树基线 51 → 六步分支 45）」：目标 0，基线 45，存量 45 处主题中性色全部收回语义层 —— 现状未达，颜色实现待映射表
 GATE	U4	pass	1	§7 门 4「读本层颜色已接线」：已定义的 --rf-reader-* token 必须被引用，清单由脚本从 theme.css 的定义行现读（@theme 里的引用行不算定义）；引用两种写法都认 —— var(--rf-reader-X) 字面或 (bg|text|border|fill|stroke)-reader-X 映射类名；只扫 ts/tsx 不扫 css，否则 theme.css 的定义行会把自己数成通过；已定义 token 数 <1 时直接 FAIL，防空集通过
 GATE	U5	pass	0	§7 门 5「零外部请求（应为 0）」：WXT_WEBSITE_URL 应为 0

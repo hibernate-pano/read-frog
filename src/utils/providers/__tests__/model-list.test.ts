@@ -56,6 +56,40 @@ describe("parseProviderModelList", () => {
   it("rejects a JSON answer with no data array", () => {
     expect(() => parseProviderModelList('{"models":[]}')).toThrow(/no data array/)
   })
+
+  it("cuts a long non-JSON answer at 2 KB and says it was cut", () => {
+    const body = "<html>".repeat(600)
+    let message = ""
+    try {
+      parseProviderModelList(body)
+    } catch (error) {
+      message = (error as Error).message
+    }
+
+    const prefix = "Model list is not JSON: "
+    const suffix = "…已截断"
+    expect(message.startsWith(prefix)).toBe(true)
+    expect(message).toContain(body.slice(0, 2048))
+    expect(message).toContain(suffix)
+    expect(message.length).toBeLessThanOrEqual(prefix.length + 2048 + suffix.length)
+  })
+
+  it("cuts a long data-less JSON answer at 2 KB too", () => {
+    const body = `{"models":["${"x".repeat(4096)}"]}`
+    let message = ""
+    try {
+      parseProviderModelList(body)
+    } catch (error) {
+      message = (error as Error).message
+    }
+
+    const prefix = "Model list has no data array: "
+    const suffix = "…已截断"
+    expect(message.startsWith(prefix)).toBe(true)
+    expect(message).toContain(body.slice(0, 2048))
+    expect(message).toContain(suffix)
+    expect(message.length).toBeLessThanOrEqual(prefix.length + 2048 + suffix.length)
+  })
 })
 
 describe("buildProviderModelListHeaders", () => {
@@ -118,6 +152,24 @@ describe("fetchProviderModels", () => {
     sendMessageMock.mockResolvedValue({ status: 502, statusText: "Bad Gateway", headers: [], body })
 
     await expect(fetchProviderModels(GATEWAY)).rejects.toThrow(`HTTP 502 Bad Gateway\n${body}`)
+  })
+
+  it("cuts a long HTTP error body at 2 KB and says it was cut", async () => {
+    const body = "gateway trace ".repeat(300)
+    sendMessageMock.mockResolvedValue({ status: 502, statusText: "Bad Gateway", headers: [], body })
+
+    let message = ""
+    try {
+      await fetchProviderModels(GATEWAY)
+    } catch (caught) {
+      message = (caught as Error).message
+    }
+    const prefix = "HTTP 502 Bad Gateway\n"
+    const suffix = "…已截断"
+    expect(message.startsWith(prefix)).toBe(true)
+    expect(message).toContain(body.slice(0, 2048))
+    expect(message).toContain(suffix)
+    expect(message.length).toBeLessThanOrEqual(prefix.length + 2048 + suffix.length)
   })
 
   it("refuses providers whose protocol has no /models endpoint here", async () => {

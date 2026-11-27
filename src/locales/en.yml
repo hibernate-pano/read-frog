@@ -116,6 +116,7 @@ optionsPage:
     testing: Testing…
     testOk: Connected
     testEmpty: The model answered with nothing.
+    testNoModel: Fill in a model first.
   translation:
     title: Translation
     sourceLanguage: Source language

@@ -3,6 +3,13 @@ import { sendMessage } from "@/utils/message"
 import { getProviderHeadersWithOverride } from "./headers"
 import { getProviderModelsURL } from "./models-url"
 
+/** Error bodies are shown to the reader, not kept as evidence: cap what is echoed. */
+const ERROR_BODY_LIMIT = 2048
+
+function truncateForDisplay(text: string, limit = ERROR_BODY_LIMIT): string {
+  return text.length > limit ? `${text.slice(0, limit)}…已截断` : text
+}
+
 /**
  * Read the model ids out of an OpenAI-compatible `GET /models` answer.
  *
@@ -18,12 +25,12 @@ export function parseProviderModelList(body: string): string[] {
   try {
     payload = JSON.parse(body)
   } catch {
-    throw new Error(`Model list is not JSON: ${body}`)
+    throw new Error(`Model list is not JSON: ${truncateForDisplay(body)}`)
   }
 
   const entries = (payload as { data?: unknown } | null)?.data
   if (!Array.isArray(entries)) {
-    throw new Error(`Model list has no data array: ${body}`)
+    throw new Error(`Model list has no data array: ${truncateForDisplay(body)}`)
   }
 
   const ids: string[] = []
@@ -73,9 +80,10 @@ export function buildProviderModelListHeaders(
  * browser would block the options page from reading the answer. The background
  * runs under the extension's host permissions, which already cover loopback.
  *
- * An HTTP failure is reported with the status line and the response body
- * verbatim — the gateway's own message is the one that tells the reader what to
- * fix (a rate-limited model, a gateway that is not running).
+ * An HTTP failure is reported with the status line and the start of the
+ * response body — the gateway's own message is the one that tells the reader
+ * what to fix (a rate-limited model, a gateway that is not running) — cut at
+ * 2 KB so a long HTML error page cannot flood the settings row.
  */
 export async function fetchProviderModels(providerConfig: LLMProviderConfig): Promise<string[]> {
   if (providerConfig.provider !== "openai-compatible") {
@@ -90,7 +98,7 @@ export async function fetchProviderModels(providerConfig: LLMProviderConfig): Pr
   })
 
   if (response.status < 200 || response.status >= 300) {
-    const body = response.body.trim()
+    const body = truncateForDisplay(response.body.trim())
     throw new Error(
       `HTTP ${response.status} ${response.statusText}${body ? `\n${body}` : ""}`.trim(),
     )

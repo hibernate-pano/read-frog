@@ -328,7 +328,7 @@ function ProviderSelect({
   )
 }
 
-function ProviderRow({
+export function ProviderRow({
   provider,
   onChange,
 }: {
@@ -346,26 +346,57 @@ function ProviderRow({
     message?: string
   }>({ status: "idle" })
 
+  // A fetched list belongs to the base URL it came from. Changing the URL
+  // drops the list and its error, and makes any answer still in flight stale,
+  // so the row never shows or selects a model from the previous gateway.
+  const modelsRequest = React.useRef(0)
+  const previousBaseURL = React.useRef(provider.baseURL)
+  React.useEffect(() => {
+    if (previousBaseURL.current === provider.baseURL) {
+      return
+    }
+    previousBaseURL.current = provider.baseURL
+    modelsRequest.current += 1
+    setModels(null)
+    setModelsError("")
+    setIsLoadingModels(false)
+  }, [provider.baseURL])
+
   // The model list is a convenience, never a gate: a failed fetch leaves the
   // text field exactly as it was, and the model stays saveable by hand.
   const loadModels = async () => {
+    const request = ++modelsRequest.current
     setIsLoadingModels(true)
     setModelsError("")
     try {
       const list = await fetchProviderModels(provider)
+      if (request !== modelsRequest.current) {
+        return
+      }
       setModels(list)
       if (list.length === 0) {
         setModelsError(t("optionsPage.providers.modelsEmpty"))
       }
     } catch (error) {
+      if (request !== modelsRequest.current) {
+        return
+      }
       setModels(null)
       setModelsError(error instanceof Error ? error.message : String(error))
     } finally {
-      setIsLoadingModels(false)
+      if (request === modelsRequest.current) {
+        setIsLoadingModels(false)
+      }
     }
   }
 
   const testProvider = async () => {
+    // An empty model would reach the provider layer as a setup error worded for
+    // developers. Answer in the row's own language instead.
+    if (!modelValue.trim()) {
+      setTest({ status: "error", message: t("optionsPage.providers.testNoModel") })
+      return
+    }
     setTest({ status: "testing" })
     try {
       const response = await sendMessage("backgroundGenerateText", {

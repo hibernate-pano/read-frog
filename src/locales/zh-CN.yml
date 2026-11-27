@@ -116,6 +116,7 @@ optionsPage:
     testing: 测试中…
     testOk: 连接正常
     testEmpty: 模型没有返回任何内容。
+    testNoModel: 请先填写模型。
   translation:
     title: 翻译
     sourceLanguage: 原文语言

@@ -15,7 +15,7 @@
 | `config$`                        | 配置的元数据：`{ schemaVersion, lastModifiedAt }`（WXT 的 meta 约定） |
 | `config.backup.<毫秒时间戳>`     | 一份备份：`{ key, savedAt, config }`，其中 `config` 是替换前的原始文档 |
 | `config.backupIndex`             | 备份索引：`{ key, savedAt }[]`，按时间从旧到新；只用于裁剪旧备份     |
-| `configRecoveryNotice`           | 设置页那条提示：`{ recoveredAt, resetSections, backupKey }`          |
+| `configRecoveryNotice`           | 设置页那条提示：`{ recoveredAt, resetSections, backupKey, droppedProviderRows }` |
 
 备份条目里的 `key` 字段会写成 `local:config.backup.<时间戳>`（代码里的完整键名）；真正的存储键没有 `local:` 前缀，查找时以浏览器里看到的键名为准。
 

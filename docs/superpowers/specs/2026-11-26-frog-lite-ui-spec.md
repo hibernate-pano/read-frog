@@ -522,7 +522,9 @@ grep -rE "rounded-(sm|md|xl|2xl|3xl|4xl|\[)" src --include="*.tsx" | grep -vE "p
 grep -rhoE "\b(text|bg|border)-(neutral|slate|zinc|gray)-[0-9]+" src --include="*.tsx" | wc -l
 
 # 门 4 / U4 读本层（已定义的必须被引用）—— 判据全文见下方口径修正第 2 条
-defined=$(grep -ohE -- "--rf-reader-[a-z-]+" src/assets/styles/theme.css | sort -u)
+# 只匹配行尾带冒号的定义行：@theme inline 里的 `--color-reader-X: var(--rf-reader-X)`
+# 是引用不是定义，算进来的话，一个只被引用、从未定义过的 token 会变成假红。
+defined=$(grep -ohE -- "--rf-reader-[a-z-]+[[:space:]]*:" src/assets/styles/theme.css | sed 's/[[:space:]]*:$//' | sort -u)
 [ -n "$defined" ] || { echo "已定义读本 token 数为 0（防空判）"; exit 1; }
 for t in $defined; do
   n=$(grep -rhoE "var\($t\)|(bg|text|border|fill|stroke)-${t#--rf-}" src --include="*.ts" --include="*.tsx" | wc -l)

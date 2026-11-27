@@ -512,8 +512,10 @@
 实现完成、提 PR 前逐条跑（`scripts/check-ui-gates.sh` 是这五条的自动化版本，一命令判 0/1）：
 
 ```bash
-# 门 1 字号已收敛（应为 0）
-grep -rE "text-(xs|sm|base|lg|xl|2xl)\b" src --include="*.tsx" | grep -v preview | wc -l
+# 门 1 字号已收敛（应为 0；preview 除外）
+# 与门 2 同构：排除走 grep 自己的文件选择（--exclude），别挂输出管道
+#   `| grep -v preview`（原因见门 2 注释）。
+grep -rnE 'text-(xs|sm|base|lg|xl|2xl)\b' src --include='*.tsx' --exclude='*preview*' | wc -l
 
 # 门 2 圆角已收敛（目标 0；玻璃 pill/box/panel 与 preview 除外）
 # 六步分支（3541617d）现状 1：subtitles-sidebar/sidebar-shell.tsx:18 的 rounded-[20px]

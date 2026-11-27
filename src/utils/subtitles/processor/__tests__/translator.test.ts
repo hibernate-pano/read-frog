@@ -25,6 +25,11 @@ vi.mock("@/utils/message", () => ({
 function configWith(overrides: Partial<Config> = {}): Config {
   return {
     ...DEFAULT_CONFIG,
+    // A key, as a real install has before subtitles may call a remote provider.
+    providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
+      ...provider,
+      apiKey: provider.apiKey ?? "sk-test",
+    })),
     pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, enableAIContentAware: true },
     ...overrides,
   }

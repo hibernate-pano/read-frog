@@ -1,6 +1,10 @@
 import type { ProviderConfig, ProvidersConfig } from "@/types/config/provider"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
-import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
+import {
+  isAPIProviderConfig,
+  isLLMProviderConfig,
+  isTranslateProviderConfig,
+} from "@/types/config/provider"
 
 export type ProviderCapability = FeatureKey | "languageDetection"
 type ProviderConfigPredicate<T extends ProviderConfig = ProviderConfig> = (
@@ -52,6 +56,59 @@ export function getProviderUnavailableReason(
   }
   if (!isLLMProviderConfig(providerConfig)) {
     return "incompatible"
+  }
+  return null
+}
+
+export type ProviderKeyUnavailableReason = "missingApiKey"
+
+/**
+ * Whether a provider's endpoint lives on this machine.
+ *
+ * A loopback endpoint needs no API key: there is no account to authenticate to.
+ * The guard below already allows Ollama for that reason, by provider type; this
+ * states the same rule by address, so an OpenAI-compatible local gateway is
+ * allowed without widening anything for a remote provider.
+ *
+ * Exact hostnames only — a suffix match would accept `127.0.0.1.evil.com` — and
+ * a missing or unparseable URL fails closed, keeping the old "no key" warning.
+ */
+function isLoopbackBaseURL(baseURL?: string): boolean {
+  if (!baseURL) return false
+
+  let hostname: string
+  try {
+    hostname = new URL(baseURL).hostname
+  } catch {
+    return false
+  }
+
+  return (
+    hostname === "localhost" ||
+    // `URL.hostname` keeps the brackets of an IPv6 literal.
+    hostname === "[::1]" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
+  )
+}
+
+/**
+ * Why a configured provider cannot authenticate to its endpoint, or null when
+ * it can: a keyless provider may only talk to this machine.
+ *
+ * One decision for every path that sends a translation request — page
+ * translation and subtitles both ask this — so a fresh install cannot be
+ * stopped on one path and reach the network on the other.
+ */
+export function getProviderKeyUnavailableReason(
+  providerConfig: ProviderConfig,
+): ProviderKeyUnavailableReason | null {
+  if (
+    isAPIProviderConfig(providerConfig) &&
+    !providerConfig.apiKey?.trim() &&
+    providerConfig.provider !== "ollama" &&
+    !isLoopbackBaseURL(providerConfig.baseURL)
+  ) {
+    return "missingApiKey"
   }
   return null
 }

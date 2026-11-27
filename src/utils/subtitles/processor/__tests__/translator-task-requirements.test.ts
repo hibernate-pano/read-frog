@@ -26,7 +26,9 @@ vi.mock("@/utils/providers/provider-ref", async () => {
   return { ...actual, serializeProviderRef: serializeProviderRefMock }
 })
 
-const PROVIDER = DEFAULT_PROVIDER_CONFIG["openai-compatible"]
+// A usable provider in these tests: the shipped default, with the key a real
+// install needs before subtitles will talk to its remote endpoint.
+const PROVIDER = { ...DEFAULT_PROVIDER_CONFIG["openai-compatible"], apiKey: "sk-test" }
 
 function configWithProvider(provider: { id: string }) {
   return {
@@ -101,6 +103,44 @@ describe("subtitles task requirements", () => {
     await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
       status: "ok",
       ref: { kind: "local", config: PROVIDER },
+    })
+  })
+
+  it("reports a keyless provider on a remote endpoint as missing a key", async () => {
+    const { resolveSubtitlesProvider } = await import("../translator")
+    const keyless = { ...DEFAULT_PROVIDER_CONFIG["openai-compatible"], apiKey: "" }
+    const config = configWithProvider(keyless) as never
+
+    // The default remote endpoint with no key: asking it would only reach the
+    // network to be refused, so the resolution says why before anything is sent.
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "missingApiKey",
+    })
+  })
+
+  it("reports a whitespace-only key on a remote endpoint as missing a key", async () => {
+    const { resolveSubtitlesProvider } = await import("../translator")
+    // A key of spaces is no key: only `trim` keeps it from passing the guard.
+    const blank = { ...DEFAULT_PROVIDER_CONFIG["openai-compatible"], apiKey: "   " }
+    const config = configWithProvider(blank) as never
+
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "missingApiKey",
+    })
+  })
+
+  it("still resolves a keyless provider whose endpoint is on this machine", async () => {
+    const { resolveSubtitlesProvider } = await import("../translator")
+    const localGateway = {
+      ...DEFAULT_PROVIDER_CONFIG["openai-compatible"],
+      apiKey: "",
+      baseURL: "http://127.0.0.1:3425/v1",
+    }
+    const config = configWithProvider(localGateway) as never
+
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "ok",
+      ref: { kind: "local", config: localGateway },
     })
   })
 

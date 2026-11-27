@@ -115,6 +115,16 @@ describe("validateTranslationConfigAndToast", () => {
     expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
   })
 
+  it("still warns when the key is only whitespace", () => {
+    // Spaces pass a truthiness check but are not a key: only `trim` keeps them
+    // from reaching the network.
+    const config = configWith(DEFAULT_CONFIG.pageTranslation.providerId, "   ")
+
+    expect(validateTranslationConfigAndToast(config)).toBe(false)
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenCalledWith({ type: "error", title: "noAPIKeyConfig.warning" })
+  })
+
   it("stops a fresh install with an explicit message before any request", () => {
     const fresh = buildFreshDefaultConfig()
     const config = {

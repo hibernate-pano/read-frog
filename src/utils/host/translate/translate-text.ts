@@ -9,7 +9,6 @@ import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/pro
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { isSameLanguage, LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { isAPIProviderConfig } from "@/types/config/provider"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
 import { detectLanguage } from "@/utils/content/language"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
@@ -18,6 +17,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
 import { getProviderCacheIdentity, serializeProviderRef } from "@/utils/providers/provider-ref"
 import {
+  getProviderKeyUnavailableReason,
   getProviderUnavailableReason,
   resolveProviderRefForCapability,
 } from "@/utils/providers/provider-registry"
@@ -331,35 +331,6 @@ function toDisplayedResult(result: string, diagnosis: ParagraphDiagnosis | undef
   return result
 }
 
-/**
- * Whether a provider's endpoint lives on this machine.
- *
- * A loopback endpoint needs no API key: there is no account to authenticate to.
- * The guard below already allows Ollama for that reason, by provider type; this
- * states the same rule by address, so an OpenAI-compatible local gateway is
- * allowed without widening anything for a remote provider.
- *
- * Exact hostnames only — a suffix match would accept `127.0.0.1.evil.com` — and
- * a missing or unparseable URL fails closed, keeping the old "no key" warning.
- */
-function isLoopbackBaseURL(baseURL?: string): boolean {
-  if (!baseURL) return false
-
-  let hostname: string
-  try {
-    hostname = new URL(baseURL).hostname
-  } catch {
-    return false
-  }
-
-  return (
-    hostname === "localhost" ||
-    // `URL.hostname` keeps the brackets of an IPv6 literal.
-    hostname === "[::1]" ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
-  )
-}
-
 export function validateTranslationConfigAndToast(
   config: Pick<Config, "providersConfig" | "pageTranslation" | "language">,
 ): boolean {
@@ -401,12 +372,7 @@ export function validateTranslationConfigAndToast(
   }
 
   // check if the API key is configured
-  if (
-    isAPIProviderConfig(provider.config) &&
-    !provider.config.apiKey?.trim() &&
-    provider.config.provider !== "ollama" &&
-    !isLoopbackBaseURL(provider.config.baseURL)
-  ) {
+  if (getProviderKeyUnavailableReason(provider.config)) {
     toastManager.add({ type: "error", title: i18n.t("noAPIKeyConfig.warning") })
     log.info("Page translation not started: the provider has no API key")
     return false

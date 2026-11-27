@@ -8,7 +8,10 @@ import { Sha256Hex } from "@/utils/hash"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { getProviderCacheIdentity } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  getProviderKeyUnavailableReason,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { getRequestErrorMetaChain } from "@/utils/request/retry-policy"
 
 export interface SubtitlesVideoContext {
@@ -91,6 +94,7 @@ export function toFriendlyErrorMessage(
 
 export type SubtitlesProviderResolution =
   | { status: "ok"; ref: PromptableProviderRef }
+  | { status: "missingApiKey" }
   | { status: "notPromptable" }
   | { status: "none" }
 
@@ -99,6 +103,10 @@ export type SubtitlesProviderResolution =
  * server. A provider that cannot be prompted (a translate-only endpoint) is
  * reported as such rather than returned — the subtitles list is gated on the
  * wider translate capability, so it can legally appear there.
+ *
+ * A provider with no key on a remote endpoint is not returned either: asking it
+ * would only reach the network to be refused. The page path stops at the same
+ * question through the same function, so both features agree before any request.
  */
 export async function resolveSubtitlesProvider(
   config: Config,
@@ -114,6 +122,9 @@ export async function resolveSubtitlesProvider(
   }
   if (!isLLMProviderConfig(resolved.config)) {
     return { status: "notPromptable" }
+  }
+  if (getProviderKeyUnavailableReason(resolved.config)) {
+    return { status: "missingApiKey" }
   }
   return { status: "ok", ref: { kind: "local", config: resolved.config } }
 }

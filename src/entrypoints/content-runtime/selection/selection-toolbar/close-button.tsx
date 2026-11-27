@@ -38,12 +38,12 @@ export function CloseButton() {
           <button
             type="button"
             title="Close selection toolbar"
-            className={`absolute -top-1 -right-1 cursor-pointer rounded-full border border-border bg-neutral-100 dark:bg-neutral-900 ${isDropdownOpen ? "block" : "hidden group-hover:block"}`}
+            className={`absolute -top-1 -right-1 cursor-pointer rounded-full border border-[var(--rf-glass-line-strong)] bg-[var(--rf-glass-fill)] ${isDropdownOpen ? "block" : "hidden group-hover:block"}`}
             onMouseDown={handleMouseDown}
           />
         }
       >
-        <IconX className="h-3 w-3 text-neutral-400 dark:text-neutral-600" />
+        <IconX className="h-3 w-3 text-[var(--rf-glass-foreground-dim)]" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         container={shadowWrapper}

@@ -60,11 +60,11 @@ const iconVariants = cva("", {
 const textVariants = cva("truncate", {
   variants: {
     size: {
-      sm: "text-sm",
-      base: "text-base",
-      md: "text-md",
-      lg: "text-lg",
-      xl: "text-xl",
+      sm: "text-body",
+      base: "text-body",
+      md: "text-body",
+      lg: "text-heading",
+      xl: "text-title",
     },
   },
   defaultVariants: {

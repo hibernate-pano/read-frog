@@ -332,7 +332,9 @@ function SelectionPopoverTrigger({
       {
         type: "button",
         className: cn(
-          "flex h-7 shrink-0 cursor-pointer items-center justify-center px-2 hover:bg-muted",
+          // The toolbar's own pill: the glass recipe is the shell's, the height and
+          // inset are §2.6's (32 high, 0/12 padding, icon 14 + 13/500 label).
+          "flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 px-3 font-medium text-[var(--rf-glass-foreground)] hover:bg-[var(--rf-glass-control-fill)]",
           className,
         ),
         children,
@@ -639,13 +641,13 @@ function SelectionPopoverFooter({ className, ...props }: React.ComponentProps<"d
 }
 
 function SelectionPopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <DialogPrimitive.Title className={cn("text-base font-semibold", className)} {...props} />
+  return <DialogPrimitive.Title className={cn("text-heading", className)} {...props} />
 }
 
 function SelectionPopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-sm text-zinc-600 dark:text-zinc-400", className)}
+      className={cn("text-body text-muted-foreground", className)}
       {...props}
     />
   )

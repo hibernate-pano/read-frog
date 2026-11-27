@@ -60,23 +60,23 @@ function PanelContent({
     <div
       ref={panelRef}
       data-slot="subtitles-settings-panel"
-      className="pointer-events-auto relative isolate z-40 flex w-[min(17rem,calc(100cqw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md backdrop-blur-2xl"
+      className="pointer-events-auto relative isolate z-40 flex w-[min(17rem,calc(100cqw-2rem))] flex-col overflow-hidden rounded-[var(--rf-glass-radius-panel)] border border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill)] text-[var(--rf-glass-foreground)] shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] backdrop-blur-[var(--rf-glass-blur)] backdrop-saturate-[var(--rf-glass-saturate)]"
       style={{ maxHeight }}
     >
       <Activity mode={header ? "visible" : "hidden"}>
-        <div className="flex items-center gap-2 border-b border-border px-2 py-1.5">
+        <div className="flex h-7 items-center gap-2 border-b border-[var(--rf-glass-line)] px-2">
           <Button
             type="button"
             variant="ghost-secondary"
             size="icon-sm"
             aria-label="Back to subtitles menu"
             onClick={header?.onBack}
-            className="rounded-full"
+            className="size-5.5 rounded-full text-[var(--rf-glass-foreground-muted)] hover:bg-[var(--rf-glass-control-fill)] hover:text-[var(--rf-glass-foreground)]"
           >
             <IconChevronLeft className="size-4" />
           </Button>
 
-          <div className="min-w-0 truncate text-xs font-medium">{header?.title}</div>
+          <div className="min-w-0 truncate text-caption font-medium">{header?.title}</div>
         </div>
       </Activity>
 
@@ -172,8 +172,8 @@ export function PanelShell({ children, open, onClose, header, transition }: Pane
       ref={rootRef}
       className={
         inControls
-          ? "pointer-events-none relative z-40 h-full font-light"
-          : "[container-type:size] pointer-events-none absolute inset-0 z-40 overflow-visible font-light"
+          ? "pointer-events-none relative z-40 h-full"
+          : "[container-type:size] pointer-events-none absolute inset-0 z-40 overflow-visible"
       }
     >
       {/* Activity pauses Jotai subscriptions while hidden, leaving the switch stale after navigation. */}

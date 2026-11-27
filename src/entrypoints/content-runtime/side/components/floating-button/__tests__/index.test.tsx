@@ -204,11 +204,11 @@ describe("floatingButton controls", () => {
     expect(closeTrigger).toHaveClass("left-0")
     expect(closeTrigger).toHaveClass("invisible")
     expect(closeTrigger).toHaveClass("pointer-events-none")
-    expect(closeTrigger).toHaveClass("text-neutral-300")
+    expect(closeTrigger).toHaveClass("text-[var(--rf-glass-foreground-dim)]")
     expect(closeTrigger).toHaveClass("hover:scale-110")
     expect(closeTrigger).toHaveClass("active:scale-90")
-    expect(closeTrigger).toHaveClass("hover:text-neutral-500")
-    expect(closeTrigger).toHaveClass("active:text-neutral-500")
+    expect(closeTrigger).toHaveClass("hover:text-[var(--rf-glass-foreground)]")
+    expect(closeTrigger).toHaveClass("active:text-[var(--rf-glass-foreground)]")
 
     fireEvent.mouseEnter(mainButton)
 
@@ -230,11 +230,11 @@ describe("floatingButton controls", () => {
     expect(lockTrigger).toHaveClass("-bottom-1")
     expect(lockTrigger).toHaveClass("invisible")
     expect(lockTrigger).toHaveClass("pointer-events-none")
-    expect(lockTrigger).toHaveClass("text-neutral-300")
+    expect(lockTrigger).toHaveClass("text-[var(--rf-glass-foreground-dim)]")
     expect(lockTrigger).toHaveClass("hover:scale-110")
     expect(lockTrigger).toHaveClass("active:scale-90")
-    expect(lockTrigger).toHaveClass("hover:text-neutral-500")
-    expect(lockTrigger).toHaveClass("active:text-neutral-500")
+    expect(lockTrigger).toHaveClass("hover:text-[var(--rf-glass-foreground)]")
+    expect(lockTrigger).toHaveClass("active:text-[var(--rf-glass-foreground)]")
     expect(mainButton).toHaveClass("translate-x-6")
 
     fireEvent.mouseEnter(mainButton)
@@ -250,7 +250,7 @@ describe("floatingButton controls", () => {
       name: "options.floatingButton.tooltips.unlockPosition",
     })
 
-    expect(unlockTrigger).toHaveClass("text-neutral-300")
+    expect(unlockTrigger).toHaveClass("text-[var(--rf-glass-foreground-dim)]")
     expect(unlockTrigger).toHaveClass("-left-6")
     expect(mainButton).toHaveClass("translate-x-0")
     expect(mainButton).toHaveClass("opacity-100")

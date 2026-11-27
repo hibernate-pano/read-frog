@@ -29,7 +29,7 @@ export function SelectionSourceContent({
           <ScrollArea className="min-w-0 flex-1" viewportClassName={cn(expanded && "max-h-18")}>
             <p
               className={cn(
-                "text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-zinc-600 dark:text-zinc-400",
+                "text-body [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-muted-foreground",
                 !expanded && "line-clamp-3",
               )}
             >
@@ -57,7 +57,7 @@ export function SelectionSourceContent({
           </div>
         </Activity>
       </div>
-      <Separator className={cn("opacity-60", text ? "mt-1.5" : "mt-3", separatorClassName)} />
+      <Separator className={cn("opacity-60", text ? "mt-2" : "mt-3", separatorClassName)} />
     </>
   )
 }

@@ -28,7 +28,7 @@ export default function HiddenButton({
           type="button"
           aria-label={label}
           className={cn(
-            "cursor-pointer rounded-full border border-border bg-white p-1.5 text-neutral-600 shadow-lg transition-transform duration-300 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800",
+            "cursor-pointer rounded-full border border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill-solid)] p-2 text-[var(--rf-glass-foreground-muted)] shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] transition-transform duration-300 hover:bg-[var(--rf-glass-control-fill)] hover:text-[var(--rf-glass-foreground)]",
             side === "right" ? "mr-2" : "ml-2",
             expanded ? "translate-x-0" : side === "right" ? "translate-x-12" : "-translate-x-12",
             className,

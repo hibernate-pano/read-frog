@@ -42,7 +42,7 @@ export function PromptSelector() {
         void setHubConfig({ promptId: value ?? DEFAULT_TRANSLATE_PROMPT_ID })
       }}
     >
-      <SelectTrigger className="w-36 min-w-0">
+      <SelectTrigger className="w-36 min-w-0 flex-1 min-[408px]:flex-initial">
         <SelectValue className="min-w-0" placeholder={i18n.t("translatePrompt.title")}>
           <span className="truncate">
             {selectedItem?.label ?? i18n.t("options.translation.personalizedPrompts.default")}

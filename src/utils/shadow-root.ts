@@ -18,7 +18,7 @@ export function insertShadowRootUIWrapperInto(container: HTMLElement, shadowHost
   shadowHost.classList.add(NOTRANSLATE_CLASS)
 
   const wrapper = document.createElement("div")
-  wrapper.className = `text-base antialiased font-sans text-foreground z-[2147483647] ${NOTRANSLATE_CLASS}`
+  wrapper.className = `text-body antialiased font-sans text-foreground z-[2147483647] ${NOTRANSLATE_CLASS}`
   container.append(wrapper)
 
   return wrapper

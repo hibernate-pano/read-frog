@@ -45,34 +45,39 @@ export function LanguageControlPanel() {
   }, [inputText, debouncedDetect])
 
   return (
-    <div className="flex w-full items-center gap-3">
-      <SearchableLanguageSelector
-        className="min-w-0 flex-1"
-        value={sourceLangCode}
-        onValueChange={setSourceLangCode}
-        detectedLangCode={detectedLangCode}
-        label={i18n.t("side.sourceLang")}
-      />
+    <div className="@container/language-pair w-full">
+      <div className="flex w-full flex-col gap-2 language-pair-row:flex-row language-pair-row:items-center language-pair-row:gap-3">
+        <SearchableLanguageSelector
+          className="min-w-0 language-pair-row:flex-1"
+          value={sourceLangCode}
+          onValueChange={setSourceLangCode}
+          detectedLangCode={detectedLangCode}
+          label={i18n.t("side.sourceLang")}
+        />
 
-      <div className="shrink-0 self-end pb-0.5">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={exchangeLangCodes}
-          title={i18n.t("translationHub.exchangeLanguages")}
-        >
-          <Icon icon="tabler:arrows-exchange" className="h-4 w-4" />
-        </Button>
+        {/* Stacked, the exchange control is its own 24px row between the two triggers; side by
+            side it goes back into the line, bottom-aligned with the triggers. */}
+        <div className="flex h-6 shrink-0 items-center justify-center language-pair-row:h-auto language-pair-row:self-end language-pair-row:pb-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6 language-pair-row:size-8"
+            onClick={exchangeLangCodes}
+            title={i18n.t("translationHub.exchangeLanguages")}
+          >
+            <Icon icon="tabler:arrows-exchange" className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <SearchableLanguageSelector
+          className="min-w-0 language-pair-row:flex-1"
+          value={targetLangCode}
+          onValueChange={(value) => {
+            if (value !== "auto") void setTargetLangCode(value)
+          }}
+          label={i18n.t("side.targetLang")}
+        />
       </div>
-
-      <SearchableLanguageSelector
-        className="min-w-0 flex-1"
-        value={targetLangCode}
-        onValueChange={(value) => {
-          if (value !== "auto") void setTargetLangCode(value)
-        }}
-        label={i18n.t("side.targetLang")}
-      />
     </div>
   )
 }

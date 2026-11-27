@@ -11,7 +11,15 @@ import { cn } from "@/utils/styles/utils"
 
 type SwitchSize = "sm" | "default"
 
-type SwitchProps = SwitchPrimitive.Root.Props & { size?: SwitchSize }
+type SwitchProps = SwitchPrimitive.Root.Props & {
+  size?: SwitchSize
+  /**
+   * `glass` swaps the chrome tokens for the glass layer's: the switch never sits
+   * on the extension's own surfaces there, only on the subtitle panel's
+   * translucent fill over a video.
+   */
+  tone?: "default" | "glass"
+}
 
 /* `track`/`height` are the outer pill, `thumb` the resting circle, `gap` the inset
    around it. `height === thumb + 2 * gap` has to hold or the thumb stops being
@@ -53,6 +61,7 @@ function Switch({
   className,
   style,
   size = "default",
+  tone = "default",
   checked,
   defaultChecked,
   disabled = false,
@@ -180,7 +189,10 @@ function Switch({
       data-slot="switch"
       data-size={size}
       className={cn(
-        "peer group/switch relative inline-flex shrink-0 cursor-pointer touch-none items-center rounded-full border border-transparent transition-colors duration-100 outline-none select-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-readonly:cursor-default dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-accent data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "peer group/switch relative inline-flex shrink-0 cursor-pointer touch-none items-center rounded-full border border-transparent transition-colors duration-100 outline-none select-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-readonly:cursor-default dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-accent data-unchecked:bg-transparent data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        tone === "glass"
+          ? "data-checked:bg-[var(--rf-lemon-450)] data-unchecked:border-[color:var(--rf-glass-control-border)]"
+          : "data-unchecked:border-[color:var(--rf-control-border)]",
         className,
       )}
       {...gestureProps}
@@ -204,7 +216,10 @@ function Switch({
         data-slot="switch-thumb"
         render={
           <motion.span
-            className="pointer-events-none absolute top-1/2 left-0 block rounded-full bg-white"
+            className={cn(
+              "pointer-events-none absolute top-1/2 left-0 block rounded-full bg-[var(--rf-control-border)] group-data-[checked]/switch:bg-white",
+              tone === "glass" && "bg-[oklch(1_0_0/62%)] group-data-[checked]/switch:bg-[#201a06]",
+            )}
             initial={false}
             style={{ x, y: "-50%" }}
             animate={{ width: thumbWidth, height: thumbHeight }}

@@ -21,7 +21,8 @@ export function TranslateButton() {
         />
       }
     >
-      <RiTranslate className="size-4.5" />
+      <RiTranslate className="size-3.5" />
+      <span>{triggerLabel}</span>
     </SelectionToolbarTooltip>
   )
 }

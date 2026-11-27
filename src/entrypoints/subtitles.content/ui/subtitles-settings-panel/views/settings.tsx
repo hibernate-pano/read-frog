@@ -32,8 +32,8 @@ const TRANSLATION_POSITIONS: SubtitlesTranslationPosition[] = ["above", "below"]
 function SelectRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     // The transparent border matches the button rows', so labels line up with "Subtitle style".
-    <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-1.5">
-      <span className="min-w-0 truncate text-xs leading-5">{label}</span>
+    <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-2">
+      <span className="min-w-0 truncate text-body">{label}</span>
       {children}
     </div>
   )
@@ -53,13 +53,14 @@ function AutoStartRow() {
   return (
     // Laid out like SelectRow, but the label wraps: a switch is narrow, and the site name in
     // the label is what tells this row apart from a general setting.
-    <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-1.5">
-      <label htmlFor={switchId} className="min-w-0 cursor-pointer text-xs leading-5">
+    <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-2">
+      <label htmlFor={switchId} className="min-w-0 cursor-pointer text-body">
         {label}
       </label>
       <Switch
         id={switchId}
         checked={config.platforms[platform] === "auto"}
+        tone="glass"
         onCheckedChange={(checked) => {
           void setConfig((current) => ({
             platforms: { ...current.platforms, [platform]: checked ? "auto" : "manual" },

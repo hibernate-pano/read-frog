@@ -37,8 +37,8 @@ export function SubtitlesTranslateButton() {
         setPanelOpen((prev) => !prev)
       }}
       className={cn(
-        `${TRANSLATE_BUTTON_CLASS} relative m-0 flex h-full w-12 cursor-pointer items-center justify-center rounded-[14px] border-none p-0 transition-all duration-200`,
-        panelOpen ? "bg-muted shadow-inner" : "bg-transparent",
+        `${TRANSLATE_BUTTON_CLASS} relative m-0 flex h-full w-12 cursor-pointer items-center justify-center rounded-[var(--rf-glass-radius-pill)] border border-[var(--rf-glass-line)] p-0 shadow-[var(--rf-glass-highlight)] backdrop-blur-[var(--rf-glass-blur)] backdrop-saturate-[var(--rf-glass-saturate)] transition-all duration-200`,
+        panelOpen ? "bg-[var(--rf-glass-control-fill)]" : "bg-[var(--rf-glass-fill)]",
       )}
     >
       <img
@@ -52,10 +52,10 @@ export function SubtitlesTranslateButton() {
       />
       <div
         className={cn(
-          "absolute right-0 bottom-1 min-w-7 rounded-md px-1 py-0.5 text-center text-[8px] leading-none font-semibold tracking-[0.08em] transition-colors duration-200",
+          "absolute right-0 bottom-1 min-w-7 rounded-[var(--rf-glass-radius-pill)] px-1 py-1 text-center text-caption tracking-[0.08em] transition-colors duration-200",
           isVisible
-            ? "bg-primary text-primary-foreground shadow-sm"
-            : "bg-secondary text-secondary-foreground",
+            ? "bg-[var(--rf-lemon-450)] text-[#201a06]"
+            : "bg-[var(--rf-glass-control-fill)] text-[var(--rf-glass-foreground-dim)]",
         )}
       >
         {isVisible ? "ON" : "OFF"}

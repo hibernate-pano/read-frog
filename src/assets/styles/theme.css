@@ -16,10 +16,52 @@
    those browsers should get no fade at all. Write `scroll-driven:scroll-fade`, never bare. */
 @custom-variant scroll-driven (@supports (animation-timeline: scroll()));
 
+/* The language pair's row state. The threshold is one line written twice: the container query
+   asks for ≥360px of container, while the fallback asks for ≥408px of viewport = 360 + the
+   page's px-6 on both sides. They agree at every viewport width because Container keeps px-6
+   below md; from md up it switches to px-8, and the container is already ≥704px at the
+   narrowest md viewport, so 408 never decides anything up there. A browser without container
+   queries drops the @container block and keeps the media one. */
+@custom-variant language-pair-row {
+  @container language-pair (width >= 360px) {
+    @slot;
+  }
+  @supports not (container-type: inline-size) {
+    @media (min-width: 408px) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   /* Use read-frog-prefixed theme tokens to avoid collisions with host-page custom properties inside shadow roots. */
   --font-sans: var(--rf-font-sans);
+  --font-serif: var(--rf-font-serif);
   --font-mono: var(--rf-font-mono);
+  /* UI three steps + one exception for modal titles and the reader's English line.
+     Three steps are the norm; 15 is only for modal titles and the reader's English text. */
+  --text-caption: 0.75rem; /* 12px */
+  --text-caption--line-height: 1.5;
+  --text-body: 0.8125rem; /* 13px */
+  --text-body--line-height: 1.5;
+  --text-heading: 0.9375rem; /* 15px — dialog/sheet/drawer/empty titles only */
+  --text-heading--line-height: 1.4;
+  --text-heading--font-weight: 500;
+  --text-title: 1.25rem; /* 20px — page titles only */
+  --text-title--line-height: 1.4;
+  --text-title--font-weight: 500;
+  --text-reader: 1rem; /* 16px — reader body (Chinese) only */
+  --text-reader--line-height: 1.85;
+  /* The six default steps are gone; leaving one in a class compiles to nothing.
+     `text-small.css` still redefines some of these inside shadow roots, but no
+     utility reads them after the migration. */
+  --text-xs: initial;
+  --text-sm: initial;
+  --text-base: initial;
+  --text-lg: initial;
+  --text-xl: initial;
+  --text-2xl: initial;
+  --text-3xl: initial;
   --color-background: var(--rf-background);
   --color-foreground: var(--rf-foreground);
   --color-card: var(--rf-card);
@@ -55,15 +97,19 @@
   --color-sidebar-accent-foreground: var(--rf-sidebar-accent-foreground);
   --color-sidebar-border: var(--rf-sidebar-border);
   --color-sidebar-ring: var(--rf-sidebar-ring);
-  --radius-sm: calc(var(--rf-radius) * 0.6);
-  --radius-md: calc(var(--rf-radius) * 0.8);
   --radius-lg: var(--rf-radius);
-  --radius-xl: calc(var(--rf-radius) * 1.4);
-  --radius-2xl: calc(var(--rf-radius) * 1.8);
-  --radius-3xl: calc(var(--rf-radius) * 2.2);
-  --radius-4xl: calc(var(--rf-radius) * 2.6);
+  /* One radius for chrome. Removing the other steps means a leftover class
+     compiles to nothing and fails loudly instead of drifting to 6.4px. */
+  --radius-sm: initial;
+  --radius-md: initial;
+  --radius-xl: initial;
+  --radius-2xl: initial;
+  --radius-3xl: initial;
+  --radius-4xl: initial;
   /* Additional theme variables */
   --color-link: var(--rf-link);
+  --color-reader-paper: var(--rf-reader-paper);
+  --color-reader-ink: var(--rf-reader-ink);
   --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
@@ -213,6 +259,7 @@
     "Inter Variable", ui-sans-serif, system-ui, "Source Han Sans SC", "Noto Sans SC",
     "Source Han Sans TC", "Noto Sans TC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Segoe UI Symbol", "Noto Color Emoji";
+  --rf-font-serif: "Songti SC", "Noto Serif SC", Georgia, serif;
   --rf-font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
     monospace;
@@ -363,7 +410,7 @@
   --rf-chart-3: var(--rf-cornflower-700);
   --rf-chart-4: var(--rf-cornflower-800);
   --rf-chart-5: var(--rf-cornflower-950);
-  --rf-radius: 0.625rem;
+  --rf-radius: 0.5rem;
   --rf-sidebar: var(--rf-neutral-50);
   --rf-sidebar-foreground: var(--rf-neutral-950);
   --rf-sidebar-primary: var(--rf-neutral-900);
@@ -384,6 +431,46 @@
      `.dark` variant of its own. */
   --rf-ring-flash-border: var(--rf-destructive);
   --rf-ring-flash-ring: color-mix(in oklab, var(--rf-destructive) 20%, transparent);
+  /* Control boundary. Only for controls with an on/off state whose off state cannot be
+     expressed by a fill (switch, checkbox). Do not use it to replace --rf-input: --rf-input
+     is also the border of Input/Select, and changing it cascades. */
+  --rf-control-border: oklch(0.62 0 0); /* 3.6:1 on white, meets WCAG 2.2 §1.4.11's 3:1 */
+
+  /* Reader layer: only in the bilingual body area and the translation hub's output. */
+  --rf-reader-paper: #fbfaf7; /* paper white, not pure white — pure white glares when switched in dark mode */
+  --rf-reader-ink: #1a1916; /* ink, 17:1 */
+
+  /* Glass layer. Only for the content script's overlays, never in the extension's own pages.
+     The glass always sits on someone else's page, so it has no light/dark versions: declared
+     here only, never overridden in `.dark`.
+
+     The spec's measuring basis is the brightest frame — a pure white host page (#FFFFFF)
+     under the fill, with the text layer on top, computed rather than sampled: white 8.29:1,
+     muted 82% 6.23:1, dim 66% 4.71:1, control border 58% 4.05:1. Those are the floor.
+     The 8.7 / 4.9 / 3.7 measured on the branch came from sampling a white-ish fixture
+     (#F3F3F1 / #F5F5F4) at DPR2, which is a different basis — do not mix the two sets.
+     The fill is 75% because that is the value at which all three text tiers and the control
+     border clear 4.5 / 4.5 / 4.5 / 4 on a pure white page. A 58% *fill* cannot be rescued by
+     brightening the text layer (dim would need alpha ≈ 100%, the border ≈ 90%). */
+  /* 玻璃的实底版：同一组 oklch 三元组，alpha = 1。给"背景不可预期"的浮层用（页面浮动按钮、选区浮层、其外侧控件），
+     与 --rf-glass-fill 是同一种材质的不同不透明度，不是另一种颜色。 */
+  --rf-glass-fill-solid: oklch(0.19 0.008 285);
+  --rf-glass-fill: oklch(0.19 0.008 285 / 75%);
+  --rf-glass-line: oklch(1 0 0 / 14%);
+  --rf-glass-line-strong: oklch(1 0 0 / 22%);
+  --rf-glass-highlight: inset 0 1px 0 oklch(1 0 0 / 16%);
+  --rf-glass-blur: 18px;
+  --rf-glass-saturate: 150%;
+  --rf-glass-foreground: oklch(1 0 0);
+  --rf-glass-foreground-muted: oklch(1 0 0 / 82%); /* secondary subtitle, panel captions */
+  --rf-glass-foreground-dim: oklch(1 0 0 / 66%); /* values, placeholders */
+  --rf-glass-control-border: oklch(
+    1 0 0 / 58%
+  ); /* off-state switch in glass, 4:1 on the glass fill (75% fill needs >= 57.7%) */
+  --rf-glass-control-fill: oklch(1 0 0 / 10%);
+  --rf-glass-radius-box: 14px; /* subtitle box */
+  --rf-glass-radius-panel: 18px; /* settings panel */
+  --rf-glass-radius-pill: 999px; /* translate button */
 }
 
 .dark {
@@ -466,6 +553,11 @@
      the light-theme pair is too hot against a near-black surface. */
   --rf-ring-flash-border: color-mix(in oklab, var(--rf-destructive) 50%, transparent);
   --rf-ring-flash-ring: color-mix(in oklab, var(--rf-destructive) 40%, transparent);
+  --rf-control-border: oklch(0.72 0 0); /* 7.9:1 on #0A0A0A */
+
+  /* Reader layer, dark: not pure black, keeping the paper's warmth. */
+  --rf-reader-paper: #14130f;
+  --rf-reader-ink: #f2efe6; /* 15:1 */
 }
 
 @layer base {
@@ -484,6 +576,17 @@
    would lose. */
 body {
   font-family: var(--rf-font-sans);
+}
+
+/* The reader's emphasis: a dot under the word, never a slant. Tailwind has no
+   `text-emphasis` utility, so this is the one place it is written by hand. Not split by
+   `:lang(zh)`: the summary panel's output language is not guaranteed to be on the node, and a
+   missed match silently falls back to italic — synthetic oblique for CJK, which is exactly
+   what this rule exists to avoid. `.markdown-content` is the renderer's existing hook. */
+.markdown-content em {
+  font-style: normal;
+  text-emphasis: dot;
+  text-emphasis-position: under;
 }
 
 @media (prefers-reduced-motion: reduce) {

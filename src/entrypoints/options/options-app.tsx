@@ -49,8 +49,8 @@ export function OptionsApp() {
     <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
       <ConfigRecoveryNotice />
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{t("optionsPage.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("optionsPage.subtitle")}</p>
+        <h1 className="text-title">{t("optionsPage.title")}</h1>
+        <p className="text-body text-muted-foreground">{t("optionsPage.subtitle")}</p>
       </header>
 
       <Section title={t("optionsPage.providers.title")} hint={t("optionsPage.providers.hint")}>
@@ -75,7 +75,7 @@ export function OptionsApp() {
             <button
               key={preset.id}
               type="button"
-              className="rounded border px-2 py-1 text-xs hover:bg-muted/70"
+              className="text-xs rounded border px-2 py-1 hover:bg-muted/70"
               onClick={() => addPreset(preset)}
             >
               {preset.label}
@@ -225,8 +225,8 @@ function Section({
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium">{title}</h2>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        <h2 className="text-heading">{title}</h2>
+        {hint && <p className="text-caption text-muted-foreground">{hint}</p>}
       </div>
       <div className="flex flex-col gap-3">{children}</div>
     </section>
@@ -235,7 +235,7 @@ function Section({
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex items-center justify-between gap-4 text-sm">
+    <label className="flex items-center justify-between gap-4 text-body">
       <span>{label}</span>
       {children}
     </label>
@@ -264,7 +264,7 @@ function Select({
 }) {
   return (
     <select
-      className="rounded border bg-background px-2 py-1 text-sm"
+      className="rounded-lg border bg-background px-2 py-1 text-body"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -288,7 +288,7 @@ function LanguageSelect({
 }) {
   return (
     <select
-      className="max-w-56 rounded border bg-background px-2 py-1 text-sm"
+      className="max-w-56 rounded-lg border bg-background px-2 py-1 text-body"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -313,7 +313,7 @@ function ProviderSelect({
 }) {
   return (
     <select
-      className="max-w-56 rounded border bg-background px-2 py-1 text-sm"
+      className="max-w-56 rounded-lg border bg-background px-2 py-1 text-body"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -334,9 +334,9 @@ function ProviderRow({
   onChange: (provider: LLMProviderConfig) => void
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded border p-3">
+    <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">{provider.name}</span>
+        <span className="text-body font-medium">{provider.name}</span>
         <Toggle
           checked={provider.enabled}
           onChange={(enabled) => onChange({ ...provider, enabled })}
@@ -344,7 +344,7 @@ function ProviderRow({
       </div>
       <Row label={t("optionsPage.providers.baseURL")}>
         <input
-          className="w-72 rounded border bg-background px-2 py-1 text-sm"
+          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           value={provider.baseURL ?? ""}
           placeholder="https://api.example.com/v1"
           onChange={(event) => onChange({ ...provider, baseURL: event.target.value })}
@@ -352,7 +352,7 @@ function ProviderRow({
       </Row>
       <Row label={t("optionsPage.providers.apiKey")}>
         <input
-          className="w-72 rounded border bg-background px-2 py-1 text-sm"
+          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           type="password"
           autoComplete="off"
           value={provider.apiKey ?? ""}
@@ -361,7 +361,7 @@ function ProviderRow({
       </Row>
       <Row label={t("optionsPage.providers.model")}>
         <input
-          className="w-72 rounded border bg-background px-2 py-1 text-sm"
+          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           value={
             provider.model.isCustomModel ? (provider.model.customModel ?? "") : provider.model.model
           }
@@ -445,16 +445,16 @@ function GlossarySection() {
     <Section title={t("optionsPage.glossary.title")} hint={t("optionsPage.glossary.hint")}>
       <div className="flex flex-col gap-2">
         {terms.length === 0 && (
-          <p className="text-xs text-muted-foreground">{t("optionsPage.glossary.empty")}</p>
+          <p className="text-caption text-muted-foreground">{t("optionsPage.glossary.empty")}</p>
         )}
         {terms.map((term) => (
-          <div key={term.id} className="flex items-center gap-2 text-sm">
+          <div key={term.id} className="flex items-center gap-2 text-body">
             <span className="font-mono">{term.source}</span>
             <span className="text-muted-foreground">→</span>
             <span className="font-mono">{term.target || "—"}</span>
             <button
               type="button"
-              className="ml-auto text-xs text-muted-foreground underline"
+              className="ml-auto text-caption text-muted-foreground underline"
               onClick={() => void remove(term.id)}
             >
               {t("optionsPage.glossary.remove")}
@@ -464,19 +464,19 @@ function GlossarySection() {
       </div>
       <div className="flex items-center gap-2">
         <input
-          className="w-48 rounded border bg-background px-2 py-1 text-sm"
+          className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
           value={source}
           placeholder={t("optionsPage.glossary.source")}
           onChange={(event) => setSource(event.target.value)}
         />
         <input
-          className="w-48 rounded border bg-background px-2 py-1 text-sm"
+          className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
           value={target}
           placeholder={t("optionsPage.glossary.target")}
           onChange={(event) => setTarget(event.target.value)}
         />
         <button
-          className="rounded border px-3 py-1 text-sm"
+          className="rounded-lg border px-3 py-1 text-body"
           type="button"
           onClick={() => void add()}
         >

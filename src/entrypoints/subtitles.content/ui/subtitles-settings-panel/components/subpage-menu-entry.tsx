@@ -35,24 +35,26 @@ export function SubpageMenuEntry({
       aria-pressed={pressed}
       disabled={disabled}
       className={cn(
-        "h-auto w-full justify-start gap-2 rounded-lg px-2 py-1.5 text-left",
+        "h-auto w-full justify-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-[var(--rf-glass-control-fill)] hover:text-[var(--rf-glass-foreground)]",
         className,
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {icon && (
-          <div className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+          <div className="flex size-4 shrink-0 items-center justify-center text-[var(--rf-glass-foreground-dim)]">
             {icon}
           </div>
         )}
 
         <div className="min-w-0 flex-1">
-          <Label className="cursor-pointer text-left text-xs leading-5 font-light!">{label}</Label>
+          <Label className="cursor-pointer text-left text-body">{label}</Label>
         </div>
       </div>
 
       {trailing && (
-        <div className="flex shrink-0 items-center text-muted-foreground">{trailing}</div>
+        <div className="flex shrink-0 items-center text-[var(--rf-glass-foreground-dim)]">
+          {trailing}
+        </div>
       )}
     </Button>
   )

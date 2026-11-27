@@ -50,10 +50,10 @@ export function RecoveryFallback({ error, onRecovered }: RecoveryFallbackProps) 
 
   return (
     <div className="min-h-full w-full p-4 md:p-6">
-      <div className="mx-auto max-w-xl space-y-4 rounded-xl border bg-card p-4 md:p-6">
+      <div className="mx-auto max-w-xl space-y-4 rounded-lg border bg-card p-4 md:p-6">
         <div className="space-y-2">
-          <h2 className="text-lg font-semibold">{i18n.t("errorRecovery.title")}</h2>
-          <p className="text-sm text-muted-foreground">{i18n.t("errorRecovery.description")}</p>
+          <h2 className="text-title">{i18n.t("errorRecovery.title")}</h2>
+          <p className="text-body text-muted-foreground">{i18n.t("errorRecovery.description")}</p>
         </div>
 
         {error?.message && (
@@ -65,7 +65,7 @@ export function RecoveryFallback({ error, onRecovered }: RecoveryFallbackProps) 
         )}
 
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">{i18n.t("errorRecovery.backupTitle")}</p>
+          <p className="text-body font-medium">{i18n.t("errorRecovery.backupTitle")}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -85,7 +85,7 @@ export function RecoveryFallback({ error, onRecovered }: RecoveryFallbackProps) 
         </div>
 
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">{i18n.t("errorRecovery.recoveryTitle")}</p>
+          <p className="text-body font-medium">{i18n.t("errorRecovery.recoveryTitle")}</p>
           <Button onClick={() => window.location.reload()}>
             {i18n.t("errorRecovery.refreshPage")}
           </Button>

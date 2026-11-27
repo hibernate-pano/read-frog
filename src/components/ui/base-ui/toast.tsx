@@ -83,7 +83,7 @@ function ToastIcon({ type }: { type: string | undefined }): ReactElement | null 
   return (
     <span
       data-slot="toast-icon"
-      className="mt-0.5 shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+      className="mt-1 shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
     >
       {icon}
     </span>
@@ -115,11 +115,11 @@ function FullToastContent({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Toast.Title
           data-slot="toast-title"
-          className="text-sm font-medium [overflow-wrap:anywhere]"
+          className="text-body font-medium [overflow-wrap:anywhere]"
         />
         <Toast.Description
           data-slot="toast-description"
-          className="text-sm [overflow-wrap:anywhere] text-muted-foreground"
+          className="text-body [overflow-wrap:anywhere] text-muted-foreground"
         />
         {secondaryAction && toast.actionProps ? (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -232,7 +232,7 @@ function Toasts({
               key={toast.id}
               data-slot="toast"
               className={cn(
-                "group/toast pointer-events-auto absolute z-[calc(9999-var(--toast-index))] h-(--toast-calc-height) w-full rounded-2xl border bg-popover text-popover-foreground shadow-md will-change-transform outline-none select-none [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+                "group/toast pointer-events-auto absolute z-[calc(9999-var(--toast-index))] h-(--toast-calc-height) w-full rounded-lg border bg-popover text-popover-foreground shadow-md will-change-transform outline-none select-none [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
                 "data-[position*=right]:right-0 data-[position*=right]:left-auto",
                 "data-[position*=left]:right-auto data-[position*=left]:left-0",
                 "data-[position*=center]:right-0 data-[position*=center]:left-0",
@@ -322,8 +322,8 @@ function AnchoredToasts({
                 className={cn(
                   "pointer-events-auto relative max-w-full bg-popover text-popover-foreground shadow-sm transition-[scale,opacity] select-none data-ending-style:scale-98 data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
                   tooltipStyle
-                    ? "rounded-lg text-xs text-balance ring-1 ring-foreground/10"
-                    : "rounded-2xl border",
+                    ? "rounded-lg text-caption text-balance ring-1 ring-foreground/10"
+                    : "rounded-lg border",
                   getUpsertReplayClassName(toast),
                 )}
                 {...toastData?.rootProps}
@@ -335,7 +335,7 @@ function AnchoredToasts({
                     className="min-w-0 px-2 py-1 [overflow-wrap:anywhere]"
                     data-slot="toast-content"
                   >
-                    <Toast.Title className="text-xs font-normal" data-slot="toast-title" />
+                    <Toast.Title className="text-caption font-normal" data-slot="toast-title" />
                   </Toast.Content>
                 ) : (
                   <FullToastContent toast={toast} />

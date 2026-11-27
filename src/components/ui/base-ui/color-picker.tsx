@@ -385,8 +385,8 @@ const SHAPE = {
   item: "rounded-lg",
   bg: "rounded-lg",
   /** +2px over `item`: the focus ring sits 2px outside the element, so this keeps corners concentric. */
-  focusRing: "rounded-[10px]",
-  container: "rounded-xl",
+  focusRing: "rounded-lg",
+  container: "rounded-lg",
   input: "rounded-lg",
 } as const
 
@@ -663,7 +663,7 @@ function FormatItem({
           ref={ref}
           data-proximity-index={index}
           className={cn(
-            "relative z-10 flex cursor-pointer items-center px-3 py-2 text-[13px] outline-none",
+            "relative z-10 flex cursor-pointer items-center px-3 py-2 text-body outline-none",
             SHAPE.item,
           )}
         />
@@ -672,13 +672,13 @@ function FormatItem({
       {/* The bold copy is rendered invisibly underneath so the row keeps one width across
           weight changes, instead of nudging its neighbours when selection moves. */}
       <span className="inline-grid">
-        <span className="invisible col-start-1 row-start-1 font-semibold" aria-hidden="true">
+        <span className="invisible col-start-1 row-start-1 font-medium" aria-hidden="true">
           {label}
         </span>
         <span
           className={cn(
             "col-start-1 row-start-1 transition-colors duration-75",
-            checked ? "font-semibold" : "font-normal",
+            checked ? "font-medium" : "font-normal",
             isActive || checked ? "text-foreground" : "text-muted-foreground",
           )}
         >
@@ -724,7 +724,7 @@ function FormatDropdown({
     >
       <Menu.Trigger
         className={cn(
-          "flex cursor-pointer items-center justify-between gap-2 px-3 text-[13px] font-medium hover:bg-muted hover:text-foreground",
+          "flex cursor-pointer items-center justify-between gap-2 px-3 text-body font-medium hover:bg-muted hover:text-foreground",
           CONTROL_CLASS,
           SHAPE.input,
           open ? "bg-muted text-foreground" : "text-muted-foreground active:bg-muted",
@@ -877,7 +877,7 @@ const INPUT_SHELL_CLASS =
   "flex items-center bg-transparent transition-colors duration-75 hover:bg-muted active:bg-muted focus-within:ring-1 focus-within:ring-ring select-none h-9"
 
 const INPUT_TEXT_CLASS =
-  "min-w-0 flex-1 bg-transparent text-[13px] font-medium text-foreground tabular-nums outline-none"
+  "min-w-0 flex-1 bg-transparent text-body font-medium text-foreground tabular-nums outline-none"
 
 function ChannelTooltip({ label, children }: { label: string; children: ReactNode }) {
   const portalContainer = use(PortalContainerContext)
@@ -905,7 +905,7 @@ function HexInput({ value, onCommit }: { value: string; onCommit: (next: string)
 
   return (
     <div className={cn(INPUT_SHELL_CLASS, "px-2", SHAPE.input)}>
-      <span className="mr-1 text-[12px] text-muted-foreground select-none">#</span>
+      <span className="mr-1 text-caption text-muted-foreground select-none">#</span>
       <input
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -1444,7 +1444,7 @@ function ColorPickerPopover({
           // With nothing printed, the value becomes the button's name.
           aria-label={swatchOnly ? `Color ${valueLabel}` : undefined}
           className={cn(
-            "flex cursor-pointer items-center gap-2 border border-border px-2 text-[13px] font-medium hover:bg-muted",
+            "flex cursor-pointer items-center gap-2 border border-border px-2 text-body font-medium hover:bg-muted",
             CONTROL_CLASS,
             SHAPE.input,
             // A lone swatch sits in a square box, so the gap around it is the same on all four

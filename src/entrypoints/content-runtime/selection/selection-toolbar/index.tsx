@@ -583,7 +583,6 @@ export function SelectionToolbar() {
               ? "pointer-events-auto opacity-100"
               : "pointer-events-none opacity-0",
           )}
-          style={{ opacity: "var(--rf-selection-opacity, 1)" }}
         >
           {/* The bar is one box: this element carries its border, background
               and shadow. The toolbar is measured and placed by the buttons alone. */}
@@ -595,7 +594,7 @@ export function SelectionToolbar() {
             <div
               data-slot="selection-toolbar-chrome"
               aria-hidden
-              className="absolute inset-0 rounded-lg border border-border/50 bg-popover shadow-md"
+              className="absolute inset-0 rounded-lg border border-border bg-[var(--rf-glass-fill-solid)] shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)]"
             />
             <div
               data-slot="selection-toolbar-buttons"

@@ -17,7 +17,7 @@ export default function App() {
             <LanguageControlPanel />
           </div>
           <div className="order-3 flex justify-end lg:order-2 lg:h-full lg:items-end">
-            <div className="flex max-w-full min-w-0 items-center gap-2">
+            <div className="flex w-full max-w-full min-w-0 flex-wrap items-center gap-2 min-[408px]:w-auto min-[408px]:flex-nowrap">
               <PromptSelector />
               <TranslationServiceDropdown />
               <TranslationPanelActions />

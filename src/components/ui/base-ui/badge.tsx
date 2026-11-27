@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority"
 import { cn } from "@/utils/styles/utils"
 
 const badgeVariants = cva(
-  "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none",
+  "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-lg border border-transparent font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none",
   {
     variants: {
       variant: {
@@ -25,9 +25,9 @@ const badgeVariants = cva(
         glass: "glass-badge",
       },
       size: {
-        default: "h-5 px-2 py-0.5 text-xs [&>svg]:size-3!",
-        sm: "h-4 px-1.5 py-0 text-[10px] [&>svg]:size-2.5!",
-        lg: "h-6 px-2.5 py-1 text-sm [&>svg]:size-3.5!",
+        default: "h-5 px-2 py-1 text-caption [&>svg]:size-3!",
+        sm: "h-4 px-2 py-0 text-caption [&>svg]:size-2.5!",
+        lg: "h-6 px-3 py-1 text-body [&>svg]:size-3.5!",
       },
     },
     defaultVariants: {

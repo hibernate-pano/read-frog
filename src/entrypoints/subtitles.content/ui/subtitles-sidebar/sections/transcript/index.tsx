@@ -28,11 +28,11 @@ function TranscriptSkeleton() {
   return (
     <div className="space-y-1 p-2">
       {SKELETON_ROWS.map(([text, translation]) => (
-        <div key={`${text}-${translation}`} className="px-3 py-2.5">
+        <div key={`${text}-${translation}`} className="px-3 py-3">
           <div className="flex h-5 items-center">
             <Skeleton className="h-3 w-10 bg-foreground/18" />
           </div>
-          <div className="mt-0.5 flex h-[22.75px] items-center">
+          <div className="mt-1 flex h-[22.75px] items-center">
             <Skeleton className={`h-3.5 bg-foreground/18 ${text}`} />
           </div>
           <div className="mt-1 flex h-[22.75px] items-center">

@@ -50,14 +50,14 @@ export function TextInput() {
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={i18n.t("translationHub.inputPlaceholder")}
-        className="h-96 min-h-0 resize-none px-4 pt-3 pb-12 text-lg!"
+        className="h-96 min-h-0 resize-none px-4 pt-3 pb-12 text-reader!"
         style={{ userSelect: "text" }}
       />
 
       <div className="absolute right-3 bottom-3 flex items-center gap-1">
         <Button onClick={handleTranslate} disabled={!value.trim()} size="sm">
           {i18n.t("translationHub.translate")}
-          <span className="ml-1.5 text-xs">⌘↵</span>
+          <span className="ml-2 text-caption">⌘↵</span>
         </Button>
       </div>
     </div>

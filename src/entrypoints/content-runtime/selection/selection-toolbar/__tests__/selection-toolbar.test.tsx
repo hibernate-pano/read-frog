@@ -208,12 +208,14 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     expectToolbarHidden()
   })
 
-  it("applies the configured opacity through a CSS variable, not baked into the element", () => {
+  it("applies the configured opacity on the surface through a CSS variable, not on the outer element", () => {
     render(<SelectionToolbar />)
 
     // The opacity is read from the page's variable at paint time, so a change
-    // reaches a toolbar already on screen.
-    expect(getToolbar()?.style.opacity).toBe("var(--rf-selection-opacity, 1)")
+    // reaches a toolbar already on screen. The outer element keeps only the
+    // opacity-0 / opacity-100 classes: an inline value there would override
+    // them and leave the bar painted at (0,0) while "hidden".
+    expect(getToolbar()?.style.opacity).toBe("")
     expect(getToolbarSurface()?.style.opacity).toBe("var(--rf-selection-opacity, 1)")
   })
 

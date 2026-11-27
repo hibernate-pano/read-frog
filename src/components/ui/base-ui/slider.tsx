@@ -168,7 +168,7 @@ function ValueDisplay({
   const renderValue = (index: number) => {
     if (editingIndex === index) {
       return (
-        <span className="inline-grid text-[13px]">
+        <span className="inline-grid text-body">
           {/* Ghost for layout stability — widest possible value */}
           <span className="invisible col-start-1 row-start-1" aria-hidden="true">
             {label ? `${label}: ` : ""}
@@ -209,7 +209,7 @@ function ValueDisplay({
     : `${label ? `${label}: ` : ""}${formatValue(max)}`
 
   return (
-    <span className="inline-grid shrink-0 text-[13px] leading-none text-muted-foreground tabular-nums">
+    <span className="inline-grid shrink-0 text-body text-muted-foreground tabular-nums">
       {/* Invisible ghost — reserves width of widest possible value */}
       <span className="invisible col-start-1 row-start-1 whitespace-nowrap" aria-hidden="true">
         {widestValue}
@@ -247,7 +247,7 @@ function TooltipValue({ value, formatValue, motionX }: TooltipValueProps) {
       exit={{ opacity: 0, y: 4, transition: spring.fast.exit }}
       transition={spring.fast}
     >
-      <span className="rounded-md bg-foreground px-2 py-1 text-[12px] whitespace-nowrap text-background tabular-nums">
+      <span className="rounded-lg bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums">
         {formatValue(value)}
       </span>
     </motion.div>
@@ -823,7 +823,7 @@ function Slider({
                 transition={spring.fast}
                 style={{ left: hoverPreview.cursorX, top: -20 }}
               >
-                <span className="rounded-md bg-foreground px-2 py-1 text-[12px] whitespace-nowrap text-background tabular-nums">
+                <span className="rounded-lg bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums">
                   {formatValue(hoverPreview.snappedValue)}
                 </span>
               </motion.div>
@@ -1092,8 +1092,8 @@ function SliderComfortable({
           and last pip. Everything drawn is laid out against the padding box. */}
       <SliderPrimitive.Control
         className={cn(
-          "group/slider relative h-8 cursor-ew-resize rounded-lg border border-border text-[13px] text-muted-foreground outline outline-offset-2 outline-transparent transition-[color,outline-color] duration-100 before:absolute before:-inset-x-2 before:inset-y-0 hover:text-foreground has-focus-visible:text-foreground has-focus-visible:outline-ring",
-          pips && "px-[14.5px]",
+          "group/slider relative h-8 cursor-ew-resize rounded-lg border border-border text-body text-muted-foreground outline outline-offset-2 outline-transparent transition-[color,outline-color] duration-100 before:absolute before:-inset-x-2 before:inset-y-0 hover:text-foreground has-focus-visible:text-foreground has-focus-visible:outline-ring",
+          pips && "px-4",
           className,
         )}
         style={
@@ -1125,7 +1125,7 @@ function SliderComfortable({
           setHoverValue(valueAt((event.clientX - left) / width, min, max, step))
         }}
       >
-        <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
+        <div className="absolute inset-0 overflow-hidden rounded-lg">
           {pips && (
             <div className="absolute inset-0" style={{ maskImage: PIP_MASK }}>
               {pipRatios(min, max, step, readout).map((ratio) => (
@@ -1180,7 +1180,7 @@ function SliderComfortable({
         </div>
         <span
           aria-hidden
-          className="pointer-events-none absolute bottom-full left-(--slider-hover-anchor) mb-2 -translate-x-1/2 translate-y-1 rounded-md bg-foreground px-2 py-1 text-[12px] whitespace-nowrap text-background tabular-nums opacity-0 transition-[opacity,translate] duration-100 group-hover/slider:translate-y-0 group-hover/slider:opacity-100 group-hover/slider:delay-100 group-data-dragging/slider:invisible"
+          className="pointer-events-none absolute bottom-full left-(--slider-hover-anchor) mb-2 -translate-x-1/2 translate-y-1 rounded-lg bg-foreground px-2 py-1 text-caption whitespace-nowrap text-background tabular-nums opacity-0 transition-[opacity,translate] duration-100 group-hover/slider:translate-y-0 group-hover/slider:opacity-100 group-hover/slider:delay-100 group-data-dragging/slider:invisible"
         >
           {hoverValue !== undefined && formatValue(hoverValue)}
         </span>

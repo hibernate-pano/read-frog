@@ -58,11 +58,11 @@ function DrawerContent({
         <DrawerPrimitive.Popup
           data-slot="drawer-content"
           className={cn(
-            "group/drawer-content fixed z-50 flex h-auto touch-none flex-col bg-popover text-sm text-popover-foreground transition-[transform,opacity] duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform outline-none data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:duration-0",
-            "data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:mt-24 data-[swipe-direction=down]:max-h-[80vh] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:border-t",
-            "data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:mb-24 data-[swipe-direction=up]:max-h-[80vh] data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:border-b",
-            "data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:w-3/4 data-[swipe-direction=left]:rounded-r-xl data-[swipe-direction=left]:border-r data-[swipe-direction=left]:sm:max-w-sm",
-            "data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:w-3/4 data-[swipe-direction=right]:rounded-l-xl data-[swipe-direction=right]:border-l data-[swipe-direction=right]:sm:max-w-sm",
+            "group/drawer-content fixed z-50 flex h-auto touch-none flex-col bg-popover text-body text-popover-foreground transition-[transform,opacity] duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform outline-none data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:duration-0",
+            "data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:mt-24 data-[swipe-direction=down]:max-h-[80vh] data-[swipe-direction=down]:border-t",
+            "data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:mb-24 data-[swipe-direction=up]:max-h-[80vh] data-[swipe-direction=up]:border-b",
+            "data-[swipe-direction=left]:rounded-r-xl data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:w-3/4 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:sm:max-w-sm",
+            "data-[swipe-direction=right]:rounded-l-xl data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:w-3/4 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:sm:max-w-sm",
             "data-[swipe-direction=down]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)),0)] data-[swipe-direction=up]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)),0)]",
             "data-[swipe-direction=left]:[transform:translate3d(var(--drawer-swipe-movement-x),0,0)] data-[swipe-direction=right]:[transform:translate3d(var(--drawer-swipe-movement-x),0,0)]",
             "data-ending-style:data-[swipe-direction=down]:[transform:translate3d(0,100%,0)] data-starting-style:data-[swipe-direction=down]:[transform:translate3d(0,100%,0)]",
@@ -123,7 +123,7 @@ function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
   return (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn("text-base font-medium text-foreground", className)}
+      className={cn("text-heading text-foreground", className)}
       {...props}
     />
   )
@@ -133,7 +133,7 @@ function DrawerDescription({ className, ...props }: DrawerPrimitive.Description.
   return (
     <DrawerPrimitive.Description
       data-slot="drawer-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-body text-muted-foreground", className)}
       {...props}
     />
   )

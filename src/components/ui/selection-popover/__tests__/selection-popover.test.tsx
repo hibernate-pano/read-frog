@@ -1324,7 +1324,7 @@ describe("selectionPopover", () => {
     renderPopover({ customTrigger: true })
 
     const customTrigger = screen.getByTestId("custom-trigger")
-    expect(customTrigger).toHaveClass("custom-trigger", "px-2", "h-7")
+    expect(customTrigger).toHaveClass("custom-trigger", "px-3", "h-8")
     expect(onOpenChangeSpy).toHaveBeenCalledWith(true)
   })
 })

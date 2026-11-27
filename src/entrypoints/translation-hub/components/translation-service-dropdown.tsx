@@ -45,14 +45,14 @@ export function TranslationServiceDropdown() {
   )
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="order-3 flex w-full min-w-0 items-center gap-2 min-[408px]:order-none min-[408px]:w-auto">
       <Select multiple value={selectedIds} onValueChange={setSelectedIds}>
-        <SelectTrigger className="w-52 min-w-0">
+        <SelectTrigger className="w-52 min-w-0 flex-1 min-[408px]:flex-initial">
           <SelectValue className="min-w-0" placeholder={i18n.t("translateService.selectServices")}>
             {selectedIds.length > 0 ? (
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate">{i18n.t("translateService.translationProviders")}</span>
-                <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+                <span className="shrink-0 rounded-full bg-primary px-2 py-1 text-caption text-primary-foreground">
                   {selectedIds.length}
                 </span>
               </div>

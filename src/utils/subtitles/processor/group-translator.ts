@@ -7,6 +7,7 @@ import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { normalizePromptContextValue } from "@/utils/host/translate/translate-text"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
+import { isEmptyTranslation } from "./group-reconcile"
 
 const log = createLogger("subtitles/group-translator")
 
@@ -49,7 +50,14 @@ export interface TranslateSubtitleGroupInput {
  * The ids that come back are checked against the ids that went out. Anything
  * missing is asked for once more, on its own — a model that skipped a line does
  * not cost the whole group another request — and anything still missing after
- * that is reported to the caller as absent rather than filled with a guess.
+ * that is reported to the caller as absent rather than filled with a guess. A
+ * cue the model answers with blank text counts as missing, so it takes part in
+ * that same retry and, if it comes back blank again, fails the same way.
+ *
+ * The re-ask happens ONCE and carries only the ids still missing. That bound is
+ * the point: a model answering the same cue with an empty line over and over
+ * costs the user exactly two requests, never a loop. Do not turn this into a
+ * retry loop — an unbounded one spends the user's quota on one stubborn cue.
  */
 export async function translateSubtitleGroup(
   input: TranslateSubtitleGroupInput,
@@ -61,7 +69,16 @@ export async function translateSubtitleGroup(
   const received = new Map<number, SubtitleGroupItem>()
 
   const collect = (items: readonly SubtitleGroupItem[]) => {
-    const fresh = items.filter((item) => requested.has(item.id) && !received.has(item.id))
+    const fresh = items.filter(
+      (item) =>
+        requested.has(item.id) &&
+        !received.has(item.id) &&
+        // A blank answer is not an answer: leaving it out of `received` keeps
+        // the cue in `missing`, so the one retry asks for it again, and keeps a
+        // blank line off the screen. Without this an empty answer would look
+        // like a finished one and the cue would stay untranslated forever.
+        !isEmptyTranslation(item.text),
+    )
     if (fresh.length === 0) return
     for (const item of fresh) received.set(item.id, item)
     input.onItems?.(fresh)
@@ -104,6 +121,9 @@ export async function translateSubtitleGroup(
 
   await requestOnce(cues)
 
+  // One re-ask, and only for the ids still unanswered (blank answers included).
+  // Straight-line on purpose: no loop, no recursion, so this is the whole retry
+  // budget however the model behaves.
   const missing = cues.filter((cue) => !received.has(cue.id))
   if (missing.length > 0) {
     log.debug("A group came back short; asking for the missing ids", {

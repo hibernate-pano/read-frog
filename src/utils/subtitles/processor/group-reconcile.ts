@@ -29,8 +29,26 @@ export interface SubtitleGroupReconciliation<
   missing: number[]
   /** Well-formed entries whose id nobody asked for: the model inventing a line. */
   extra: T[]
-  /** Entries that are not a `{ id, text }` pair and so answer nothing. */
+  /**
+   * Entries that are not an answer: not a `{ id, text }` pair at all, or a pair
+   * whose text carries nothing (`""`, or only spaces). The second kind is
+   * structurally a pair but still answers nothing, and is kept here so a model
+   * answering a cue with blank text is visible rather than silently dropped.
+   */
   invalid: unknown[]
+}
+
+/**
+ * Whether an answer carries no text at all.
+ *
+ * A model that answers a cue with `""` — or with nothing but spaces — has not
+ * translated it. Counting that as an answer would put a blank line on screen
+ * and, worse, mark the id as settled so nothing would ever ask again. Anything
+ * that is not a string is treated the same way: an answer that is not text is
+ * not an answer.
+ */
+export function isEmptyTranslation(text: unknown): boolean {
+  return typeof text !== "string" || text.trim().length === 0
 }
 
 /**
@@ -56,6 +74,9 @@ function toItem(entry: unknown): SubtitleGroupItemLike | null {
   const numericId = typeof id === "string" ? Number(id) : id
   if (typeof numericId !== "number" || !Number.isFinite(numericId)) return null
   if (typeof text !== "string") return null
+  // A blank answer is not an answer: it must not settle the id, or an empty
+  // line goes on screen and the cue is never asked for again.
+  if (isEmptyTranslation(text)) return null
   return { id: numericId, text }
 }
 
@@ -74,6 +95,12 @@ function toItem(entry: unknown): SubtitleGroupItemLike | null {
  * Passing it back makes `fresh` the items settled *since then* — the answer to
  * "what is new", which is what a streaming caller actually renders. Leaving it
  * out gives every item settled so far, which is what a one-shot check wants.
+ *
+ * Only an answer with text in it settles an id. A blank answer leaves the id in
+ * `missing`, so the caller asks for it again, and lands in `invalid` so it can
+ * be seen; it never reaches `fresh`, so no blank line is rendered. Because a
+ * settled id is never re-examined, a later blank entry for an id that already
+ * came back good cannot take that answer away.
  */
 export function reconcileSubtitleGroupItems<
   T extends SubtitleGroupItemLike = SubtitleGroupItemLike,

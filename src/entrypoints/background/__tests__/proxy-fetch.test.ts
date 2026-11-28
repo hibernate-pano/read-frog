@@ -3,11 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser } from "#imports"
 
-const { onMessageMock } = vi.hoisted(() => ({
+const { onMessageMock, getCacheGroupMock } = vi.hoisted(() => ({
   onMessageMock: vi.fn<(...args: any[]) => any>(),
+  getCacheGroupMock: vi.fn<(...args: any[]) => any>(),
 }))
 
 vi.mock("@/utils/message", () => ({ onMessage: onMessageMock }))
+
+// The cache read is the thing the protocol check must beat: watch the group
+// registry, which every `getSessionCache` call goes through.
+vi.mock("@/utils/session-cache/session-cache-group-registry", () => ({
+  SessionCacheGroupRegistry: {
+    getCacheGroup: getCacheGroupMock,
+    clearAllCacheGroup: vi.fn<(...args: any[]) => any>(),
+  },
+}))
 
 interface Sender {
   id?: string
@@ -49,6 +59,12 @@ describe("background proxy fetch", () => {
     fetchMock.mockReset()
     fetchMock.mockResolvedValue(new Response("ok", { status: 200, statusText: "OK" }))
     vi.stubGlobal("fetch", fetchMock)
+    getCacheGroupMock.mockReset()
+    getCacheGroupMock.mockResolvedValue({
+      get: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+      set: vi.fn<(...args: any[]) => any>(),
+      clear: vi.fn<(...args: any[]) => any>(),
+    })
   })
 
   afterEach(() => {
@@ -91,6 +107,25 @@ describe("background proxy fetch", () => {
     )
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it.each(["file:///Users/someone/statement.html", "data:text/plain,hello"])(
+    "rejects %s before the cache is read, even when caching is enabled",
+    async (url) => {
+      const handler = await setupProxyFetch()
+
+      await expect(
+        handler({
+          data: { url, method: "GET", cacheConfig: { enabled: true, groupKey: "cache-key" } },
+          sender: extensionPageSender(),
+        }),
+      ).rejects.toThrow(/only proxies http\(s\) URLs/)
+
+      // The protocol check must run first: a cache hit would otherwise return
+      // an arbitrary non-http(s) payload without ever fetching it.
+      expect(getCacheGroupMock).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+    },
+  )
 
   it("refuses a URL it cannot read", async () => {
     const handler = await setupProxyFetch()

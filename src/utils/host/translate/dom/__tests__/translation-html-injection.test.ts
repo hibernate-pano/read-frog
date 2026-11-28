@@ -9,7 +9,7 @@ import {
   protectTranslationHtmlAttributes,
   type ProtectedTranslationHtml,
 } from "../translation-html-attributes"
-import { assertNoActiveContent } from "../translation-html-sanitizer"
+import { assertNoActiveContent, sanitizeTranslatedHtml } from "../translation-html-sanitizer"
 
 function createNodes(html: string): TransNode[] {
   const container = document.createElement("div")
@@ -213,5 +213,46 @@ describe("assertNoActiveContent", () => {
     ["data:text/html URL", `<a href="data:text/html,<script>x</script>">x</a>`],
   ])("rejects %s", (_, html) => {
     expect(assertNoActiveContent(html, document)).toBe(false)
+  })
+})
+
+describe("legacy positional binding identity check", () => {
+  it("refuses to reattach source attributes when the answer's href disagrees with the source", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes(`<a href="/real">x</a>`),
+      document,
+    )
+
+    // Control: an answer that keeps the source's own href is still bound by
+    // position — the path is live, so the mismatch below is what blocks it.
+    const faithful = render(protectedHtml.restoreLegacy(`<a href="/real">x</a>`))
+    expect(faithful.querySelector("a")?.getAttribute("href")).toBe("/real")
+
+    // Same tag sequence, different href: positional binding cannot be
+    // trusted, so the source's href must not be pasted onto the answer.
+    const restored = protectedHtml.restoreLegacy(`<a href="/other">x</a>`)
+    const container = render(restored)
+
+    expect(container.querySelector("a[href]")).toBeNull()
+    expect(restored).not.toContain("/real")
+    expect(restored.toLowerCase()).not.toContain("href")
+    expect(container.textContent).toBe("x")
+  })
+})
+
+describe("sanitizer empty-text guard", () => {
+  it("falls back to escaped plain text when sanitizing erases every visible character", () => {
+    const policy = {
+      allowedTags: new Set(["b"]),
+      allowedAttributes: new Set<string>(),
+    }
+
+    const sanitized = sanitizeTranslatedHtml(`<script>evil()</script>`, policy, document)
+
+    // The script's words are kept as text; its element is not.
+    expect(sanitized).toBe("evil()")
+    const container = render(sanitized)
+    expect(container.querySelector("script")).toBeNull()
+    expect(container.textContent).toBe("evil()")
   })
 })

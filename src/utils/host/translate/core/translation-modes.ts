@@ -46,6 +46,7 @@ import {
   restoreTranslationOnlySwapsForAnchor,
   teardownVirtualTranslationOnlyGeneration,
 } from "../dom/translation-cleanup"
+import { assertNoActiveContent } from "../dom/translation-html-sanitizer"
 import { insertTranslatedNodeIntoWrapper } from "../dom/translation-insertion"
 import {
   applyInPlaceTextSwap,
@@ -1130,7 +1131,15 @@ async function translateTranslationOnlyRun(
 
     // Fallback strategy: render into the wrapper and displace the originals,
     // retaining the node objects so restore can re-insert the same nodes (#1846).
-    translatedWrapperNode.innerHTML = translatedText
+    // Last line of defense: the answer was sanitized in restore, but if any
+    // active content still slipped through, keep the words and drop the markup.
+    if (assertNoActiveContent(translatedText, ownerDoc)) {
+      translatedWrapperNode.innerHTML = translatedText
+    } else {
+      const plainTextTemplate = ownerDoc.createElement("template")
+      plainTextTemplate.innerHTML = translatedText
+      translatedWrapperNode.textContent = plainTextTemplate.content.textContent ?? ""
+    }
 
     // Batch final DOM mutations to reduce layout thrashing
     batchDOMOperation(() => {

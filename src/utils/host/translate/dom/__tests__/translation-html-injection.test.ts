@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+// S1 — the model's answer is untrusted HTML. These tests drive the two
+// restore paths the page-translation pipeline actually uses and assert that
+// no active content survives them.
+import type { TransNode } from "@/types/dom"
+import { describe, expect, it } from "vitest"
+import { isHtmlAttributeMarkerIntegrityError } from "../../html-attribute-markers"
+import {
+  protectTranslationHtmlAttributes,
+  type ProtectedTranslationHtml,
+} from "../translation-html-attributes"
+import { assertNoActiveContent } from "../translation-html-sanitizer"
+
+function createNodes(html: string): TransNode[] {
+  const container = document.createElement("div")
+  container.innerHTML = html
+  return Array.from(container.childNodes).filter(
+    (node): node is TransNode => node.nodeType === Node.TEXT_NODE || node instanceof HTMLElement,
+  )
+}
+
+/**
+ * The same routing `createPageTranslationRequest` performs: marker-less runs
+ * go straight to the legacy path, and an answer that breaks the marker
+ * protocol falls back to it.
+ */
+function restoreLikeProduction(
+  protectedHtml: ProtectedTranslationHtml,
+  translatedHtml: string,
+): string {
+  if (!protectedHtml.hasPlaceholders) return protectedHtml.restoreLegacy(translatedHtml)
+
+  try {
+    return protectedHtml.restore(translatedHtml)
+  } catch (error) {
+    if (!isHtmlAttributeMarkerIntegrityError(error)) throw error
+    return protectedHtml.restoreLegacy(translatedHtml)
+  }
+}
+
+function render(html: string): HTMLDivElement {
+  const container = document.createElement("div")
+  container.innerHTML = html
+  return container
+}
+
+function injectedFlag(name: string): unknown {
+  return (window as unknown as Record<string, unknown>)[name]
+}
+
+describe("S1 model-output injection surface", () => {
+  it("strips an image with an inline error handler from the translation", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes("Hello <b>bold</b> world"),
+      document,
+    )
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `你好 <b>粗体</b> <img src=x onerror="window.__s1=1"> 世界`,
+    )
+    const container = render(restored)
+
+    expect(container.querySelector("img")).toBeNull()
+    expect(restored.toLowerCase()).not.toContain("onerror")
+    expect(container.textContent).toContain("你好")
+    expect(container.textContent).toContain("世界")
+    expect(injectedFlag("__s1")).toBeUndefined()
+  })
+
+  it("drops style and script elements instead of rendering their contents", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes("Hello <b>bold</b> world"),
+      document,
+    )
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `<style>.x{display:none}</style>译文<script>window.__s2=1</script>`,
+    )
+    const container = render(restored)
+
+    expect(container.querySelector("style")).toBeNull()
+    expect(container.querySelector("script")).toBeNull()
+    expect(container.textContent).toContain("译文")
+    expect(container.textContent).not.toContain("display:none")
+    expect(container.textContent).not.toContain("__s2")
+    expect(injectedFlag("__s2")).toBeUndefined()
+  })
+
+  it("sanitizes the marker-restore path and keeps source attributes intact", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes(`<a class="c" href="https://example.com/a">link</a> 与 <b>bold</b>`),
+      document,
+    )
+    expect(protectedHtml.hasPlaceholders).toBe(true)
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `<a data-rf-attr="0" class="evil">链接</a> 与 <b>粗体</b> <img src=x onerror="window.__s3=1"><style>.y{display:none}</style>`,
+    )
+    const container = render(restored)
+    const link = container.querySelector("a")
+
+    expect(link?.className).toBe("c")
+    expect(link?.getAttribute("href")).toBe("https://example.com/a")
+    expect(container.querySelector("img")).toBeNull()
+    expect(container.querySelector("style")).toBeNull()
+    expect(container.textContent).toContain("链接")
+    expect(injectedFlag("__s3")).toBeUndefined()
+  })
+
+  it("keeps translated markup and attributes on a faithful answer (M2 does not regress)", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes(
+        `<b>Bold</b> <a class="c" href="https://example.com/x" title="T">link</a> <code>code</code>`,
+      ),
+      document,
+    )
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `<b>粗体</b> <a data-rf-attr="0" title="标题">链接</a> <code>代码</code>`,
+    )
+    const container = render(restored)
+    const link = container.querySelector("a")
+
+    expect(container.querySelector("b")).not.toBeNull()
+    expect(link).not.toBeNull()
+    expect(container.querySelector("code")).not.toBeNull()
+    expect(link?.getAttribute("href")).toBe("https://example.com/x")
+    expect(link?.className).toBe("c")
+    expect(link?.getAttribute("title")).toBe("标题")
+    expect(container.textContent).toBe("粗体 链接 代码")
+  })
+
+  it("does not let the model invent a link destination", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes("Click <b>here</b> now"),
+      document,
+    )
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `点击 <a href="https://evil.example">这里</a> now`,
+    )
+    const container = render(restored)
+
+    expect(container.querySelector("a[href]")).toBeNull()
+    expect(container.textContent).toContain("这里")
+  })
+
+  it("strips every attribute from a model-created inline element and drops overlays", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(createNodes("<b>B</b>"), document)
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `<b onclick="window.__s6=1" style="position:fixed;inset:0" class="overlay">译</b><img src=x onerror="window.__s6=1">`,
+    )
+    const container = render(restored)
+    const bold = container.querySelector("b")
+
+    expect(bold).not.toBeNull()
+    expect(bold?.attributes.length).toBe(0)
+    expect(container.querySelector("img")).toBeNull()
+    expect(container.querySelector(".overlay")).toBeNull()
+    expect(container.textContent).toBe("译")
+    expect(restored.toLowerCase()).not.toContain("onclick")
+    expect(injectedFlag("__s6")).toBeUndefined()
+  })
+
+  it("keeps KaTeX/MathML atoms and template contents through the marker restore", () => {
+    const protectedHtml = protectTranslationHtmlAttributes(
+      createNodes(
+        `<span class="katex" data-rf-attr="0"><math><mi>x</mi><mo>=</mo><mn>1</mn></math></span> <template><span class="hidden-template-class" data-rf-attr="0">Hidden</span></template>`,
+      ),
+      document,
+    )
+    expect(protectedHtml.hasPlaceholders).toBe(true)
+
+    const restored = restoreLikeProduction(
+      protectedHtml,
+      `<span data-rf-attr="0"><math><mi>x</mi><mo>=</mo><mn>1</mn></math></span> <template><span data-rf-attr="1">隐藏</span></template>`,
+    )
+    const container = render(restored)
+    const atom = container.querySelector("span.katex")
+    const template = container.querySelector("template")
+    const templateSpan = template?.content.querySelector("span")
+
+    expect(atom).not.toBeNull()
+    expect(atom?.querySelector("math")).not.toBeNull()
+    expect(atom?.querySelector("mi")?.textContent).toBe("x")
+    expect(template).not.toBeNull()
+    expect(templateSpan?.className).toBe("hidden-template-class")
+    expect(templateSpan?.getAttribute("data-rf-attr")).toBe("0")
+    expect(template?.content.textContent).toContain("隐藏")
+    expect(container.textContent).toContain("x=1")
+  })
+})
+
+describe("assertNoActiveContent", () => {
+  it("accepts plain translated markup", () => {
+    expect(assertNoActiveContent(`你好 <b>粗体</b> <a href="/x">链接</a>`, document)).toBe(true)
+  })
+
+  it.each([
+    ["script element", `<script>window.__x=1</script>`],
+    ["style element", `<style>body{display:none}</style>`],
+    ["iframe", `<iframe srcdoc="<p>x</p>"></iframe>`],
+    ["event handler attribute", `<b onclick="window.__x=1">x</b>`],
+    ["javascript URL", `<a href="javascript:window.__x=1">x</a>`],
+    ["whitespace-obfuscated javascript URL", `<a href="java\tscript:window.__x=1">x</a>`],
+    ["data:text/html URL", `<a href="data:text/html,<script>x</script>">x</a>`],
+  ])("rejects %s", (_, html) => {
+    expect(assertNoActiveContent(html, document)).toBe(false)
+  })
+})

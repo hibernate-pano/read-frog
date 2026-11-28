@@ -1,10 +1,19 @@
 import type { TransNode } from "@/types/dom"
 import { MARK_ATTRIBUTES, NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
+import { createLogger } from "@/utils/logging/logger"
 import {
   assertHtmlAttributeMarkerIntegrity,
   HTML_ATTRIBUTE_MARKER,
   HtmlAttributeMarkerIntegrityError,
 } from "../html-attribute-markers"
+import {
+  sanitizeTranslatedHtml,
+  TRANSLATED_HTML_FORBIDDEN_SOURCE_TAG_NAMES,
+  TRANSLATED_HTML_INLINE_TAG_NAMES,
+  type TranslatedHtmlSanitizerPolicy,
+} from "./translation-html-sanitizer"
+
+const log = createLogger("host/translate/dom/translation-html-attributes")
 
 export const TRANSLATABLE_ATTRIBUTE_NAMES = new Set([
   "abbr",
@@ -22,6 +31,25 @@ export const TRANSLATABLE_ATTRIBUTE_NAMES = new Set([
 export const TRANSLATABLE_INPUT_VALUE_TYPES = new Set(["button", "reset", "submit"])
 const SHOW_COMMENT = 128
 const ELEMENT_NODE = 1
+
+/**
+ * What the sanitizer lets a provider emit: the translatable attribute names,
+ * a legal input `value`, and the attribute marker it must hand back. Every
+ * other attribute is stripped and reattached from the source afterwards.
+ */
+const TRANSLATED_HTML_ALLOWED_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
+  ...TRANSLATABLE_ATTRIBUTE_NAMES,
+  "value",
+  HTML_ATTRIBUTE_MARKER,
+])
+
+// Element identity attributes, mirroring the in-place swap alignment:
+// reattaching source attributes by position would cross-bind text onto the
+// wrong element if same-tag siblings moved, so the model's own answer must
+// agree on these values before any positional binding happens.
+const LEGACY_IDENTITY_ATTRIBUTE_NAMES = ["href", "src", "id"] as const
+
+let hasLoggedLegacyPositionalBindingFailure = false
 
 interface AttributeSnapshot {
   attribute: Attr
@@ -103,6 +131,104 @@ function getElementsWithAttribute(
   attributeName: string,
 ): Element[] {
   return getAllElements(root).filter((element) => element.hasAttribute(attributeName))
+}
+
+/**
+ * The sanitizer's tag allowlist: what this run actually rendered, minus
+ * elements that carry behavior rather than prose, plus the fixed inline set a
+ * translation may add by itself.
+ */
+function createSanitizerAllowedTagNames(root: DocumentFragment): ReadonlySet<string> {
+  const allowedTags = new Set<string>(TRANSLATED_HTML_INLINE_TAG_NAMES)
+
+  getAllElements(root).forEach((element) => {
+    const tagName = element.localName.toLowerCase()
+    if (TRANSLATED_HTML_FORBIDDEN_SOURCE_TAG_NAMES.has(tagName)) return
+    allowedTags.add(tagName)
+  })
+
+  return allowedTags
+}
+
+/** Drop marker attributes a provider invented; used when the source had none. */
+function stripMarkerAttributes(root: DocumentFragment): void {
+  getAllElements(root).forEach((element) => element.removeAttribute(HTML_ATTRIBUTE_MARKER))
+}
+
+/**
+ * A provider may wrap a translation in `<a>`; the sanitizer already removes
+ * its href, and a link without a destination is noise. Keep the words, drop
+ * the element. Source anchors got their href reattached above, so they stay.
+ */
+function unwrapAnchorsWithoutHref(root: DocumentFragment): void {
+  getAllElements(root)
+    .filter((element) => element.localName === "a" && !element.hasAttribute("href"))
+    .forEach((element) => element.replaceWith(...element.childNodes))
+}
+
+/**
+ * Reattach the source element's attributes after sanitizing: translated
+ * values for translatable attributes win when the provider supplied them,
+ * source values fill the rest.
+ */
+function restoreSourceAttributes(source: Element, target: Element): void {
+  Array.from(source.attributes).forEach((attribute) => {
+    const name = attribute.name.toLowerCase()
+    if (isTranslatableAttribute(source, name)) {
+      const hasTranslatedAttribute = attribute.namespaceURI
+        ? target.hasAttributeNS(attribute.namespaceURI, attribute.localName)
+        : target.hasAttribute(attribute.name)
+      if (!hasTranslatedAttribute) restoreAttribute(target, snapshotAttribute(attribute))
+      return
+    }
+
+    restoreAttribute(target, snapshotAttribute(attribute))
+  })
+}
+
+/**
+ * Legacy positional binding: only when the provider's answer still lines up
+ * with the source — same tags in document order, and the same `href`/`src`/`id`
+ * values wherever either side has one — are source attributes reattached.
+ * Anything else means the alignment cannot be trusted, so the answer is
+ * rendered without source attributes.
+ */
+function bindLegacySourceAttributes(
+  sourceElements: readonly Element[],
+  rawElements: readonly Element[],
+  outputElements: readonly Element[],
+): boolean {
+  if (
+    sourceElements.length !== rawElements.length ||
+    sourceElements.length !== outputElements.length
+  ) {
+    return false
+  }
+
+  for (let index = 0; index < sourceElements.length; index += 1) {
+    const sourceElement = sourceElements[index]!
+    const tagName = sourceElement.localName.toLowerCase()
+    if (rawElements[index]!.localName.toLowerCase() !== tagName) return false
+    if (outputElements[index]!.localName.toLowerCase() !== tagName) return false
+
+    for (const name of LEGACY_IDENTITY_ATTRIBUTE_NAMES) {
+      if (sourceElement.getAttribute(name) !== rawElements[index]!.getAttribute(name)) {
+        return false
+      }
+    }
+  }
+
+  for (let index = 0; index < sourceElements.length; index += 1) {
+    restoreSourceAttributes(sourceElements[index]!, outputElements[index]!)
+  }
+
+  return true
+}
+
+function logLegacyPositionalBindingFailureOnce(): void {
+  if (hasLoggedLegacyPositionalBindingFailure) return
+  hasLoggedLegacyPositionalBindingFailure = true
+  log.warn("Legacy translated HTML no longer lines up with the source; dropping source attributes")
 }
 
 function normalizeHtmlForComparison(html: string, ownerDoc: Document): string {
@@ -213,7 +339,17 @@ export function protectTranslationHtmlAttributes(
   const container = cloneAndCleanNodes(nodes, ownerDoc)
   const sourceHtml = container.innerHTML
   const comparisonSourceHtml = normalizeHtmlForComparison(sourceHtml, ownerDoc)
+  const sanitizerPolicy: TranslatedHtmlSanitizerPolicy = {
+    // Both restore paths sanitize before anything else touches the answer, so
+    // the allowlist is computed once from the clone of the source run.
+    allowedTags: createSanitizerAllowedTagNames(container.content),
+    allowedAttributes: TRANSLATED_HTML_ALLOWED_ATTRIBUTE_NAMES,
+  }
   const snapshots = new Map<string, ElementAttributeSnapshot>()
+  // Pristine copy of the source run for positional attribute binding; the
+  // legacy container below exists only to rename page-owned markers.
+  const sourceContainer = ownerDoc.createElement("template")
+  sourceContainer.innerHTML = sourceHtml
   const legacyContainer = ownerDoc.createElement("template")
   legacyContainer.innerHTML = sourceHtml
   const legacyMarkerSnapshots = new Map<string, { value: string }>()
@@ -290,12 +426,28 @@ export function protectTranslationHtmlAttributes(
     requestHtml,
     sourceHtml,
     restore(translatedHtml: string): string {
-      if (snapshots.size === 0 || translatedHtml === "") return translatedHtml
+      if (translatedHtml === "") return translatedHtml
+
+      if (snapshots.size === 0) {
+        // No source attributes to protect, but the answer still reaches
+        // innerHTML: sanitize it, and drop markers a provider invented.
+        const template = ownerDoc.createElement("template")
+        template.innerHTML = sanitizeTranslatedHtml(translatedHtml, sanitizerPolicy, ownerDoc)
+        stripMarkerAttributes(template.content)
+        unwrapAnchorsWithoutHref(template.content)
+        return template.innerHTML
+      }
 
       assertHtmlAttributeMarkerIntegrity(requestHtml, translatedHtml)
 
+      const sanitizedHtml = sanitizeTranslatedHtml(translatedHtml, sanitizerPolicy, ownerDoc)
+      // Sanitizing can remove a marked element (a marker moved onto a script,
+      // for instance). The marker protocol is only meaningful when all markers
+      // survived, so re-assert before reattaching anything.
+      assertHtmlAttributeMarkerIntegrity(requestHtml, sanitizedHtml)
+
       const template = ownerDoc.createElement("template")
-      template.innerHTML = translatedHtml
+      template.innerHTML = sanitizedHtml
       const markedElements = getElementsWithAttribute(template.content, HTML_ATTRIBUTE_MARKER)
       const markedElementSet = new Set(markedElements)
       const restoredIds = new Set<string>()
@@ -339,6 +491,7 @@ export function protectTranslationHtmlAttributes(
           stripUnexpectedAttributes(element)
         }
       })
+      unwrapAnchorsWithoutHref(template.content)
 
       return template.innerHTML
     },
@@ -346,24 +499,34 @@ export function protectTranslationHtmlAttributes(
       if (translatedHtml === "") return translatedHtml
 
       const template = ownerDoc.createElement("template")
-      template.innerHTML = translatedHtml
+      template.innerHTML = sanitizeTranslatedHtml(translatedHtml, sanitizerPolicy, ownerDoc)
 
-      if (legacyMarkerSnapshots.size === 0) {
-        getElementsWithAttribute(template.content, HTML_ATTRIBUTE_MARKER).forEach((element) =>
-          element.removeAttribute(HTML_ATTRIBUTE_MARKER),
-        )
-        return template.innerHTML
-      }
-
-      assertHtmlAttributeMarkerIntegrity(legacyRequestHtml, translatedHtml)
+      // Page-owned `data-rf-attr` values travelled as `rf-page-N`; map the
+      // ones that came back, drop markers the provider invented. This never
+      // throws: legacy is the fallback path for answers that already broke the
+      // marker protocol, and the user must not see an error for it.
       getElementsWithAttribute(template.content, HTML_ATTRIBUTE_MARKER).forEach((element) => {
         const markerId = element.getAttribute(HTML_ATTRIBUTE_MARKER)
         const snapshot = markerId === null ? undefined : legacyMarkerSnapshots.get(markerId)
-        if (!snapshot) {
-          throw new HtmlAttributeMarkerIntegrityError("unknown-output-marker", markerId ?? "")
+        if (snapshot) {
+          element.setAttribute(HTML_ATTRIBUTE_MARKER, snapshot.value)
+        } else {
+          element.removeAttribute(HTML_ATTRIBUTE_MARKER)
         }
-        element.setAttribute(HTML_ATTRIBUTE_MARKER, snapshot.value)
       })
+
+      // Source attributes come back only by position, and only when the
+      // provider's own answer still matches the source's tag sequence and
+      // href/src/id values; otherwise the translation is rendered without them.
+      const sourceElements = getAllElements(sourceContainer.content)
+      const rawTemplate = ownerDoc.createElement("template")
+      rawTemplate.innerHTML = translatedHtml
+      const rawElements = getAllElements(rawTemplate.content)
+      const outputElements = getAllElements(template.content)
+      if (!bindLegacySourceAttributes(sourceElements, rawElements, outputElements)) {
+        logLegacyPositionalBindingFailureOnce()
+      }
+      unwrapAnchorsWithoutHref(template.content)
 
       return template.innerHTML
     },

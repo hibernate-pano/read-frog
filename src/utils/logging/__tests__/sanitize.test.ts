@@ -34,6 +34,43 @@ describe("sanitizeLogFields", () => {
     ).toEqual({ body: "[omitted]", messages: "[omitted]", prompt: "[omitted]", html: "[omitted]" })
   })
 
+  it("omits whole response bodies and headers", () => {
+    expect(
+      sanitizeLogFields({
+        responseBody: "<html>a whole page</html>",
+        responseHeaders: [["set-cookie", "session=secret"]],
+      }),
+    ).toEqual({ responseBody: "[omitted]", responseHeaders: "[omitted]" })
+  })
+
+  it("masks a headers list by each pair's name, under the proxy's own shape", () => {
+    expect(
+      sanitizeLogFields({
+        data: {
+          url: "https://api.example.com/v1/chat?key=sk-1",
+          method: "POST",
+          headers: [
+            ["Authorization", "Bearer sk-1"],
+            ["Cookie", "session=2"],
+            ["x-api-key", "3"],
+            ["Content-Type", "application/json"],
+          ],
+        },
+      }),
+    ).toEqual({
+      data: {
+        url: "https://api.example.com",
+        method: "POST",
+        headers: [
+          ["Authorization", "[redacted]"],
+          ["Cookie", "[redacted]"],
+          ["x-api-key", "[redacted]"],
+          ["Content-Type", "application/json"],
+        ],
+      },
+    })
+  })
+
   it("keeps a short preview, the length and a hash of `text`", () => {
     const text = `${"word ".repeat(30)}\n\nend`
     const { text: sanitized } = sanitizeLogFields({ text }) as { text: Record<string, unknown> }

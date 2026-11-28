@@ -3,8 +3,10 @@
  * keep on disk and hand to the user in a diagnostics export:
  *
  * - string values under secret-looking keys (`apiKey`, `token`, `authorization`…)
- *   become "[redacted]";
- * - bulk request content (`body`, `messages`, `prompt`…) becomes "[omitted]";
+ *   become "[redacted]", and so does the value of a `headers` list pair whose
+ *   name looks the same way, since the proxy logs headers as `[name, value]`;
+ * - bulk request and response content (`body`, `messages`, `prompt`,
+ *   `responseBody`, `responseHeaders`…) becomes "[omitted]";
  * - page text belongs under the key `text`, which keeps only a short preview, the
  *   length and a hash, so two records about one paragraph can still be matched;
  * - every web URL is cut to its origin, which drops paths, query strings and the
@@ -35,7 +37,15 @@ const MAX_FIELDS_JSON_LENGTH = 8000
 
 const SECRET_KEY_PATTERN =
   /api[-_]?key|secret|password|passwd|token|authorization|cookie|credential|session[-_]?key/i
-const OMITTED_KEYS = new Set(["body", "requestBodyValues", "messages", "prompt", "html"])
+const OMITTED_KEYS = new Set([
+  "body",
+  "requestBodyValues",
+  "messages",
+  "prompt",
+  "html",
+  "responseBody",
+  "responseHeaders",
+])
 // Not every scheme: chrome-extension:// and moz-extension:// URLs are the stack frames.
 const URL_PATTERN = /\b(?:https?|wss?|file):\/\/[^\s"'<>()[\]{}]+/g
 
@@ -137,6 +147,33 @@ function sanitizeError(error: Error, depth: number, seen: WeakSet<object>): Json
   return result
 }
 
+/**
+ * Headers reach the log as `[name, value]` pairs (the proxy's request and
+ * response shapes), so the key check in `sanitizeEntry` never sees a header's
+ * own name. Mask each pair by the name it carries, against the same list the
+ * object form uses, and keep names and harmless values for diagnosis.
+ */
+function sanitizeHeaderList(
+  headers: readonly unknown[],
+  depth: number,
+  seen: WeakSet<object>,
+): JsonValue[] {
+  const result = headers.slice(0, MAX_ARRAY_ITEMS).map((header): JsonValue => {
+    if (!Array.isArray(header) || header.length !== 2 || typeof header[0] !== "string") {
+      return sanitizeValue(header, depth + 1, seen)
+    }
+    const [name, value] = header
+    return [
+      sanitizeString(name),
+      SECRET_KEY_PATTERN.test(name) ? "[redacted]" : sanitizeValue(value, depth + 1, seen),
+    ]
+  })
+  if (headers.length > MAX_ARRAY_ITEMS) {
+    result.push(`… ${headers.length - MAX_ARRAY_ITEMS} more`)
+  }
+  return result
+}
+
 function sanitizeEntry(
   key: string,
   value: unknown,
@@ -148,6 +185,7 @@ function sanitizeEntry(
     if (SECRET_KEY_PATTERN.test(key)) return "[redacted]"
     if (key === "text") return previewText(value)
   }
+  if (key === "headers" && Array.isArray(value)) return sanitizeHeaderList(value, depth, seen)
   return sanitizeValue(value, depth, seen)
 }
 

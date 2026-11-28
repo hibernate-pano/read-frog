@@ -46,6 +46,10 @@ import {
   restoreTranslationOnlySwapsForAnchor,
   teardownVirtualTranslationOnlyGeneration,
 } from "../dom/translation-cleanup"
+import {
+  assertNoActiveContent,
+  buildSourceActiveAttributeTriples,
+} from "../dom/translation-html-sanitizer"
 import { insertTranslatedNodeIntoWrapper } from "../dom/translation-insertion"
 import {
   applyInPlaceTextSwap,
@@ -1130,7 +1134,27 @@ async function translateTranslationOnlyRun(
 
     // Fallback strategy: render into the wrapper and displace the originals,
     // retaining the node objects so restore can re-insert the same nodes (#1846).
-    translatedWrapperNode.innerHTML = translatedText
+    // Last line of defense: the answer was sanitized in restore, but if any
+    // active content still slipped through, keep the words and drop the markup.
+    // The source run's own handlers and script-bearing URLs are trusted by
+    // exact tag/name/value triple; anything the provider invented is not.
+    // `request.sourceText` is the pre-request source HTML (`sourceHtml`), which
+    // is where the attribute marker protocol reattaches them from.
+    if (
+      assertNoActiveContent(
+        translatedText,
+        ownerDoc,
+        request.textFormat === "html"
+          ? buildSourceActiveAttributeTriples(request.sourceText, ownerDoc)
+          : undefined,
+      )
+    ) {
+      translatedWrapperNode.innerHTML = translatedText
+    } else {
+      const plainTextTemplate = ownerDoc.createElement("template")
+      plainTextTemplate.innerHTML = translatedText
+      translatedWrapperNode.textContent = plainTextTemplate.content.textContent ?? ""
+    }
 
     // Batch final DOM mutations to reduce layout thrashing
     batchDOMOperation(() => {

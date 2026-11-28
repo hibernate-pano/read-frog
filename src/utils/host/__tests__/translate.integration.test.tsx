@@ -2569,13 +2569,17 @@ describe("translate", () => {
       expect(node.textContent).toBe(` ${MOCK_TRANSLATION} `)
     })
     it("translation only mode: should swap provider HTML as plain text in place", async () => {
-      // Mock translateTextForPage to return structural HTML around the text
+      // Mock translateTextForPage to return structural HTML around the text.
+      // The source text differs from the answer so this is a real translation:
+      // S1 sanitizing strips the hallucinated <div> (not in the source run),
+      // the answer is flattened to plain text, and the in-place swap still runs.
+      const SOURCE_TEXT = "original"
       const TRANSLATED_TEXT = `<div>${MOCK_TRANSLATION}</div>`
       vi.mocked(translateTextForPage).mockResolvedValueOnce(TRANSLATED_TEXT)
 
       render(
         <div data-testid="test-node">
-          <div>{MOCK_TRANSLATION}</div>
+          <div>{SOURCE_TEXT}</div>
         </div>,
       )
       const node = screen.getByTestId("test-node")
@@ -2585,9 +2589,28 @@ describe("translate", () => {
       // to plain text and swapped into the site's own text node.
       const anchor = node.children[0]
       expectInPlaceTranslation(anchor!)
+      expect(anchor!.textContent).toBe(MOCK_TRANSLATION)
       expect(anchor!.children).toHaveLength(0)
 
       await removeOrShowPageTranslation("translationOnly", true)
+      expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
+      expect(node.querySelector(`[${TRANSLATION_ONLY_ATTRIBUTE}]`)).toBeFalsy()
+      expect(node.textContent).toBe(SOURCE_TEXT)
+    })
+    it("translation only mode: an answer that echoes the source leaves no trace", async () => {
+      // The provider wraps the unchanged source in markup. After S1 sanitizing
+      // the answer equals the source, so the echo check treats it as
+      // untranslated: no wrapper, no in-place swap, text untouched.
+      vi.mocked(translateTextForPage).mockResolvedValueOnce(`<div>${MOCK_TRANSLATION}</div>`)
+
+      render(
+        <div data-testid="test-node">
+          <div>{MOCK_TRANSLATION}</div>
+        </div>,
+      )
+      const node = screen.getByTestId("test-node")
+      await removeOrShowPageTranslation("translationOnly", true)
+
       expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
       expect(node.querySelector(`[${TRANSLATION_ONLY_ATTRIBUTE}]`)).toBeFalsy()
       expect(node.textContent).toBe(MOCK_TRANSLATION)

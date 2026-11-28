@@ -10,8 +10,8 @@
 
 扩展没有上架商店，用「加载已解压的扩展程序」安装。
 
-1. 解开随包分发的 `translate-lite-1.62.1-readfrog-1.62.1-952f098c.zip`
-   （解压后应看到一个含 `manifest.json` 的目录）。
+1. 解开随包分发的 `translate-lite-1.62.1-<短 sha>.zip`
+   （`<短 sha>` 是本次交付文档修订所在 commit 的前 8 位；解压后应看到一个含 `manifest.json` 的目录）。
 2. 打开 Chrome，地址栏输入 `chrome://extensions`
    （Edge 是 `edge://extensions`）。
 3. 打开右上角的 **开发者模式 / Developer mode**。
@@ -111,8 +111,18 @@
 3. **G1：不主动外联。** 除你自己配置的 provider 接口地址外，这个扩展不主动向任何外部服务器发请求——
    没有遥测、没有官方 guide 页跳转、没有远程站点规则拉取、没有博客轮询。
    实测：装好后打开空白页 / 弹窗 / 设置页 / 翻译中心 / 普通网页并静置约 30 秒，
-   扩展自身产生的外部请求为 **0**（证据见交付目录 `evidence/g1-network.json`）。
+   扩展自身产生的外部请求为 **0**（证据见交付目录 `evidence-v2/g1-network.json`）。
    网页本身加载的资源（如维基百科的图片）不算在内。
+4. **脚本协议字样的无障碍属性会被丢弃。** translationOnly 模式回退渲染时，若译文的无障碍属性
+   （`aria-label` / `aria-description` 等）值以 `javascript:` / `data:` 等脚本协议字样开头，
+   该属性会被净化器丢弃；段落文字与其余属性不受影响。触发需译文本身以这些字样开头，属极端个例。
+5. **MDN 两个站（docs / search）双语模式横向溢出。** 验收台架在 1280×900 视口实测：
+   两页 `scrollWidth` 均为 1280 → 1573，5 个溢出元素全在 MDN 顶部导航
+   （`navigation__menu` / `nav.menu` / `menu__tab*`）。基线 `907a150c` 同台架逐项一致
+   （同样 1280 → 1573、同样 5 个元素），属上游既有行为，不是本 fork 引入；未修。
+6. **部分网络下 YouTube 字幕取轨失败。** 播放器上会显示「youtube 字幕响应格式无效」。
+   这是取轨环节的外部条件（YouTube 对没有有效 POT 的请求返回 200 空响应，响应不是 JSON），
+   不是扩展逻辑错误；换网络或稍后重试可恢复。
 
 ---
 
@@ -123,13 +133,14 @@
 | 本 fork 版本 | **1.62.1**（未从上游基线跳版本号） |
 | 上游 | [mengxi-ream/read-frog](https://github.com/mengxi-ream/read-frog) **v1.62.1** |
 | 上游基线 commit | `faebc6393405caef0363df9c233c298d7056ddf1` |
-| 本交付 commit | `952f098c47afec6e555fc1cd4300a6093b547989` |
+| 二进制构建基线 | `e60dd7b3df255d5204b92c0ed01789f1b2e6149e`（tree `bbde034eb8c7f99050a6d43b7eacf9426b48242d`） |
+| 交付 commit | `docs/m6-delivery-v2` 分支头（相对构建基线只改文档，短 sha 见压缩包文件名） |
 | 许可 | **GPL-3.0**（衍生自 GPL-3.0 的上游作品） |
-| 源码包 | `translate-lite-1.62.1-952f098c-source.zip`（与本二进制同目录分发） |
+| 源码包 | `translate-lite-1.62.1-<短 sha>-source.zip`（与本二进制同目录分发，短 sha 与二进制包一致） |
 
-GPL-3.0 要求分发二进制时一并提供对应源码。随包分发的源码压缩包就是**构建这个二进制所用的那一个 commit** 的完整源码
-（`git archive`，不含 `node_modules` / `.output` / `.git`），并附 `LICENSE` 全文与 `NOTICE`。
-修改内容清单见 `docs/superpowers/runbooks/translate-lite-changes.md`。
+GPL-3.0 要求分发二进制时一并提供对应源码。随包分发的源码压缩包包含**构建这个二进制所用的代码**
+（`e60dd7b3`）及其上的交付文档修订（`git archive`，不含 `node_modules` / `.output` / `.git`），
+并附 `LICENSE` 全文与 `NOTICE`。修改内容清单见 `docs/superpowers/runbooks/translate-lite-changes.md`。
 
 ---
 
@@ -146,15 +157,19 @@ GPL-3.0 要求分发二进制时一并提供对应源码。随包分发的源码
 
 | 项 | 结果 |
 | --- | --- |
-| 二进制包 | `translate-lite-1.62.1-readfrog-1.62.1-952f098c.zip` · 85 个条目（77 个文件）· 解压 7,193,575 B · zip 2,424,366 B · sha256 `db290edf01df55d36f97655373aa2518f4a24ce52f16def6d1460169deab1ea6` |
-| 源码包 | `translate-lite-1.62.1-952f098c-source.zip` · 1843 个条目（1586 个文件）· 解压 41,999,729 B · zip 31,453,422 B · sha256 `67bf0b299844f9d1f7ed567b6eb7a29c2ca1ee7652c6f7af018657cde4319ca9` |
-| 装得上 | 把上面的 zip 解压后「加载已解压的扩展程序」加载成功，扩展页标题、版本 1.62.1 正常 |
-| 跑得通 | 同一个解压目录加载后，在真实网页上译出 122 个双语节点，网关收到 34 次请求 |
-| 断网可用 | 屏蔽全部非回环网络后，用本地网关仍能译出字幕；整轮运行期间扩展发起的外部请求 **0** 次 |
-| 凭据残留 | 二进制内 0 处；源码包内命中项全部位于 `__tests__` / `example/` 的假数据，非测试代码 0 处 |
+| 二进制包 | `translate-lite-1.62.1-<短 sha>.zip` · 扩展产物 74 个文件 / 7,177,397 B，另含 `LICENSE`、`NOTICE` 与 `docs/superpowers/runbooks/` 下两份文档 · 整包的条目数、字节数与 sha256 见同目录同名 `.sha256`（整包字节数会随本文档写入而变化，故不在包内自述） |
+| 源码包 | `translate-lite-1.62.1-<短 sha>-source.zip` · `git archive` 自交付 commit，不含 `node_modules` / `.output` / `.git` · 条目数、解压体积与 sha256 见同目录同名 `.sha256` |
+| 装得上 | 把上面的 zip 解压后「加载已解压的扩展程序」加载成功，扩展卡片名称「陪读蛙 Lite」、版本 1.62.1 正常 |
+| 跑得通 | 同一个解压目录加载后，在真实网页（`en.wikipedia.org/wiki/Translation`）上译出 100 个以上双语节点，网关收到 30 次以上请求（多轮实测均满足；原始计数见 `evidence-v2/zip-install.json`） |
+| 断网可用 | 屏蔽全部非回环网络后，本地 `<video>` + `<track>` 页面仍能译出字幕（「集群已就绪，每个 Pod 都已调度到节点上。」）；整轮运行期间扩展发起的外部请求 **0** 次 |
+| 凭据残留 | 二进制内 0 处；源码 779 处命中全部位于 `__tests__` / `example/` 的假数据，非测试代码 0 处 |
 | 权限 | `storage` `unlimitedStorage` `tabs` `alarms` `contextMenus` `scripting` `webNavigation` + `*://*/*` 内容脚本匹配 |
 | 远程代码 | 无。MV3，所有 JS 都在包内，不加载也不 eval 任何远程脚本 |
 | 版本一致性 | `package.json`、`manifest.json`、扩展卡片三处均为 1.62.1 |
+| 上游残留 | 构建产物里 `ifapi` / `jalapeno` / `READFROG` / `tally.so` / `readfrog.app` / `aff=readfrog` 六项均为 0 处 |
 
-自检的原始日志与截图在交付目录 `evidence/` 下（`zip-install.log`、`zip-install.json`、
-`offline.log`、`offline.json`、`g1-no-egress.log`、`translation.log` 及各步截图）。
+自检的原始日志与截图在交付目录 `evidence-v2/` 下：`zip-install.log`、`zip-install.json`、
+`zip-installed-options.png`、`zip-installed-page-translation.png`、`offline.log`、`offline.json`、
+`offline-subtitles.png`、`g1-no-egress.log`、`g1-network.json`、`g1-summary.json`、
+`residue-scan.log`、`cred-scan.log`、`m0-extension-page-options.png`、
+`m0-extension-page-magpie-preset.png`。

@@ -1,12 +1,15 @@
 # 陪读蛙 Lite（Translate）— 相对上游 Read Frog v1.62.1 的变更记录
 
-> 交付 commit：`952f098c47afec6e555fc1cd4300a6093b547989`（`feature/m1-strip`）
+> 交付 commit：`e60dd7b3df255d5204b92c0ed01789f1b2e6149e`（`feature/m1-strip`，tree `bbde034eb8c7f99050a6d43b7eacf9426b48242d`）
 > 上游基线：`mengxi-ream/read-frog` v1.62.1 @ `faebc6393405caef0363df9c233c298d7056ddf1`
-> 基线到交付头共 **90 个 commit**（`git rev-list --count faebc639..952f098c`）
-> 规模：`git diff --stat faebc639..952f098c` = 1070 files changed, 18 651 insertions(+), 127 859 deletions(-)
+> 基线到交付头共 **107 个 commit**（`git rev-list --count faebc639..e60dd7b3`）
+> 规模：`git diff --stat faebc639..e60dd7b3` = 1149 files changed, 20 961 insertions(+), 134 597 deletions(-)
 >
 > 下表的「证据」列只写仓库里查得到的东西（commit / 文件路径 / 文档路径）。
 > 查不到对应 commit 的写「未定位」，不编 commit 号。
+>
+> 文中标注「本次 M6 实测」的取证来自首轮交付（基线 `952f098c`）；其后 `e60dd7b3` 的加固批见下节，
+> 新基线自己的解压加载实测见 `translate-lite-delivery.md` §7。
 
 ---
 
@@ -20,6 +23,7 @@
 | M4 | 通用 `<track>` 字幕 | `7e8340c0` `0abd58db` `c0ae6695` |
 | M5 | 打磨（UI/UX 六步、门禁脚本、配置恢复） | `f508a699`（含 `d75cbf57`）、`405ce780`、`484aa1f8`、`ea5bbba1` |
 | 附带 | MAGPIE 本地网关预设 | `e3fa8576` `04dc12a6` `4e272d58` `bcb60001` |
+| M6 | 交付前加固：残留清理、品牌文案、渲染净化、代理与日志收紧、依赖卫生 | `5e0b5b19` `ea39d233` `b78fa205` `7dacc041` `7d2c2487` `bf151dcb` |
 
 ---
 
@@ -216,16 +220,60 @@ API Key 为空 → 点「拉取模型」拿回 8 个模型（含 `auto/…` 路�
 
 ---
 
-## 上游残留（如实记录，未清理）
+## 上游残留
 
-以下内容在 `952f098c` 的构建产物里**仍然存在**，本次交付只做取证、不改产品代码：
+上游赞助商与品牌残留已清理（2026-11-28，见下节）。
 
-| 项 | 位置 | 性质 |
-| --- | --- | --- |
-| `https://api.jalapeno-cloud.ai/v1`、`https://cn.ifapi.org/v1` 与两者名称/推广语 | `background.js`（迁移脚本常量）、`_locales/*/messages.json` | 上游赞助商 provider 的字符串常量，只出现在**配置文件迁移脚本**里（`v097-to-v098`、`v122-to-v123`、`v131-to-v132`）。**全新安装不会**创建这两个 provider 卡片；只有从上游旧版配置迁移时才会带过来。不会被扩展主动请求。 |
-| `README.md` / `readmes/*` 仍是上游原文 | 仓库根目录 | 含 `readfrog.app` 推广链接与上游功能清单，**不进入扩展产物**。 |
-| 扩展名与描述仍是上游原文 | `_locales/*/messages.json`（`extName` / `extDescription`） | Chrome 扩展卡片上显示的名字/描述仍提到「背单词 / flashcards」，而该功能已删除。**属文案不实**，建议后续修正。 |
+---
 
-已确认**干净**的项（本次 grep 构建产物 `.output/chrome-mv3`）：
-`readfrog.app` = 0 处；`aff=readfrog` = 0 处；`partner-bridge` 内容脚本 = 不存在；
-`rules.readfrog` 远程规则拉取 = 0 处。
+## 交付前安全加固（2026-11-28）
+
+以下为 `e60dd7b3` 上合入的交付前加固，覆盖渲染注入面、回退渲染断言、后台代理、日志与依赖卫生，以及上游赞助商与品牌残留的清理。
+
+### S1 · 渲染注入面
+
+- 模型返回的 HTML 在落地前过 DOMPurify 白名单净化（`src/utils/host/translate/dom/translation-html-sanitizer.ts`）。白名单由本次请求的源片段派生：源元素自己的 tag，加固定的行内标签集（`b` `strong` `i` `em` `u` `s` `code` `br` `wbr`）；属性只保留可翻译属性与属性标记。`script` / `style` / `iframe` / `object` / `embed` / `link` / `meta` / `base` / `form` 即使源片段里有也不进白名单。
+- 源文本里的 tag/属性按源派生白名单回贴：译文里出现的属性标记只有能在源快照里找到时才还原，模型自己编的标记被丢弃。
+- marker 位置绑定只在 tag 序列与原始 `href` / `src` / `id` 全等时进行；任何一处不一致，整段不绑定源属性，只渲染净化后的译文。
+- 空译文保护：净化后可见文本为空、而模型返回的原文本身有文字时，把原文按转义后的纯文本渲染，不出空壳。
+
+### B · 兜底断言（行为变化，用户可感知）
+
+`translationOnly` 模式回退 `innerHTML` 前，断言译文里没有模型新增的活动内容：
+
+- **保留**：源元素**自带**的 `onclick` / `javascript:` 链接等，在强制原地替换失败、回退 `innerHTML` 时**保留**。旧版本会把整段降级成纯文本，页面自带的行为随之丢失。
+- **剥除或降级**：模型**新增或改动**的活动内容（换 tag、改属性值、新增 `onerror` / `style` / `script` / 链接）仍被剥除；命中即整段降级为纯文本。
+- **判据**：`tag|属性名|属性值` 三元组与请求前源 HTML 完全一致才豁免（属性值按解析后的值比较；SVG `xlink:href` 按带前缀的名字单独成键，不借用 HTML `href` 的信任）。脚本 URL 只检查 9 个执行面 URL 属性：`href` `src` `xlink:href` `srcset` `action` `formaction` `poster` `data` `background`；`title` / `alt` / `aria-*` / `value` 里出现的字面 `javascript:` 不触发降级。
+
+### S2 · 后台代理收紧
+
+- `backgroundFetch` 只代理 `http:` / `https:` URL，其它协议直接报错。
+- 只接受扩展自身发件人：`sender.id` 必须等于本扩展 id，来自其它扩展的消息在进入代理前被拒绝。
+- `credentials` 默认 `omit`（旧版本默认带 cookie）。
+
+### S4 · 日志脱敏
+
+- 请求体、响应体与响应头在日志中记为 `[omitted]`（`body` / `requestBodyValues` / `messages` / `prompt` / `html` / `responseBody` / `responseHeaders`）。
+- 代理按 `[name, value]` 数组形式记录的表头，按表头名匹配敏感键名（`api-key` / `authorization` / `cookie` / `token` 等）后把值掩码为 `[redacted]`；表头名与非敏感值保留，便于诊断。
+
+### S3 · 依赖卫生
+
+- `pnpm-workspace.yaml` 不再覆盖 `minimumReleaseAge`，恢复 pnpm 12 默认的 1440 分钟发布冷却。
+- `@iconify/react` 从开发依赖移到生产依赖（9 个生产模块 import `@iconify/react/offline`）。
+
+### B1 · 上游赞助商与品牌残留清理
+
+- `jalapeno` / `ifapi` 字符串已从构建产物与生产源码移除。测试夹具仍保留这两个名字，用于验证迁移链会丢弃赞助商条目。
+- 迁移链不再种入或重指这两个 provider：`v097-to-v098`、`v122-to-v123` 改为 pass-through；`v131-to-v132` 对未知 provider 类型整条丢弃，不回指默认 provider。
+- `readmes/` 下 8 个上游语种 README 已删除；根 `README.md` 重写为陪读蛙 Lite。
+- 扩展名与描述已改为「陪读蛙 Lite」，描述只列实际功能；赞助商 CTA、赞助徽章（含价格文案）与 `uninstallSurveyUrl` 等文案键已从 `src/locales/*.yml` 删除；赞助商 logo 资源一并删除。
+
+**证据**
+
+| 项 | 证据 |
+| --- | --- |
+| S1 渲染净化 | commit `b78fa205` `fix(translate): sanitize provider HTML before it reaches the page`；`src/utils/host/translate/dom/translation-html-sanitizer.ts`；`src/utils/host/translate/dom/__tests__/translation-html-injection.test.ts`、`src/utils/host/translate/core/__tests__/translation-request-sanitizer.test.ts` |
+| B 兜底断言 | commits `bf151dcb` `fix(translate): trust the source run's own active attributes at the render point`、`110a032e` `test(translate): pin parsed-value and xlink identity of trusted attributes`；`src/utils/host/translate/core/__tests__/translation-modes-fallback-guard.test.ts`、`translation-modes-fallback-legacy-guard.test.ts` |
+| S2 + S4 | commit `7dacc041` `fix(security): tighten background fetch and mask proxy headers in logs`；`src/entrypoints/background/proxy-fetch.ts`、`src/utils/logging/sanitize.ts`；`src/entrypoints/background/__tests__/proxy-fetch.test.ts`、`src/utils/logging/__tests__/sanitize.test.ts` |
+| S3 依赖卫生 | commit `7d2c2487` `chore(deps): restore release cooldown and make iconify a runtime dependency`；`package.json`、`pnpm-workspace.yaml` |
+| B1 残留清理 | commits `5e0b5b19` `fix(config): remove sponsor residue from the built extension`、`ea39d233` `fix(brand): ship 陪读蛙 Lite and a truthful description`、`8a224e50` `test(config): guard sponsor-entry upgrades across the migration chain`；`src/utils/config/migration-scripts/v097-to-v098.ts`、`v122-to-v123.ts`、`v131-to-v132.ts`；`src/utils/i18n/__tests__/manifest-copy.test.ts` |

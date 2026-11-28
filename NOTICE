@@ -15,7 +15,8 @@ Upstream
 This fork
 ---------
   Name:     Translate / 陪读蛙 Lite (read-frog-lite)
-  Fork head for this delivery: 952f098c47afec6e555fc1cd4300a6093b547989
+  Fork head for this delivery: e60dd7b3df255d5204b92c0ed01789f1b2e6149e
+            (the code commit the extension binary was built from)
   Version:  1.62.1 (the fork has not bumped the version away from its upstream
             base; package.json, the generated manifest.json and this document
             all say 1.62.1)
@@ -44,9 +45,10 @@ Distributing the built extension (the `.zip` next to this source archive, or an
 unpacked `.output/chrome-mv3` directory) means distributing a GPL-3.0 binary.
 GPL-3.0 section 6 requires that the corresponding source be offered alongside
 it. This source archive is that corresponding source: it is the complete source
-of the exact commit the binary was built from
-(`git archive 952f098c47afec6e555fc1cd4300a6093b547989`), with no `node_modules`,
-no `.output` and no `.git`.
+of the code commit the binary was built from (`e60dd7b3df255d5204b92c0ed01789f1b2e6149e`),
+plus the docs-only commit that updates this file and the delivery runbooks on
+top of it; the archive carries that docs commit's short hash in its file name.
+It contains no `node_modules`, no `.output` and no `.git`.
 
 Upstream commercial licensing
 -----------------------------

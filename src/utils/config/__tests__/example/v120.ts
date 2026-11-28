@@ -7,10 +7,10 @@ import type { TestSeriesObject } from "./types"
  *
  * Delta from v119: the DeepSeek provider in "complex-config-from-v020" moves
  * from the retired `deepseek-chat` to `deepseek-v4-flash`. Every other
- * provider, including each series' Jalapeno Cloud provider on
- * `DeepSeek-V4-Flash`, is on a model that is still listed and stays as it
- * was. The removed Jalapeno models and the custom-model case are covered in
- * `migration-scripts/v119-to-v120.test.ts`.
+ * provider is on a model that is still listed and stays as it was. This fork
+ * seeds no sponsor, so the sponsor provider upstream also rewrote in this step
+ * has no counterpart here. The removed models and the custom-model case are
+ * covered in `migration-scripts/v119-to-v120.test.ts`.
  */
 
 export const testSeries: TestSeriesObject = {

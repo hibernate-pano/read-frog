@@ -5,9 +5,9 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v097 would
  * silently change what v098 asserts.
  *
- * Delta from v097: every series gains the Jalapeno Cloud provider at the head of
- * its provider list. No headers on it — Jalapeno's attribution headers are forced
- * at request time and deliberately never enter stored config.
+ * Delta from v097: none in this fork. Upstream seeded a sponsor provider at the
+ * head of every provider list; this fork ships no sponsor and drops those
+ * entries, so every series' provider list is unchanged.
  */
 
 export const testSeries: TestSeriesObject = {

@@ -232,6 +232,9 @@ importers:
       '@headless-tree/core':
         specifier: ^1.8.0
         version: 1.8.0
+      '@iconify/react':
+        specifier: ^6.0.4
+        version: 6.0.4(react@19.3.1)
       '@radix-ui/react-slot':
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.0)(react@19.3.1)
@@ -392,9 +395,6 @@ importers:
       '@faker-js/faker':
         specifier: ^10.6.0
         version: 10.6.0
-      '@iconify/react':
-        specifier: ^6.0.4
-        version: 6.0.4(react@19.3.1)
       '@modyfi/vite-plugin-yaml':
         specifier: ^1.1.1
         version: 1.1.1(vite@8.3.8(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))

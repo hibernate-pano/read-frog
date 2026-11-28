@@ -1,0 +1,62 @@
+NOTICE
+======
+
+This distribution is a fork of Read Frog.
+
+Upstream
+--------
+  Project:  Read Frog (陪读蛙)
+  Source:   https://github.com/mengxi-ream/read-frog
+  Version:  v1.62.1
+  Base commit: faebc6393405caef0363df9c233c298d7056ddf1
+              ("chore(release): version packages (#2591)")
+  License:  GNU General Public License, version 3 (GPL-3.0)
+
+This fork
+---------
+  Name:     Translate / 陪读蛙 Lite (read-frog-lite)
+  Fork head for this delivery: 952f098c47afec6e555fc1cd4300a6093b547989
+  Version:  1.62.1 (the fork has not bumped the version away from its upstream
+            base; package.json, the generated manifest.json and this document
+            all say 1.62.1)
+  License:  GPL-3.0, inherited from the upstream work
+
+What this fork changes
+----------------------
+This fork removes every server-backed surface of the upstream product and keeps
+a fully local translation extension: page translation, selection translation,
+input translation and video subtitles all run against a model endpoint the user
+configures, and against nothing else. It then rewrites the subtitle translation
+layer (grouped cues, cross-group context, id-aligned JSON, streaming) and adds a
+generic HTML5 <track> fallback.
+
+The itemised change list, with the commit, file and document evidence for each
+item, is in `docs/superpowers/runbooks/translate-lite-changes.md` in this source
+archive.
+
+License obligations
+-------------------
+The upstream work is licensed under GPL-3.0, and this fork is a derivative work
+of it, so this fork is distributed under GPL-3.0 as well. The full license text
+is in the `LICENSE` file at the root of this archive.
+
+Distributing the built extension (the `.zip` next to this source archive, or an
+unpacked `.output/chrome-mv3` directory) means distributing a GPL-3.0 binary.
+GPL-3.0 section 6 requires that the corresponding source be offered alongside
+it. This source archive is that corresponding source: it is the complete source
+of the exact commit the binary was built from
+(`git archive 952f098c47afec6e555fc1cd4300a6093b547989`), with no `node_modules`,
+no `.output` and no `.git`.
+
+Upstream commercial licensing
+-----------------------------
+The upstream project also offers a commercial license. That route does not apply
+here: the free closed-source grant the upstream author gave a third party covers
+only versions up to v1.21.3, and this fork derives from v1.62.1. This fork is
+GPL-3.0 only.
+
+No warranty
+-----------
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.

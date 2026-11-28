@@ -9,7 +9,11 @@ import {
   protectTranslationHtmlAttributes,
   type ProtectedTranslationHtml,
 } from "../translation-html-attributes"
-import { assertNoActiveContent, sanitizeTranslatedHtml } from "../translation-html-sanitizer"
+import {
+  assertNoActiveContent,
+  buildSourceActiveAttributeTriples,
+  sanitizeTranslatedHtml,
+} from "../translation-html-sanitizer"
 
 function createNodes(html: string): TransNode[] {
   const container = document.createElement("div")
@@ -213,6 +217,73 @@ describe("assertNoActiveContent", () => {
     ["data:text/html URL", `<a href="data:text/html,<script>x</script>">x</a>`],
   ])("rejects %s", (_, html) => {
     expect(assertNoActiveContent(html, document)).toBe(false)
+  })
+})
+
+describe("assertNoActiveContent with trusted source attributes", () => {
+  function trustedFrom(sourceHtml: string): ReadonlySet<string> {
+    return buildSourceActiveAttributeTriples(sourceHtml, document)
+  }
+
+  /**
+   * The render point's two branches (translation-modes.ts wrapper fallback):
+   * trusted HTML is assigned as markup, anything else keeps only its words.
+   */
+  function renderLikeRenderPoint(html: string, trusted: ReadonlySet<string>): HTMLDivElement {
+    const container = document.createElement("div")
+    if (assertNoActiveContent(html, document, trusted)) {
+      container.innerHTML = html
+    } else {
+      const template = document.createElement("template")
+      template.innerHTML = html
+      container.textContent = template.content.textContent ?? ""
+    }
+    return container
+  }
+
+  it("does not trust an active attribute the source run never had", () => {
+    const trusted = trustedFrom(`你好 <b>bold</b> 世界`)
+    expect(trusted.size).toBe(0)
+
+    const answer = `你好 <b>粗体</b><img src=x onerror="window.__trusted=1"> 世界`
+    expect(assertNoActiveContent(answer, document, trusted)).toBe(false)
+
+    // Degraded to plain text: no element from the answer exists, so no event
+    // handler was ever attached to the page.
+    const container = renderLikeRenderPoint(answer, trusted)
+    expect(container.children.length).toBe(0)
+    expect(container.innerHTML.toLowerCase()).not.toContain("onerror")
+    expect(container.textContent).toBe("你好 粗体 世界")
+  })
+
+  it("does not trust a source handler moved onto a different tag", () => {
+    const trusted = trustedFrom(`<a onclick="go()">X</a>`)
+    expect(trusted.has("a|onclick|go()")).toBe(true)
+
+    expect(assertNoActiveContent(`<div onclick="go()">点击</div>`, document, trusted)).toBe(false)
+  })
+
+  it("does not trust a source script URL whose value the model changed", () => {
+    const trusted = trustedFrom(`<a href="javascript:void(0)">X</a>`)
+    expect(trusted.has("a|href|javascript:void(0)")).toBe(true)
+
+    expect(assertNoActiveContent(`<a href="javascript:evil()">点击</a>`, document, trusted)).toBe(
+      false,
+    )
+  })
+
+  it("does not treat a javascript: literal in a text attribute as a URL", () => {
+    const html = `<b title="javascript:提示" aria-label="javascript:说明" value="javascript:x">译</b>`
+
+    expect(assertNoActiveContent(html, document)).toBe(true)
+    expect(assertNoActiveContent(html, document, trustedFrom(`<b>粗体</b>`))).toBe(true)
+  })
+
+  it("still rejects every active attribute when no trusted set is passed", () => {
+    const html = `<a href="javascript:void(0)" onclick="go()">x</a>`
+
+    expect(assertNoActiveContent(html, document)).toBe(false)
+    expect(assertNoActiveContent(html, document, new Set())).toBe(false)
   })
 })
 

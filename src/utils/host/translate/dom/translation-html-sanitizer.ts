@@ -236,24 +236,122 @@ function hasScriptUrl(value: string): boolean {
 }
 
 /**
+ * Attribute names a browser resolves as a URL. Only these are scanned for a
+ * script URL: the same literal appearing in prose-bearing attributes such as
+ * `title`, `alt`, `value` or `aria-*` is text, not a destination, and must not
+ * degrade the answer to plain text.
+ */
+const URL_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
+  "href",
+  "src",
+  "xlink:href",
+  "srcset",
+  "action",
+  "formaction",
+  "poster",
+  "data",
+  "background",
+])
+
+const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
+
+/**
+ * The name an attribute is judged and matched by. SVG's `xlink:href` parses
+ * into the XLink namespace with localName `href`, so it is named by the
+ * prefix-qualified form browsers serialize; everything else uses its own
+ * lowercased qualified name.
+ */
+function getActiveAttributeName(attribute: Attr): string {
+  if (attribute.namespaceURI === XLINK_NAMESPACE && attribute.localName.toLowerCase() === "href") {
+    return "xlink:href"
+  }
+  return attribute.name.toLowerCase()
+}
+
+function isActiveAttribute(attribute: Attr, attributeName: string): boolean {
+  if (attributeName.startsWith("on") || attributeName === "srcdoc") return true
+  return URL_ATTRIBUTE_NAMES.has(attributeName) && hasScriptUrl(attribute.value)
+}
+
+/**
+ * The one place the trusted-attribute key format is defined: lowercased tag
+ * name, lowercased attribute name, verbatim attribute value, joined by `|`.
+ * The value is kept as parsed (never lowercased) so two attributes that differ
+ * only by case cannot share a key.
+ */
+function createActiveAttributeTriple(
+  tagName: string,
+  attributeName: string,
+  value: string,
+): string {
+  return `${tagName.toLowerCase()}|${attributeName.toLowerCase()}|${value}`
+}
+
+const NO_TRUSTED_SOURCE_ATTRIBUTES: ReadonlySet<string> = new Set()
+
+/**
+ * The active attributes the source run itself carried, as trusted triples.
+ * A source page may legitimately hold `onclick="go()"` or
+ * `href="javascript:void(0)"`; those are the page's own behavior, and
+ * reattaching them during restore is not the provider smuggling anything in.
+ * The provider's answer is matched against this set, so an attribute only
+ * survives the render-point guard when tag, name and value all came from the
+ * source — moving a handler to another element or changing its value does not.
+ */
+export function buildSourceActiveAttributeTriples(
+  sourceHtml: string,
+  ownerDoc: Document,
+): ReadonlySet<string> {
+  const template = ownerDoc.createElement("template")
+  template.innerHTML = sourceHtml
+
+  const triples = new Set<string>()
+  for (const element of collectElements(template.content)) {
+    const tagName = element.localName.toLowerCase()
+    for (const attribute of Array.from(element.attributes)) {
+      const attributeName = getActiveAttributeName(attribute)
+      if (!isActiveAttribute(attribute, attributeName)) continue
+      triples.add(createActiveAttributeTriple(tagName, attributeName, attribute.value))
+    }
+  }
+
+  return triples
+}
+
+/**
  * True when `html` may be assigned to `innerHTML` as-is. Named as an assertion
  * because a `true` result is the assertion holding: no active-content element,
- * no `on*` handler, no `srcdoc`, and no script-bearing URL in any attribute.
- * Used as the last line of defense at the render point, after sanitizing.
+ * and no `on*` handler, `srcdoc`, or script-bearing URL attribute that is not
+ * one of the source run's own (`trustedSourceAttributes`, built by
+ * `buildSourceActiveAttributeTriples`). Omitted means an empty set, so every
+ * active attribute is rejected. Used as the last line of defense at the render
+ * point, after sanitizing.
  */
-export function assertNoActiveContent(html: string, ownerDoc: Document): boolean {
+export function assertNoActiveContent(
+  html: string,
+  ownerDoc: Document,
+  trustedSourceAttributes: ReadonlySet<string> = NO_TRUSTED_SOURCE_ATTRIBUTES,
+): boolean {
   const template = ownerDoc.createElement("template")
   template.innerHTML = html
 
   for (const element of collectElements(template.content)) {
-    if (TRANSLATED_HTML_ACTIVE_CONTENT_TAG_NAMES.has(element.localName.toLowerCase())) {
+    const tagName = element.localName.toLowerCase()
+    if (TRANSLATED_HTML_ACTIVE_CONTENT_TAG_NAMES.has(tagName)) {
       return false
     }
 
     for (const attribute of Array.from(element.attributes)) {
-      const attributeName = attribute.name.toLowerCase()
-      if (attributeName.startsWith("on") || attributeName === "srcdoc") return false
-      if (hasScriptUrl(attribute.value)) return false
+      const attributeName = getActiveAttributeName(attribute)
+      if (!isActiveAttribute(attribute, attributeName)) continue
+      if (
+        trustedSourceAttributes.has(
+          createActiveAttributeTriple(tagName, attributeName, attribute.value),
+        )
+      ) {
+        continue
+      }
+      return false
     }
   }
 

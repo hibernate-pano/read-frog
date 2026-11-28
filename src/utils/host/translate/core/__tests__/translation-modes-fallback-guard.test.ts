@@ -66,4 +66,58 @@ describe("translationOnly wrapper fallback active-content guard", () => {
     expect(wrapper!.innerHTML).toBe("购买 以及更多")
     expect(wrapper!.querySelector("button, i")).toBeNull()
   })
+
+  it("keeps a source page's own onclick and javascript: href through the wrapper fallback", async () => {
+    const p = document.createElement("p")
+    p.innerHTML = `<a href="javascript:void(0)" onclick="go()">X</a> <b class="k">Y</b>`
+    document.body.append(p)
+
+    // Markers survive, but the extra <i> breaks in-place alignment so the run
+    // lands in the wrapper fallback carrying the source-reattached attributes.
+    mockTranslateTextForPage.mockResolvedValue(
+      `<a data-rf-attr="0">点击</a> <b data-rf-attr="1">呀</b> <i>额外</i>`,
+    )
+
+    await translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+
+    const wrapper = p.querySelector<HTMLElement>(`.${CONTENT_WRAPPER_CLASS}`)
+    expect(wrapper).not.toBeNull()
+
+    // Source attributes are the page's own behavior: they are trusted by exact
+    // triple, so the answer renders as HTML instead of degrading to text.
+    const link = wrapper!.querySelector("a")
+    expect(link).not.toBeNull()
+    expect(link!.getAttribute("href")).toBe("javascript:void(0)")
+    expect(link!.getAttribute("onclick")).toBe("go()")
+    expect(wrapper!.querySelector("b.k")).not.toBeNull()
+    expect(wrapper!.querySelector("i")).not.toBeNull()
+    expect(wrapper!.textContent).toBe("点击 呀 额外")
+  })
+
+  it("does not degrade on a translated text attribute that merely contains javascript:", async () => {
+    const p = document.createElement("p")
+    p.innerHTML = `<a href="javascript:void(0)" onclick="go()" title="提示">X</a> 及 <b>Y</b>`
+    document.body.append(p)
+
+    // The model translated `title` into prose that happens to contain the
+    // literal `javascript:`. `title` is not a URL attribute, so it is never
+    // scanned; the source's own href/onclick are trusted triples. The extra
+    // <i> forces the answer into the wrapper fallback where the guard decides.
+    mockTranslateTextForPage.mockResolvedValue(
+      `<a data-rf-attr="0" title="javascript:提示">点击</a> 及 <b>呀</b> <i>额外</i>`,
+    )
+
+    await translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+
+    const wrapper = p.querySelector<HTMLElement>(`.${CONTENT_WRAPPER_CLASS}`)
+    expect(wrapper).not.toBeNull()
+
+    const link = wrapper!.querySelector("a")
+    expect(link).not.toBeNull()
+    expect(link!.getAttribute("title")).toBe("javascript:提示")
+    expect(link!.getAttribute("onclick")).toBe("go()")
+    expect(wrapper!.querySelector("i")).not.toBeNull()
+  })
 })

@@ -1,10 +1,43 @@
 import type { ProxyResponse } from "@/types/proxy-fetch"
+import { browser } from "#imports"
 import { DEFAULT_PROXY_CACHE_TTL_MS } from "@/utils/constants/proxy-fetch"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { SessionCacheGroupRegistry } from "../../utils/session-cache/session-cache-group-registry"
 
 const log = createLogger("background/proxy-fetch")
+
+/** The proxy answers with whatever the background can reach, so only these may be asked for. */
+const PROXYABLE_PROTOCOLS = new Set(["http:", "https:"])
+
+function assertProxyableUrl(url: unknown): void {
+  if (typeof url !== "string") {
+    throw new Error("backgroundFetch needs a URL")
+  }
+
+  let protocol: string
+  try {
+    protocol = new URL(url).protocol
+  } catch {
+    throw new Error("backgroundFetch cannot read the target URL")
+  }
+
+  if (!PROXYABLE_PROTOCOLS.has(protocol)) {
+    throw new Error(`backgroundFetch only proxies http(s) URLs, not ${protocol}`)
+  }
+}
+
+/**
+ * This proxy fetches with the background's permissions and, for the extension's
+ * own pages, its cookies: it belongs to the extension alone. The manifest has no
+ * `externally_connectable`, so another extension only reaches
+ * `onMessageExternal` and a page cannot send to `runtime.onMessage` at all;
+ * `sender.id` is the trust boundary, while `sender.url` only describes which of
+ * our contexts (an extension page, a content script) sent the message.
+ */
+function isOwnExtensionSender(sender: { id?: string } | undefined): boolean {
+  return sender?.id === browser.runtime.id
+}
 
 function encodeArrayBufferToBase64(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer)
@@ -33,6 +66,14 @@ export function proxyFetch() {
 
   // Proxy cross-origin fetches for content scripts and other contexts
   onMessage("backgroundFetch", async (message): Promise<ProxyResponse> => {
+    if (!isOwnExtensionSender(message.sender)) {
+      log.warn("Rejected a background fetch from outside the extension", {
+        senderId: message.sender?.id,
+        senderUrl: message.sender?.url,
+      })
+      throw new Error("backgroundFetch is only available to this extension")
+    }
+
     log.debug("Background fetch", { data: message.data })
 
     const {
@@ -45,6 +86,8 @@ export function proxyFetch() {
       cacheConfig,
       responseType = "text",
     } = message.data
+
+    assertProxyableUrl(url)
 
     const {
       enabled: cacheEnabled = false,
@@ -100,7 +143,10 @@ export function proxyFetch() {
       method: finalMethod,
       headers: headers ? new Headers(headers) : undefined,
       body,
-      credentials: credentials ?? "include",
+      // Never send cookies unless the caller asked for it by name: the proxy is
+      // reachable with arbitrary URLs, and a default of "include" would let any
+      // request that gets through carry the user's session.
+      credentials: credentials ?? "omit",
       redirect,
     })
 

@@ -6,10 +6,8 @@
  * A provider's description is not a stored default: outside migrations it is resolved from i18n
  * at the moment the provider is created and then persisted, which is why fresh installs and
  * providers added from the options page have one. A migration cannot do that — it may not import
- * the i18n facade, and it runs before any i18n bootstrap in the background — so the provider
- * v098 seeded for existing users (Jalapeno Cloud) reached them with an empty description box
- * while new installs saw the blurb. Same for anything a user added before descriptions were
- * persisted at all.
+ * the i18n facade, and it runs before any i18n bootstrap in the background — so anything a user
+ * added before descriptions were persisted at all reached them with an empty description box.
  *
  * The text is English for everyone. Translating it would mean carrying all nine locales plus a
  * copy of the "auto" locale resolution in here, and freezing that copy the day this file is
@@ -33,7 +31,6 @@ const PROVIDER_DESCRIPTIONS: Record<string, string> = {
   "openai-compatible":
     "Connect to a custom endpoint compatible with the OpenAI Chat Completions API",
   "open-responses": "Connect to a custom endpoint compatible with the Open Responses API",
-  jalapenocloud: "Enterprise-grade AI used by top teams — now made for you!",
   atlascloud:
     "Unified OpenAI-compatible access to newer DeepSeek, Kimi, Qwen, Doubao, GLM, and other models",
   openrouter: "Unified interface for multiple LLM providers with pay-per-use pricing",

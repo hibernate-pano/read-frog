@@ -33,7 +33,6 @@ const KEY_REQUIRED_PROVIDER_TYPES = new Set([
   "google",
   "anthropic",
   "xai",
-  "jalapenocloud",
   "atlascloud",
   "openrouter",
   "minimax",

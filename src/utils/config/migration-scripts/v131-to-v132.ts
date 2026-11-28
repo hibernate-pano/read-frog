@@ -3,17 +3,20 @@
  * - This build talks to no Read Frog server, so every provider is the user's
  *   own endpoint, of one of four kinds: `openai-compatible`, `anthropic`,
  *   `google`, `ollama`. Every other stored provider is converted or dropped:
- *   - `openai` / `deepseek` / `jalapenocloud` / `ifapi` / `openrouter` /
- *     `siliconflow` / and every other endpoint that speaks the OpenAI
- *     chat-completions API becomes `openai-compatible`, keeping its id, name,
- *     base URL, key and model. This is what keeps a configured provider
- *     working instead of resetting it.
+ *   - `openai` / `deepseek` / `openrouter` / `siliconflow` / and every other
+ *     endpoint that speaks the OpenAI chat-completions API becomes
+ *     `openai-compatible`, keeping its id, name, base URL, key and model. This
+ *     is what keeps a configured provider working instead of resetting it.
  *   - `anthropic`, `google` and `ollama` keep their kind; only the model shape
  *     changes (this build always uses a custom model id).
  *   - Machine-translation services (`google-translate`,
  *     `microsoft-translate`, `deepl`, `deeplx`) and providers whose protocol
  *     this build cannot speak (`azure`, `bedrock`, `replicate`,
  *     `open-responses`) are dropped: there is no local equivalent.
+ *   - The two sponsor provider kinds upstream shipped are deliberately absent
+ *     from the OpenAI-protocol set above, so entries of those kinds are dropped
+ *     whole rather than repointed. Rewriting one to a default base URL would
+ *     send the user's key somewhere they never configured.
  *   Every provider entry is rebuilt from a field whitelist, because the v132
  *   schemas are strict and reject the fields v131 allowed (`reasoning`, a
  *   non-custom model, …).
@@ -45,8 +48,6 @@ const OPENAI_PROTOCOL_PROVIDER_TYPES = new Set([
   "openai",
   "deepseek",
   "xai",
-  "jalapenocloud",
-  "ifapi",
   "atlascloud",
   "openrouter",
   "minimax",
@@ -72,8 +73,6 @@ const FALLBACK_BASE_URLS: Record<string, string> = {
   deepseek: "https://api.deepseek.com/v1",
   openrouter: "https://openrouter.ai/api/v1",
   siliconflow: "https://api.siliconflow.cn/v1",
-  jalapenocloud: "https://api.jalapeno-cloud.ai/v1",
-  ifapi: "https://cn.ifapi.org/v1",
 }
 
 const DEFAULT_OPENAI_COMPATIBLE_BASE_URL = "https://api.deepseek.com/v1"

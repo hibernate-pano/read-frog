@@ -1,7 +1,6 @@
-name: Read Frog
-extName: "Read Frog - AI Translation & Flashcards"
-extDescription: "Bilingual AI translation for web pages and YouTube, Netflix and X subtitles. Save new words and review them as flashcards."
-uninstallSurveyUrl: https://tally.so/r/nPK6Ob
+name: 陪读蛙 Lite
+extName: 陪读蛙 Lite
+extDescription: "Bilingual web page translation, selection and input translation, and video subtitles. Uses only the model endpoint you configure."
 account:
   login: Log in
   webApp: Web app
@@ -254,16 +253,10 @@ options:
         inputTranslation: Input translation
         languageDetection: Language detection
         pdfTranslation: PDF translation
-    sponsorCta: Get fast, cost-effective AI
-    sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash 50% off"
-    sponsorCtaIfapi: "+10% credit, use code READFROG"
     setApiKeyWarning:
       message: Please set your API key on the $1 page
     badges:
       featureCount: $1 features
-      sponsor: Sponsor
-      sponsorJalapenoCloud: "1$$ + 60% gift"
-      sponsorIfapi: 90% Off Models
     dialog:
       title: Add new provider
       groups:
@@ -353,8 +346,6 @@ options:
         anthropic: Claude models known for safety and reasoning excellence
         xai: Elon Musk's AI company offering Grok models with real-time data access
         atlascloud: Unified OpenAI-compatible access to newer DeepSeek, Kimi, Qwen, Doubao, GLM, and other models
-        jalapenocloud: "50~30% off Flash, fixed every week"
-        ifapi: GPT, Claude, Gemini and more, from 10% of list price
         siliconflow: High-performance inference platform for Chinese and international models
         tensdaq: Revolutionary bidding AI MaaS platform with market-driven pricing, eliminating high-cost fixed pricing
         openaiCompatible: Connect to a custom endpoint compatible with the OpenAI Chat Completions API

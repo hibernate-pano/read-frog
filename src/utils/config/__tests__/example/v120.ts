@@ -7,10 +7,10 @@ import type { TestSeriesObject } from "./types"
  *
  * Delta from v119: the DeepSeek provider in "complex-config-from-v020" moves
  * from the retired `deepseek-chat` to `deepseek-v4-flash`. Every other
- * provider, including each series' Jalapeno Cloud provider on
- * `DeepSeek-V4-Flash`, is on a model that is still listed and stays as it
- * was. The removed Jalapeno models and the custom-model case are covered in
- * `migration-scripts/v119-to-v120.test.ts`.
+ * provider is on a model that is still listed and stays as it was. This fork
+ * seeds no sponsor, so the sponsor provider upstream also rewrote in this step
+ * has no counterpart here. The removed models and the custom-model case are
+ * covered in `migration-scripts/v119-to-v120.test.ts`.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -34,24 +34,6 @@ export const testSeries: TestSeriesObject = {
         level: "advanced",
       },
       providersConfig: [
-        {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
         {
           id: "microsoft-translate-default",
           enabled: true,
@@ -519,24 +501,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
-        {
           id: "google-default",
           enabled: true,
           name: "Gemini",
@@ -945,24 +909,6 @@ export const testSeries: TestSeriesObject = {
         level: "intermediate",
       },
       providersConfig: [
-        {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
         {
           id: "google-default",
           enabled: true,
@@ -1475,24 +1421,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
-        {
           id: "google-default",
           enabled: true,
           name: "Gemini",
@@ -1901,24 +1829,6 @@ export const testSeries: TestSeriesObject = {
         level: "intermediate",
       },
       providersConfig: [
-        {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
         {
           id: "google-default",
           enabled: true,

@@ -18,9 +18,6 @@ function provider(
 
 describe("v119-to-v120 migration", () => {
   it.each([
-    ["jalapenocloud", "GLM-5.2", "GLM-5.3"],
-    ["jalapenocloud", "Hy3", "GLM-5.3"],
-    ["jalapenocloud", "Qwen3-Next-80B-A3B-Instruct", "GLM-5.3"],
     ["deepseek", "deepseek-chat", "deepseek-v4-flash"],
     ["deepseek", "deepseek-reasoner", "deepseek-v4-flash"],
   ])("moves %s off the removed %s onto %s", (type, removed, replacement) => {
@@ -35,22 +32,19 @@ describe("v119-to-v120 migration", () => {
 
   it("rewrites the listed model but keeps a custom model the user typed", () => {
     const migrated = migrate({
-      providersConfig: [provider("jalapenocloud", "GLM-5.2", true, "my-glm-endpoint")],
+      providersConfig: [provider("deepseek", "deepseek-chat", true, "my-deepseek-endpoint")],
     })
 
     expect(migrated.providersConfig[0].model).toEqual({
-      model: "GLM-5.3",
+      model: "deepseek-v4-flash",
       isCustomModel: true,
-      customModel: "my-glm-endpoint",
+      customModel: "my-deepseek-endpoint",
     })
   })
 
   // Ticking "enter custom model" copies the selected id into customModel, and requests
   // go to customModel, so a removed id parked there must not survive the migration.
   it.each([
-    ["jalapenocloud", "Hy3", "GLM-5.3"],
-    ["jalapenocloud", "Qwen3-Next-80B-A3B-Instruct", "GLM-5.3"],
-    ["jalapenocloud", "GLM-5.2", "GLM-5.3"],
     ["deepseek", "deepseek-chat", "deepseek-v4-flash"],
     ["deepseek", "deepseek-reasoner", "deepseek-v4-flash"],
   ])(
@@ -81,7 +75,7 @@ describe("v119-to-v120 migration", () => {
   it("keeps a custom model that is still listed, and an inactive stale customModel", () => {
     const config = {
       providersConfig: [
-        provider("jalapenocloud", "GLM-5.1", true, "GLM-5.1"),
+        provider("deepseek", "deepseek-v4-pro", true, "deepseek-v4-pro"),
         provider("deepseek", "deepseek-v4-flash", false, "deepseek-chat"),
       ],
     }
@@ -91,9 +85,9 @@ describe("v119-to-v120 migration", () => {
 
   it("leaves providers on models that are still listed untouched", () => {
     const kept = [
-      provider("jalapenocloud", "GLM-5.1"),
-      provider("jalapenocloud", "DeepSeek-V4-Flash"),
       provider("deepseek", "deepseek-v4-pro"),
+      provider("openai", "gpt-6"),
+      provider("deepseek", "deepseek-v4-flash"),
     ]
     const moved = provider("deepseek", "deepseek-chat")
 
@@ -110,8 +104,8 @@ describe("v119-to-v120 migration", () => {
     // A removed id is only removed for the provider it was dropped from.
     const config = {
       providersConfig: [
-        provider("siliconflow", "Qwen3-Next-80B-A3B-Instruct"),
-        provider("openai", "GLM-5.2"),
+        provider("siliconflow", "deepseek-chat"),
+        provider("openai", "deepseek-reasoner"),
       ],
     }
 
@@ -119,10 +113,10 @@ describe("v119-to-v120 migration", () => {
   })
 
   it("returns the config by identity when nothing moves, including on a second run", () => {
-    const config = { providersConfig: [provider("jalapenocloud", "GLM-5.3")], other: { a: 1 } }
+    const config = { providersConfig: [provider("deepseek", "deepseek-v4-pro")], other: { a: 1 } }
     expect(migrate(config)).toBe(config)
 
-    const once = migrate({ providersConfig: [provider("jalapenocloud", "Hy3")] })
+    const once = migrate({ providersConfig: [provider("deepseek", "deepseek-chat")] })
     expect(migrate(once)).toBe(once)
   })
 

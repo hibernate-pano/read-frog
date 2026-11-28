@@ -5,9 +5,9 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v097 would
  * silently change what v098 asserts.
  *
- * Delta from v097: every series gains the Jalapeno Cloud provider at the head of
- * its provider list. No headers on it — Jalapeno's attribution headers are forced
- * at request time and deliberately never enter stored config.
+ * Delta from v097: none in this fork. Upstream seeded a sponsor provider at the
+ * head of every provider list; this fork ships no sponsor and drops those
+ * entries, so every series' provider list is unchanged.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -27,23 +27,6 @@ export const testSeries: TestSeriesObject = {
         level: "advanced",
       },
       providersConfig: [
-        {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
         {
           id: "microsoft-translate-default",
           enabled: true,
@@ -466,23 +449,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
-        {
           id: "google-default",
           enabled: true,
           name: "Gemini",
@@ -849,23 +815,6 @@ export const testSeries: TestSeriesObject = {
         level: "intermediate",
       },
       providersConfig: [
-        {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
         {
           id: "google-default",
           enabled: true,
@@ -1291,23 +1240,6 @@ export const testSeries: TestSeriesObject = {
         level: "intermediate",
       },
       providersConfig: [
-        {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          enabled: true,
-          provider: "jalapenocloud",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          model: {
-            model: "DeepSeek-V4-Flash",
-            isCustomModel: false,
-            customModel: null,
-          },
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-        },
         {
           id: "google-default",
           enabled: true,

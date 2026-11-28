@@ -1,7 +1,6 @@
-name: 陪读蛙
-extName: "陪读蛙 - AI 双语翻译、视频字幕与背单词"
-extDescription: "用 AI 双语对照翻译网页，以及 YouTube、Netflix、X 的视频字幕。遇到生词一键保存，用闪卡复习。"
-uninstallSurveyUrl: https://tally.so/r/3E9XDL
+name: 陪读蛙 Lite
+extName: 陪读蛙 Lite
+extDescription: "用 AI 双语对照翻译网页，支持划词翻译、输入翻译与视频字幕。只使用你自己配置的模型接口。"
 account:
   login: 登录
   webApp: 网页应用
@@ -254,16 +253,10 @@ options:
         inputTranslation: 输入翻译
         languageDetection: 语言检测
         pdfTranslation: PDF 翻译
-    sponsorCta: 获取高速性价比 AI
-    sponsorCtaJalapenoCloud: "黑色星期五，DS4.1 Flash 五折"
-    sponsorCtaIfapi: 首充加赠 10%，优惠码 READFROG
     setApiKeyWarning:
       message: 请在 $1 页面设置 API Key
     badges:
       featureCount: $1 个功能
-      sponsor: 赞助
-      sponsorJalapenoCloud: "1$$ + 赠金 30%起"
-      sponsorIfapi: 1 折模型
     dialog:
       title: 添加新提供商
       groups:
@@ -353,8 +346,6 @@ options:
         anthropic: 以安全性和推理能力著称的 Claude 模型
         xai: 马斯克的 AI 公司，提供具有实时数据访问能力的 Grok 模型
         atlascloud: 统一的 OpenAI 兼容模型平台，提供 DeepSeek、Kimi、Qwen、豆包、GLM 等较新模型
-        jalapenocloud: "每周固定 Flash 打折"
-        ifapi: GPT、Claude、Gemini 等主流模型，低至官方价 1 折，国内专线直连
         siliconflow: 面向中国和国际模型的高性能推理平台
         tensdaq: 革命性竞价 AI MaaS 平台，价格由市场供需决定，告别高成本固定定价
         openaiCompatible: 连接兼容 OpenAI Chat Completions API 的自定义端点

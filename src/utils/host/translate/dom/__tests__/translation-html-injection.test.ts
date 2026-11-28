@@ -272,6 +272,36 @@ describe("assertNoActiveContent with trusted source attributes", () => {
     )
   })
 
+  it("accepts an entity-encoded spelling of a source script URL (same value after parsing)", () => {
+    const trusted = trustedFrom(`<a href="javascript:void(0)">X</a>`)
+    expect(trusted.has("a|href|javascript:void(0)")).toBe(true)
+
+    // The HTML parser decodes `&#106;` back to `j`, so the answer's attribute
+    // value is byte-for-byte the source's. Triples must be built from parsed
+    // values: comparing serialized spellings would reject a faithful answer.
+    const answer = `<a href="&#106;avascript:void(0)">点击</a>`
+    expect(assertNoActiveContent(answer, document, trusted)).toBe(true)
+
+    const container = renderLikeRenderPoint(answer, trusted)
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("javascript:void(0)")
+    expect(container.textContent).toBe("点击")
+  })
+
+  it("does not let an SVG xlink:href borrow trust from an HTML href triple", () => {
+    const trusted = trustedFrom(`<a href="javascript:void(0)">X</a>`)
+    expect(trusted.has("a|href|javascript:void(0)")).toBe(true)
+
+    // `xlink:href` parses into the XLink namespace with localName `href`, but
+    // it is a different attribute than HTML `href`: a source HTML href must
+    // not authorize it, or namespace-hopping would launder a script URL.
+    const answer = `<svg><a xlink:href="javascript:void(0)">点击</a></svg>`
+    expect(assertNoActiveContent(answer, document, trusted)).toBe(false)
+
+    const container = renderLikeRenderPoint(answer, trusted)
+    expect(container.children.length).toBe(0)
+    expect(container.textContent).toBe("点击")
+  })
+
   it("does not treat a javascript: literal in a text attribute as a URL", () => {
     const html = `<b title="javascript:提示" aria-label="javascript:说明" value="javascript:x">译</b>`
 

@@ -236,10 +236,19 @@ function hasScriptUrl(value: string): boolean {
 }
 
 /**
- * Attribute names a browser resolves as a URL. Only these are scanned for a
- * script URL: the same literal appearing in prose-bearing attributes such as
- * `title`, `alt`, `value` or `aria-*` is text, not a destination, and must not
- * degrade the answer to plain text.
+ * Attribute names through which a browser executes script or loads a URL as a
+ * document or script. Only these are scanned for a script URL: the same
+ * literal appearing in prose-bearing attributes such as `title`, `alt`, `value`
+ * or `aria-*` is text, not a destination, and must not degrade the answer to
+ * plain text.
+ *
+ * This is a security list, so membership is judged by the browser's execution
+ * surface, not by whether a value looks like a URL. Deliberately absent:
+ * - `ping` only reports a navigation; it never executes its value.
+ * - `cite`, `usemap` and `longdesc` are not execution surfaces.
+ * - `manifest`, `link rel="icon"` and meta refresh only exist on
+ *   document-level or forbidden tags (`html`, `link`, `meta`), which the
+ *   allowlist never keeps.
  */
 const URL_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   "href",

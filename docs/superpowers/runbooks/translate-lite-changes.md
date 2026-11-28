@@ -33,7 +33,7 @@
 - `onInstalled` 的官方 guide 页跳转、blog 拉取、站点规则远程拉取（`rules.readfrog.app`）全部删除。
 - 机器翻译 provider（Google / Microsoft / DeepL / DeepLX）全删；
   `videoSubtitles.providerId` 不再默认指向免费翻译，未配置时**显式报错**而不是静默降级。
-- 配置迁移链压缩到 `v131 → v132` 一个脚本，其余 131 个删除；极老配置走「先备份、再按分区恢复、给出可见提示」。
+- 配置迁移链**保留 v1→v132 全部 131 个脚本**（`migration.ts` 用 `import.meta.glob` 全量 eager 加载，`buildMigrationRegistry` 要求链从 v1 到 v132 连续）。链压缩（把起点提到 v131、删除 v001–v130）属设计 §7.4 的**阶段二**，本交付未做。
 - provider 收敛为四类：`openai-compatible` / `anthropic` / `google` / `ollama`。
 - 站点规则只保留内置规则 + 本地生效逻辑，不联网拉取。
 
@@ -45,7 +45,7 @@
 | 按本地核心重建入口点 | commit `35f77ab4` `refactor(entrypoints)!: rebuild the extension around the local-only core` |
 | provider 收敛为四类 | commit `b2304827` `refactor(config)!: keep four local provider kinds and default to them`；`src/utils/constants/providers.ts`（`PROVIDER_ITEMS` 只有 4 项） |
 | 删测试覆盖 | commit `910e0e5a` `test: drop coverage of removed hosted features` |
-| 迁移链压缩 | `src/utils/config/migration.ts`（`buildMigrationRegistry`）、`src/utils/config/migration-scripts/v131-to-v132.ts`、`src/utils/constants/config.ts`（`CONFIG_SCHEMA_VERSION = 132`） |
+| 迁移链保留（v1→v132 连续） | `src/utils/config/migration.ts`（`import.meta.glob` + `buildMigrationRegistry`）、`src/utils/config/migration-scripts/v131-to-v132.ts`、`src/utils/constants/config.ts`（`CONFIG_SCHEMA_VERSION = 132`） |
 | 实际目录已不存在 | `src/utils/hosted-ai`、`src/utils/orpc`、`src/utils/auth`、`src/utils/server`、`src/utils/notebase`、`src/utils/note-save`、`src/utils/note-suggestion`、`src/utils/tts-playback`、`src/utils/google-drive`、`src/utils/annotate`、`src/utils/layout-host`、`src/entrypoints/offscreen`、`src/entrypoints/sidepanel`、`src/entrypoints/guide.content`、`src/entrypoints/partner-bridge.content`、`src/entrypoints/ebook-section.content`、`src/entrypoints/options/pages/custom-actions` |
 | 机器翻译 API 已删除 | `src/utils/host/translate/api/` 下只剩 `ai.ts` / `ai-group.ts` / `index.ts`（`google` `microsoft` `deepl` `deeplx` 目录均不存在） |
 | 设计依据 | `docs/superpowers/specs/2026-11-26-frog-lite-design.md` §4.5、§6 |

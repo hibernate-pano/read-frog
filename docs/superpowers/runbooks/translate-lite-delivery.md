@@ -139,3 +139,22 @@ GPL-3.0 要求分发二进制时一并提供对应源码。随包分发的源码
 - **重置设置**：设置页里逐项改回即可；配置文件损坏时扩展会**先备份、再按分区恢复**，
   并在设置页顶部显示「部分设置没能读取」，可点 **下载原始设置** 拿到损坏前的原文。
 - **完全清空**：卸载后重新加载即可（`chrome.storage.local` 与 IndexedDB 随扩展一起删除）。
+
+---
+
+## 7. 交付自检（本包发布前实测）
+
+| 项 | 结果 |
+| --- | --- |
+| 二进制包 | `translate-lite-1.62.1-readfrog-1.62.1-952f098c.zip` · 85 个条目（77 个文件）· 解压 7,193,575 B · zip 2,424,366 B · sha256 `db290edf01df55d36f97655373aa2518f4a24ce52f16def6d1460169deab1ea6` |
+| 源码包 | `translate-lite-1.62.1-952f098c-source.zip` · 1843 个条目（1586 个文件）· 解压 41,999,729 B · zip 31,453,422 B · sha256 `67bf0b299844f9d1f7ed567b6eb7a29c2ca1ee7652c6f7af018657cde4319ca9` |
+| 装得上 | 把上面的 zip 解压后「加载已解压的扩展程序」加载成功，扩展页标题、版本 1.62.1 正常 |
+| 跑得通 | 同一个解压目录加载后，在真实网页上译出 122 个双语节点，网关收到 34 次请求 |
+| 断网可用 | 屏蔽全部非回环网络后，用本地网关仍能译出字幕；整轮运行期间扩展发起的外部请求 **0** 次 |
+| 凭据残留 | 二进制内 0 处；源码包内命中项全部位于 `__tests__` / `example/` 的假数据，非测试代码 0 处 |
+| 权限 | `storage` `unlimitedStorage` `tabs` `alarms` `contextMenus` `scripting` `webNavigation` + `*://*/*` 内容脚本匹配 |
+| 远程代码 | 无。MV3，所有 JS 都在包内，不加载也不 eval 任何远程脚本 |
+| 版本一致性 | `package.json`、`manifest.json`、扩展卡片三处均为 1.62.1 |
+
+自检的原始日志与截图在交付目录 `evidence/` 下（`zip-install.log`、`zip-install.json`、
+`offline.log`、`offline.json`、`g1-no-egress.log`、`translation.log` 及各步截图）。

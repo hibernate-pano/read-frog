@@ -53,6 +53,15 @@ function buildStoredV131Config() {
         reasoning: "none",
         model: { model: "use-custom-model", isCustomModel: true, customModel: "gpt-4o-mini" },
       },
+      {
+        id: "ifapi-default",
+        name: "IF API",
+        enabled: true,
+        provider: "ifapi",
+        description: "Sponsor endpoint",
+        baseURL: "https://cn.ifapi.org/v1",
+        model: { model: "gpt-6-luna", isCustomModel: false, customModel: null },
+      },
     ],
     pageTranslation: { ...base.pageTranslation, providerId: "read-frog-ai:claude-haiku-5-5" },
     videoSubtitles: { ...base.videoSubtitles, providerId: "read-frog-ai:claude-haiku-5-5" },
@@ -121,24 +130,29 @@ describe("v131-to-v132 migration", () => {
     )
     // Fields the v132 schema would reject are gone.
     expect(openai.reasoning).toBeUndefined()
+  })
 
-    const jalapeno = migrated.providersConfig.find(
-      (provider: { id: string }) => provider.id === "jalapenocloud-default",
-    )
-    expect(jalapeno).toEqual(
-      expect.objectContaining({
-        provider: "openai-compatible",
-        baseURL: "https://api.jalapeno-cloud.ai/v1",
-        apiKey: "sk-custom-prompt-key",
-      }),
-    )
+  // (b2) The sponsor kinds are not repointed. Rewriting one to a default base
+  // URL would send the user's key to an endpoint they never configured, so the
+  // entry is dropped whole — base URL, key and model included.
+  it("drops sponsor provider entries instead of repointing them", () => {
+    const migrated = migrate(buildStoredV131Config())
+
+    expect(migrated.providersConfig.map((provider: { id: string }) => provider.id)).toEqual([
+      "openai-default",
+    ])
+    expect(
+      migrated.providersConfig.some(
+        (provider: { baseURL?: string }) =>
+          provider.baseURL?.includes("jalapeno") || provider.baseURL?.includes("ifapi"),
+      ),
+    ).toBe(false)
   })
 
   it("drops the machine-translation services, which have no local equivalent", () => {
     const migrated = migrate(buildStoredV131Config())
 
     expect(migrated.providersConfig.map((provider: { id: string }) => provider.id)).toEqual([
-      "jalapenocloud-default",
       "openai-default",
     ])
   })
@@ -159,9 +173,9 @@ describe("v131-to-v132 migration", () => {
     ]) {
       expect(validIds.has(providerId)).toBe(true)
     }
-    expect(migrated.pageTranslation.providerId).toBe("jalapenocloud-default")
+    expect(migrated.pageTranslation.providerId).toBe("openai-default")
 
-    expect(migrated.translationHub.selectedProviderIds).toEqual(["jalapenocloud-default"])
+    expect(migrated.translationHub.selectedProviderIds).toEqual(["openai-default"])
   })
 
   it("strips the sections this build no longer has, builtInAi included", () => {
@@ -182,7 +196,7 @@ describe("v131-to-v132 migration", () => {
       features: {
         translate: {
           enabled: true,
-          providerId: "jalapenocloud-default",
+          providerId: "openai-default",
           shortcut: "Alt+T",
         },
       },

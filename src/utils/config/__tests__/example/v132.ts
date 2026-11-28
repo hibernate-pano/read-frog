@@ -37,24 +37,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "DeepSeek-V4-Flash",
-          },
-        },
-        {
           id: "openai-default",
           name: "OpenAI",
           description: "Provides models like GPT-4o",
@@ -92,22 +74,6 @@ export const testSeries: TestSeriesObject = {
             model: "use-custom-model",
             isCustomModel: true,
             customModel: "gemini-2.5-pro",
-          },
-        },
-        {
-          id: "ifapi-default",
-          name: "IF API",
-          description: "GPT, Claude, Gemini and more, from 10% of list price",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://cn.ifapi.org/v1",
-          providerOptions: {
-            reasoning_effort: "none",
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "gpt-6-luna",
           },
         },
       ],
@@ -292,24 +258,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "DeepSeek-V4-Flash",
-          },
-        },
-        {
           id: "google-default",
           name: "Gemini",
           description: "Google's flagship AI models with advanced reasoning capabilities",
@@ -320,22 +268,6 @@ export const testSeries: TestSeriesObject = {
             model: "use-custom-model",
             isCustomModel: true,
             customModel: "gemini-2.5-pro",
-          },
-        },
-        {
-          id: "ifapi-default",
-          name: "IF API",
-          description: "GPT, Claude, Gemini and more, from 10% of list price",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://cn.ifapi.org/v1",
-          providerOptions: {
-            reasoning_effort: "none",
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "gpt-6-luna",
           },
         },
       ],
@@ -512,24 +444,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "DeepSeek-V4-Flash",
-          },
-        },
-        {
           id: "google-default",
           name: "Gemini",
           description: "Google's flagship AI models with advanced reasoning capabilities",
@@ -540,22 +454,6 @@ export const testSeries: TestSeriesObject = {
             model: "use-custom-model",
             isCustomModel: true,
             customModel: "gemini-2.5-pro",
-          },
-        },
-        {
-          id: "ifapi-default",
-          name: "IF API",
-          description: "GPT, Claude, Gemini and more, from 10% of list price",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://cn.ifapi.org/v1",
-          providerOptions: {
-            reasoning_effort: "none",
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "gpt-6-luna",
           },
         },
       ],
@@ -749,24 +647,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "DeepSeek-V4-Flash",
-          },
-        },
-        {
           id: "google-default",
           name: "Gemini",
           description: "Google's flagship AI models with advanced reasoning capabilities",
@@ -777,22 +657,6 @@ export const testSeries: TestSeriesObject = {
             model: "use-custom-model",
             isCustomModel: true,
             customModel: "gemini-2.5-pro",
-          },
-        },
-        {
-          id: "ifapi-default",
-          name: "IF API",
-          description: "GPT, Claude, Gemini and more, from 10% of list price",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://cn.ifapi.org/v1",
-          providerOptions: {
-            reasoning_effort: "none",
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "gpt-6-luna",
           },
         },
       ],
@@ -969,24 +833,6 @@ export const testSeries: TestSeriesObject = {
       },
       providersConfig: [
         {
-          id: "jalapenocloud-default",
-          name: "Jalapeno Cloud",
-          description: "Enterprise-grade AI used by top teams — now made for you!",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://api.jalapeno-cloud.ai/v1",
-          providerOptions: {
-            chat_template_kwargs: {
-              thinking: false,
-            },
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "DeepSeek-V4-Flash",
-          },
-        },
-        {
           id: "google-default",
           name: "Gemini",
           description: "Google's flagship AI models with advanced reasoning capabilities",
@@ -997,22 +843,6 @@ export const testSeries: TestSeriesObject = {
             model: "use-custom-model",
             isCustomModel: true,
             customModel: "gemini-2.5-pro",
-          },
-        },
-        {
-          id: "ifapi-default",
-          name: "IF API",
-          description: "GPT, Claude, Gemini and more, from 10% of list price",
-          enabled: true,
-          provider: "openai-compatible",
-          baseURL: "https://cn.ifapi.org/v1",
-          providerOptions: {
-            reasoning_effort: "none",
-          },
-          model: {
-            model: "use-custom-model",
-            isCustomModel: true,
-            customModel: "gpt-6-luna",
           },
         },
       ],

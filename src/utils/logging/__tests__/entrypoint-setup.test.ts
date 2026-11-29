@@ -39,7 +39,10 @@ function entryFile(name: string): string {
 }
 
 const entrypoints = readdirSync(ENTRYPOINTS_DIR)
-  .filter((name) => name !== "__tests__" && !EXEMPT.has(name) && isEntrypoint(name))
+  .filter(
+    (name) =>
+      name !== "__tests__" && !name.startsWith(".") && !EXEMPT.has(name) && isEntrypoint(name),
+  )
   .map((name) => ({ name, source: readFileSync(entryFile(name), "utf8") }))
 
 const isMainWorld = (source: string) => /world:\s*"MAIN"/.test(source)

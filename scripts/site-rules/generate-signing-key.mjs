@@ -4,7 +4,8 @@
 //
 // The private key goes to --secret-out (created with 0600 permissions, never
 // overwritten). Its contents are the SITE_RULES_SIGNING_KEY secret that
-// .github/workflows/publish-site-rules.yml signs with. The public key is added
+// upstream .github/workflows/publish-site-rules.yml signs with (disabled in this
+// fork as publish-site-rules.yml.disabled). The public key is added
 // to src/utils/site-rules/remote/public-keys.json, which ships in the extension.
 // A new key only verifies in builds that ship it, so release the public key
 // before CI signs with the new private key.

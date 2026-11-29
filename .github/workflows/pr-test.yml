@@ -5,16 +5,24 @@ on:
     branches:
       - main
 
+# Cancel in-progress runs for the same PR when a new commit lands, so a
+# force-push does not pile up runners.
+concurrency:
+  group: pr-test-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
+  # The upstream build validates the environment of its hosted services
+  # (Google client id, PostHog host/key). This fork has no hosted services;
+  # M1 removes the requirement for good, and until then this switch keeps the
+  # build working without a single upstream secret.
   WXT_SKIP_ENV_VALIDATION: true
 
 jobs:
   test-and-build:
     name: Test & Build
     runs-on: ubuntu-latest
-    env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Repo
@@ -41,14 +49,28 @@ jobs:
           fi
         shell: bash
 
+      # The required chain mirrors the sibling project
+      # chrome-plugin-manga-translator: format:check -> lint:strict ->
+      # type-check -> test:coverage -> build -> release:check.
+      #
+      # Every step below uses a script that actually exists in this
+      # repository's package.json. Upstream has no lint:strict, no
+      # test:coverage threshold and no release:check, so those are named by
+      # their upstream equivalent instead of being invented here. NOTICE has
+      # the full mapping, including what the fork gives up.
       - name: Format check
-        run: pnpm exec nx fmt:check
+        run: pnpm fmt:check
 
-      - name: Lint and type check
+      - name: Lint
         run: pnpm lint
+
+      - name: Type check
+        run: pnpm type-check
+
+      # free-api.test.ts talks to live translation services, so it is
+      # excluded the way upstream excludes it.
+      - name: Test
+        run: pnpm test --exclude="**/free-api.test.ts"
 
       - name: Build
         run: pnpm build
-
-      - name: Run tests
-        run: pnpm test --exclude="**/free-api.test.ts"

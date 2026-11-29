@@ -2,8 +2,13 @@ name: PR - Test & Build
 
 on:
   pull_request:
+    # Both branches are listed on purpose. `main` stays at the upstream
+    # read-frog baseline in this fork, so all work happens on
+    # `feature/m1-strip`; listing only `main` would mean this workflow never
+    # runs for the pull requests this fork actually opens.
     branches:
       - main
+      - feature/m1-strip
 
 # Cancel in-progress runs for the same PR when a new commit lands, so a
 # force-push does not pile up runners.

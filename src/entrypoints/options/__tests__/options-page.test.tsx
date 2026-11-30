@@ -148,6 +148,22 @@ describe("selection translation switches", () => {
   })
 })
 
+describe("context menu switch", () => {
+  it("turns the selection context menu off and back on in config and storage", async () => {
+    const store = renderOptions(configWith())
+    const toggle = screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.contextMenu" })
+    await waitFor(() => expect(toggle).toBeChecked())
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(store.get(configAtom).contextMenu.enabled).toBe(false))
+    expect(storedConfig().contextMenu.enabled).toBe(false)
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.contextMenu" }))
+    await waitFor(() => expect(store.get(configAtom).contextMenu.enabled).toBe(true))
+    expect(storedConfig().contextMenu.enabled).toBe(true)
+  })
+})
+
 describe("provider pickers", () => {
   it("lets selection and input translation choose their own provider", async () => {
     const store = renderOptions(withSecondProvider())

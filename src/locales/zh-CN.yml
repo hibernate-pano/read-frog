@@ -164,6 +164,8 @@ optionsPage:
     inputProvider: 输入框翻译服务商
     selection: 划词翻译
     inputTranslation: 输入框翻译
+    contextMenu: 划词右键菜单
+    contextMenuHint: 在网页和选中文字的右键菜单里加上「翻译」。
   glossary:
     title: 术语表
     hint: 指定译法的术语，网页、划词和字幕都会遵守。

@@ -385,6 +385,17 @@ export function OptionsApp() {
             }
           />
         )}
+        <Row label={t("optionsPage.otherFeatures.contextMenu")}>
+          <Toggle
+            checked={config.contextMenu.enabled}
+            onChange={(enabled) =>
+              update((current) => ({ contextMenu: { ...current.contextMenu, enabled } }))
+            }
+          />
+        </Row>
+        <p className="text-caption text-muted-foreground">
+          {t("optionsPage.otherFeatures.contextMenuHint")}
+        </p>
       </Section>
 
       <GlossarySection />

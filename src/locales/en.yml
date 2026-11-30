@@ -164,6 +164,8 @@ optionsPage:
     inputProvider: Input translation provider
     selection: Selection translation
     inputTranslation: Input box translation
+    contextMenu: Selection context menu
+    contextMenuHint: Adds "Translate" to the right-click menu for the page and for selected text.
   glossary:
     title: Glossary
     hint: Terms the translator must render your way, on pages, in selections and in subtitles.

@@ -150,6 +150,11 @@ optionsPage:
     modeBilingual: Original and translation
     modeTranslationOnly: Translation only
     provider: Provider
+    languageDetection: Language detection
+    languageDetectionBasic: Built-in
+    languageDetectionLlm: AI model
+    languageDetectionProvider: Detection provider
+    languageDetectionNoProvider: No provider can run detection, so it stays on the built-in method.
   subtitles:
     title: Video subtitles
     enabled: Translate subtitles
@@ -166,6 +171,10 @@ optionsPage:
     inputTranslation: Input box translation
     contextMenu: Selection context menu
     contextMenuHint: Adds "Translate" to the right-click menu for the page and for selected text.
+    floatingButton: Floating translate button
+    floatingButtonHint: The button in the page corner that opens translation.
+    translationHub: Translation hub
+    translationHubHint: A panel for translating text with several providers at once.
   siteControl:
     title: Site control
     hint: Decide whether the extension runs everywhere, or only on the sites you list.

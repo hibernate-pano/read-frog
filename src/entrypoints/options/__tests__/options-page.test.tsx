@@ -216,6 +216,64 @@ describe("site control", () => {
   })
 })
 
+describe("floating button and translation hub switches", () => {
+  it("turn each feature off and back on in config and storage", async () => {
+    const store = renderOptions(configWith())
+    const floating = screen.getByRole("checkbox", {
+      name: "optionsPage.otherFeatures.floatingButton",
+    })
+    const hub = screen.getByRole("checkbox", {
+      name: "optionsPage.otherFeatures.translationHub",
+    })
+    await waitFor(() => expect(floating).toBeChecked())
+    expect(hub).toBeChecked()
+
+    fireEvent.click(floating)
+    await waitFor(() => expect(storedConfig().floatingButton.enabled).toBe(false))
+    fireEvent.click(hub)
+    await waitFor(() => expect(storedConfig().translationHub.enabled).toBe(false))
+    // Each switch writes its own feature, not the other one.
+    expect(store.get(configAtom).translationHub.enabled).toBe(false)
+    expect(storedConfig().floatingButton.enabled).toBe(false)
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.floatingButton" }),
+    )
+    await waitFor(() => expect(storedConfig().floatingButton.enabled).toBe(true))
+  })
+})
+
+describe("language detection", () => {
+  it("switches to the model with a provider, and back to the built-in one", async () => {
+    renderOptions(configWith())
+    const select = screen.getByRole("combobox", {
+      name: "optionsPage.translation.languageDetection",
+    })
+    expect(select).toHaveValue("basic")
+    expect(
+      screen.queryByRole("combobox", {
+        name: "optionsPage.translation.languageDetectionProvider",
+      }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.change(select, { target: { value: "llm" } })
+    await waitFor(() => expect(storedConfig().languageDetection.mode).toBe("llm"))
+    // The model engine cannot run without one, so the switch picks it.
+    expect(typeof storedConfig().languageDetection.providerId).toBe("string")
+    expect(
+      screen.getByRole("combobox", {
+        name: "optionsPage.translation.languageDetectionProvider",
+      }),
+    ).toBeInTheDocument()
+
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "optionsPage.translation.languageDetection" }),
+      { target: { value: "basic" } },
+    )
+    await waitFor(() => expect(storedConfig().languageDetection.mode).toBe("basic"))
+  })
+})
+
 describe("provider pickers", () => {
   it("lets selection and input translation choose their own provider", async () => {
     const store = renderOptions(withSecondProvider())

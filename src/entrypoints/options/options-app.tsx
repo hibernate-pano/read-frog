@@ -1,5 +1,6 @@
 import type { ProviderDeletionPlan } from "./provider-deletion"
 import type { Config } from "@/types/config/config"
+import type { LanguageDetectionMode } from "@/types/config/language-detection"
 import type { LLMProviderConfig } from "@/types/config/provider"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type { ProviderPreset } from "@/utils/constants/providers"
@@ -18,6 +19,7 @@ import {
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { resolveLanguageDetectionConfigForModeChange } from "@/utils/config/helpers"
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
@@ -244,6 +246,49 @@ export function OptionsApp() {
             }
           />
         </Row>
+        {/* Detection has two engines, not an on/off switch: the built-in one
+            needs no provider, the model one does. Switching to the model without
+            one that can run it would leave the setting claiming something it
+            cannot do, so the change is refused and the hint says why. */}
+        <Row label={t("optionsPage.translation.languageDetection")}>
+          <Select
+            value={config.languageDetection.mode}
+            options={[
+              { value: "basic", label: t("optionsPage.translation.languageDetectionBasic") },
+              { value: "llm", label: t("optionsPage.translation.languageDetectionLlm") },
+            ]}
+            onChange={(mode) => {
+              const patch = resolveLanguageDetectionConfigForModeChange(
+                config.languageDetection,
+                mode as LanguageDetectionMode,
+                config.providersConfig,
+              )
+              if (patch) update(() => ({ languageDetection: patch }))
+            }}
+          />
+        </Row>
+        {config.languageDetection.mode === "llm" &&
+          !resolveLanguageDetectionConfigForModeChange(
+            config.languageDetection,
+            "llm",
+            config.providersConfig,
+          ) && (
+            <p className="text-caption text-amber-600 dark:text-amber-400">
+              {t("optionsPage.translation.languageDetectionNoProvider")}
+            </p>
+          )}
+        {config.languageDetection.mode === "llm" && (
+          <ProviderSetting
+            label={t("optionsPage.translation.languageDetectionProvider")}
+            providers={config.providersConfig}
+            value={config.languageDetection.providerId ?? ""}
+            onChange={(providerId) =>
+              update((current) => ({
+                languageDetection: { ...current.languageDetection, providerId },
+              }))
+            }
+          />
+        )}
         <Row label={t("optionsPage.translation.pageMode")}>
           <Select
             value={config.pageTranslation.mode}
@@ -312,6 +357,32 @@ export function OptionsApp() {
       </Section>
 
       <Section title={t("optionsPage.otherFeatures.title")}>
+        <Row label={t("optionsPage.otherFeatures.floatingButton")}>
+          <Toggle
+            checked={config.floatingButton.enabled}
+            onChange={(enabled) =>
+              update((current) => ({
+                floatingButton: { ...current.floatingButton, enabled },
+              }))
+            }
+          />
+        </Row>
+        <p className="text-caption text-muted-foreground">
+          {t("optionsPage.otherFeatures.floatingButtonHint")}
+        </p>
+        <Row label={t("optionsPage.otherFeatures.translationHub")}>
+          <Toggle
+            checked={config.translationHub.enabled}
+            onChange={(enabled) =>
+              update((current) => ({
+                translationHub: { ...current.translationHub, enabled },
+              }))
+            }
+          />
+        </Row>
+        <p className="text-caption text-muted-foreground">
+          {t("optionsPage.otherFeatures.translationHubHint")}
+        </p>
         <Row label={t("optionsPage.otherFeatures.selection")}>
           <Toggle
             checked={config.selectionToolbar.enabled}

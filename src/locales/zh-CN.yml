@@ -150,6 +150,11 @@ optionsPage:
     modeBilingual: 原文与译文
     modeTranslationOnly: 仅译文
     provider: 服务商
+    languageDetection: 语言检测
+    languageDetectionBasic: 内置
+    languageDetectionLlm: AI 模型
+    languageDetectionProvider: 检测服务商
+    languageDetectionNoProvider: 没有能运行检测的服务商，语言检测仍使用内置方式。
   subtitles:
     title: 视频字幕
     enabled: 翻译字幕
@@ -166,6 +171,10 @@ optionsPage:
     inputTranslation: 输入框翻译
     contextMenu: 划词右键菜单
     contextMenuHint: 在网页和选中文字的右键菜单里加上「翻译」。
+    floatingButton: 页面悬浮按钮
+    floatingButtonHint: 网页角落那个打开翻译的按钮。
+    translationHub: 翻译中心
+    translationHubHint: 可同时用多个服务商翻译文本的面板。
   siteControl:
     title: 站点控制
     hint: 决定扩展是在所有网页上运行，还是只在你列出的站点上运行。

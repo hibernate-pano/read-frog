@@ -8,6 +8,7 @@ import { toastManager, ToastProvider } from "@/components/ui/base-ui/toast"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { isSiteEnabled } from "@/utils/site-control"
+import { isSubtitlesOffOnHost } from "@/utils/subtitles/platform-host"
 
 const { memory, storageMock } = vi.hoisted(() => {
   const store = new Map<string, unknown>()
@@ -240,6 +241,27 @@ describe("floating button and translation hub switches", () => {
       screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.floatingButton" }),
     )
     await waitFor(() => expect(storedConfig().floatingButton.enabled).toBe(true))
+  })
+})
+
+describe("subtitles per platform", () => {
+  it("turns subtitles off on one site and back on, leaving the others alone", async () => {
+    renderOptions(configWith())
+    const select = screen.getByRole("combobox", { name: "YouTube" })
+    expect(select).toHaveValue("manual")
+    expect(isSubtitlesOffOnHost(storedConfig().videoSubtitles, "www.youtube.com")).toBe(false)
+
+    fireEvent.change(select, { target: { value: "off" } })
+    await waitFor(() => expect(storedConfig().videoSubtitles.platforms.youtube).toBe("off"))
+    // Off here is what the subtitles runtime reads before it injects: no sidebar.
+    expect(isSubtitlesOffOnHost(storedConfig().videoSubtitles, "www.youtube.com")).toBe(true)
+    expect(isSubtitlesOffOnHost(storedConfig().videoSubtitles, "www.netflix.com")).toBe(false)
+
+    fireEvent.change(screen.getByRole("combobox", { name: "YouTube" }), {
+      target: { value: "auto" },
+    })
+    await waitFor(() => expect(storedConfig().videoSubtitles.platforms.youtube).toBe("auto"))
+    expect(isSubtitlesOffOnHost(storedConfig().videoSubtitles, "www.youtube.com")).toBe(false)
   })
 })
 

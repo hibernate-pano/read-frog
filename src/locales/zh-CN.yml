@@ -161,6 +161,11 @@ optionsPage:
     displayMode: 显示方式
     modeOriginalOnly: 仅原文
     provider: 服务商
+    platformModes: 各站点的字幕
+    platformModeOff: 关闭
+    platformModeManual: 从播放器按钮开始
+    platformModeAuto: 自动开始
+    platformModesHint: 选「关闭」后，该站点不再出现字幕按钮；改回来请在设置页操作，而不是播放器里的字幕面板。
   otherFeatures:
     title: 其他功能
     selectionTranslate: 翻译选中的文字

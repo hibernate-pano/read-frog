@@ -161,6 +161,11 @@ optionsPage:
     displayMode: Display
     modeOriginalOnly: Original only
     provider: Provider
+    platformModes: Subtitles on each site
+    platformModeOff: Off
+    platformModeManual: From the player button
+    platformModeAuto: Start automatically
+    platformModesHint: "Off" takes the subtitle button away on that site, so it is changed here rather than in the player's settings panel.
   otherFeatures:
     title: Other features
     selectionTranslate: Translate selected text

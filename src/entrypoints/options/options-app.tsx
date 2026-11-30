@@ -2,6 +2,7 @@ import type { ProviderDeletionPlan } from "./provider-deletion"
 import type { Config } from "@/types/config/config"
 import type { LanguageDetectionMode } from "@/types/config/language-detection"
 import type { LLMProviderConfig } from "@/types/config/provider"
+import type { SubtitlesPlatform, SubtitlesPlatformMode } from "@/types/config/subtitles"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type { ProviderPreset } from "@/utils/constants/providers"
 import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
@@ -21,6 +22,7 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { resolveLanguageDetectionConfigForModeChange } from "@/utils/config/helpers"
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
+import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -28,6 +30,17 @@ import { fetchProviderModels } from "@/utils/providers/model-list"
 import { applyProviderDeletion, planProviderDeletion } from "./provider-deletion"
 
 const t = i18n.t as unknown as (key: string, substitutions?: readonly (string | number)[]) => string
+
+/** Every platform the subtitles config has a mode for, in the panel's order. */
+const SUBTITLES_PLATFORMS = [
+  "youtube",
+  "xcom",
+  "netflix",
+  "bilibili",
+  "udemy",
+  "edx",
+  "generic",
+] as const satisfies readonly SubtitlesPlatform[]
 
 /**
  * The settings page, in full: the four features' provider choice, the language
@@ -354,6 +367,38 @@ export function OptionsApp() {
             update((current) => ({ videoSubtitles: { ...current.videoSubtitles, providerId } }))
           }
         />
+        {/* "Off" lives here, not in the player's settings panel: it takes away
+            the button that panel opens from, so it has to be undone somewhere
+            the reader can still reach. */}
+        <div className="flex flex-col gap-1 border-t pt-3">
+          <p className="text-body">{t("optionsPage.subtitles.platformModes")}</p>
+          {SUBTITLES_PLATFORMS.map((platform) => (
+            <Row key={platform} label={SUBTITLES_PLATFORM_NAMES[platform]}>
+              <Select
+                value={config.videoSubtitles.platforms[platform] ?? "manual"}
+                options={[
+                  { value: "off", label: t("optionsPage.subtitles.platformModeOff") },
+                  { value: "manual", label: t("optionsPage.subtitles.platformModeManual") },
+                  { value: "auto", label: t("optionsPage.subtitles.platformModeAuto") },
+                ]}
+                onChange={(mode) =>
+                  update((current) => ({
+                    videoSubtitles: {
+                      ...current.videoSubtitles,
+                      platforms: {
+                        ...current.videoSubtitles.platforms,
+                        [platform]: mode as SubtitlesPlatformMode,
+                      },
+                    },
+                  }))
+                }
+              />
+            </Row>
+          ))}
+          <p className="text-caption text-muted-foreground">
+            {t("optionsPage.subtitles.platformModesHint")}
+          </p>
+        </div>
       </Section>
 
       <Section title={t("optionsPage.otherFeatures.title")}>

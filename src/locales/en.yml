@@ -166,6 +166,15 @@ optionsPage:
     inputTranslation: Input box translation
     contextMenu: Selection context menu
     contextMenuHint: Adds "Translate" to the right-click menu for the page and for selected text.
+  siteControl:
+    title: Site control
+    hint: Decide whether the extension runs everywhere, or only on the sites you list.
+    mode: Mode
+    blacklist: Off on the sites listed
+    whitelist: On only on the sites listed
+    blacklistPatterns: Sites where it is off
+    whitelistPatterns: Sites where it is on
+    patternsHint: One pattern per line, such as example.com or *.example.com. <all_urls> covers every page.
   glossary:
     title: Glossary
     hint: Terms the translator must render your way, on pages, in selections and in subtitles.

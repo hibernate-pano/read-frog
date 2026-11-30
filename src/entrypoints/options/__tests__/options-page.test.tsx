@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager, ToastProvider } from "@/components/ui/base-ui/toast"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { isSiteEnabled } from "@/utils/site-control"
 
 const { memory, storageMock } = vi.hoisted(() => {
   const store = new Map<string, unknown>()
@@ -161,6 +162,57 @@ describe("context menu switch", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.contextMenu" }))
     await waitFor(() => expect(store.get(configAtom).contextMenu.enabled).toBe(true))
     expect(storedConfig().contextMenu.enabled).toBe(true)
+  })
+})
+
+describe("site control", () => {
+  it("switches mode and list together so isSiteEnabled follows the setting", async () => {
+    const store = renderOptions(configWith())
+    const page = "https://example.com/article"
+    // Blacklist, no entries: everything runs.
+    expect(isSiteEnabled(page, storedConfig())).toBe(true)
+
+    fireEvent.change(screen.getByRole("combobox", { name: "optionsPage.siteControl.mode" }), {
+      target: { value: "whitelist" },
+    })
+    await waitFor(() => expect(storedConfig().siteControl.mode).toBe("whitelist"))
+    // Whitelist, no entries: nothing runs.
+    expect(isSiteEnabled(page, storedConfig())).toBe(false)
+
+    const list = screen.getByRole("textbox", {
+      name: "optionsPage.siteControl.whitelistPatterns",
+    })
+    fireEvent.change(list, { target: { value: "example.com" } })
+    fireEvent.blur(list)
+    await waitFor(() =>
+      expect(storedConfig().siteControl.whitelistPatterns).toEqual(["example.com"]),
+    )
+    expect(isSiteEnabled(page, storedConfig())).toBe(true)
+    expect(isSiteEnabled("https://other.test/", storedConfig())).toBe(false)
+  })
+
+  it("edits the list the current mode reads, leaving the other one alone", async () => {
+    renderOptions(
+      configWith({
+        siteControl: {
+          mode: "blacklist",
+          blacklistPatterns: ["old.test"],
+          whitelistPatterns: ["keep.test"],
+        },
+      }),
+    )
+
+    const list = screen.getByRole("textbox", {
+      name: "optionsPage.siteControl.blacklistPatterns",
+    })
+    expect(list).toHaveValue("old.test")
+    fireEvent.change(list, { target: { value: "old.test\nnew.test" } })
+    fireEvent.blur(list)
+
+    await waitFor(() =>
+      expect(storedConfig().siteControl.blacklistPatterns).toEqual(["old.test", "new.test"]),
+    )
+    expect(storedConfig().siteControl.whitelistPatterns).toEqual(["keep.test"])
   })
 })
 

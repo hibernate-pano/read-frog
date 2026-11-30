@@ -166,6 +166,15 @@ optionsPage:
     inputTranslation: 输入框翻译
     contextMenu: 划词右键菜单
     contextMenuHint: 在网页和选中文字的右键菜单里加上「翻译」。
+  siteControl:
+    title: 站点控制
+    hint: 决定扩展是在所有网页上运行，还是只在你列出的站点上运行。
+    mode: 模式
+    blacklist: 在列出的站点关闭
+    whitelist: 只在列出的站点开启
+    blacklistPatterns: 关闭的站点
+    whitelistPatterns: 开启的站点
+    patternsHint: 每行一条，例如 example.com 或 *.example.com；<all_urls> 表示所有网页。
   glossary:
     title: 术语表
     hint: 指定译法的术语，网页、划词和字幕都会遵守。

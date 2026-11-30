@@ -398,6 +398,52 @@ export function OptionsApp() {
         </p>
       </Section>
 
+      <Section title={t("optionsPage.siteControl.title")} hint={t("optionsPage.siteControl.hint")}>
+        <Row label={t("optionsPage.siteControl.mode")}>
+          <Select
+            value={config.siteControl.mode}
+            options={[
+              { value: "blacklist", label: t("optionsPage.siteControl.blacklist") },
+              { value: "whitelist", label: t("optionsPage.siteControl.whitelist") },
+            ]}
+            onChange={(mode) =>
+              update((current) => ({
+                siteControl: {
+                  ...current.siteControl,
+                  mode: mode as Config["siteControl"]["mode"],
+                },
+              }))
+            }
+          />
+        </Row>
+        {/* Only the list the chosen mode reads is shown: a blacklist entry means
+            the opposite of a whitelist entry, and showing both invites reading
+            the wrong one as active. */}
+        <PatternListEditor
+          label={t(
+            config.siteControl.mode === "blacklist"
+              ? "optionsPage.siteControl.blacklistPatterns"
+              : "optionsPage.siteControl.whitelistPatterns",
+          )}
+          patterns={
+            config.siteControl.mode === "blacklist"
+              ? config.siteControl.blacklistPatterns
+              : config.siteControl.whitelistPatterns
+          }
+          onChange={(patterns) =>
+            update((current) => ({
+              siteControl:
+                current.siteControl.mode === "blacklist"
+                  ? { ...current.siteControl, blacklistPatterns: patterns }
+                  : { ...current.siteControl, whitelistPatterns: patterns },
+            }))
+          }
+        />
+        <p className="text-caption text-muted-foreground">
+          {t("optionsPage.siteControl.patternsHint")}
+        </p>
+      </Section>
+
       <GlossarySection />
 
       <AlertDialog
@@ -459,6 +505,44 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     <label className="flex items-center justify-between gap-4 text-body">
       <span>{label}</span>
       {children}
+    </label>
+  )
+}
+
+function PatternListEditor({
+  label,
+  patterns,
+  onChange,
+}: {
+  label: string
+  patterns: string[]
+  onChange: (patterns: string[]) => void
+}) {
+  // Edited as a draft and written when the field loses focus: a half-typed line
+  // ("exa") would otherwise be saved as a pattern that matches nothing.
+  const [draft, setDraft] = React.useState(patterns.join("\n"))
+
+  React.useEffect(() => {
+    setDraft(patterns.join("\n"))
+  }, [patterns])
+
+  const commit = () => {
+    const next = draft
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "")
+    if (next.join("\n") !== patterns.join("\n")) onChange(next)
+  }
+
+  return (
+    <label className="flex flex-col gap-1 text-body">
+      <span>{label}</span>
+      <textarea
+        className="min-h-24 rounded-lg border bg-background p-2 font-mono text-caption"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+      />
     </label>
   )
 }

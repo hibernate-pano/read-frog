@@ -1,16 +1,29 @@
+import type { ProviderDeletionPlan } from "./provider-deletion"
 import type { Config } from "@/types/config/config"
 import type { LLMProviderConfig } from "@/types/config/provider"
+import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type { ProviderPreset } from "@/utils/constants/providers"
 import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
 import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
 import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-notice"
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/base-ui/alert-dialog"
+import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { fetchProviderModels } from "@/utils/providers/model-list"
+import { applyProviderDeletion, planProviderDeletion } from "./provider-deletion"
 
 const t = i18n.t as unknown as (key: string, substitutions?: readonly (string | number)[]) => string
 
@@ -41,6 +54,85 @@ export function OptionsApp() {
     },
     [writeConfig],
   )
+
+  // Deletion is planned before the dialog opens so the reader can see which
+  // features will move where, and refused outright when some feature would be
+  // left with no provider that can run it.
+  const [pendingDelete, setPendingDelete] = React.useState<{
+    providerId: string
+    providerName: string
+    plan: ProviderDeletionPlan
+  } | null>(null)
+
+  const featureLabel = React.useCallback(
+    (feature: FeatureKey | "languageDetection") =>
+      feature === "languageDetection"
+        ? t("optionsPage.providers.languageDetection")
+        : t(getFeatureLabelI18nKey(feature)),
+    [],
+  )
+
+  const providerNameOf = React.useCallback(
+    (providerId: string) =>
+      config.providersConfig.find((provider) => provider.id === providerId)?.name ?? providerId,
+    [config.providersConfig],
+  )
+
+  const describeRebinds = React.useCallback(
+    (plan: ProviderDeletionPlan) => [
+      ...Object.entries(plan.featureRebinds).map(([feature, providerId]) =>
+        t("optionsPage.providers.rebound", [
+          featureLabel(feature as FeatureKey),
+          providerNameOf(providerId),
+        ]),
+      ),
+      ...(plan.languageDetectionRebind
+        ? [
+            t("optionsPage.providers.rebound", [
+              featureLabel("languageDetection"),
+              providerNameOf(plan.languageDetectionRebind),
+            ]),
+          ]
+        : []),
+    ],
+    [featureLabel, providerNameOf],
+  )
+
+  const requestDelete = (provider: LLMProviderConfig) => {
+    const plan = planProviderDeletion(provider.id, config)
+    if (plan.blockedBy !== null) {
+      toastManager.add({
+        type: "error",
+        title: t("optionsPage.providers.cannotDeleteMissing", [featureLabel(plan.blockedBy)]),
+      })
+      return
+    }
+    setPendingDelete({ providerId: provider.id, providerName: provider.name, plan })
+  }
+
+  const confirmDelete = () => {
+    if (!pendingDelete) {
+      return
+    }
+    const { providerId, providerName, plan } = pendingDelete
+    setPendingDelete(null)
+    void writeConfig((current) => applyProviderDeletion(current, providerId))
+      .then(() => {
+        const rebinds = describeRebinds(plan)
+        toastManager.add({
+          type: "success",
+          title: t("optionsPage.providers.deleted", [providerName]),
+          description: rebinds.length > 0 ? rebinds.join("\n") : undefined,
+        })
+      })
+      .catch(() => {
+        toastManager.add({
+          type: "error",
+          title: t("optionsPage.saveFailed"),
+          description: t("optionsPage.saveFailedHint"),
+        })
+      })
+  }
 
   // Presets are templates: they enter the config only here, on a click, never
   // through buildFreshDefaultConfig(). Ollama's loopback endpoint in particular
@@ -86,6 +178,8 @@ export function OptionsApp() {
           <ProviderRow
             key={provider.id}
             provider={provider}
+            canDelete={config.providersConfig.length > 1}
+            onDelete={() => requestDelete(provider)}
             onChange={(next) =>
               update((current) => ({
                 providersConfig: current.providersConfig.map((existing, existingIndex) =>
@@ -294,6 +388,37 @@ export function OptionsApp() {
       </Section>
 
       <GlossarySection />
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("optionsPage.providers.deleteTitle", [pendingDelete?.providerName ?? ""])}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("optionsPage.providers.deleteBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {pendingDelete && describeRebinds(pendingDelete.plan).length > 0 && (
+            <ul className="text-caption text-muted-foreground">
+              {describeRebinds(pendingDelete.plan).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <AlertDialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPendingDelete(null)}>
+              {t("optionsPage.providers.cancel")}
+            </Button>
+            <Button type="button" variant="destructive" onClick={confirmDelete}>
+              {t("optionsPage.providers.delete")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
@@ -461,14 +586,40 @@ function ProviderSetting({
 
 export function ProviderRow({
   provider,
+  canDelete,
   onChange,
+  onDelete,
 }: {
   provider: LLMProviderConfig
+  canDelete: boolean
   onChange: (provider: LLMProviderConfig) => void
+  onDelete: () => void
 }) {
   const modelValue = provider.model.isCustomModel
     ? (provider.model.customModel ?? "")
     : provider.model.model
+  // The name is edited as a draft and written only when it is non-empty: an
+  // empty name fails the config schema, and letting that reach the writer would
+  // roll the whole write back and make the text vanish instead of saying why.
+  // While there is no draft the input shows the stored name, so a write that
+  // lands (or one that rolls back) is what the reader sees.
+  const [nameDraft, setNameDraft] = React.useState<string | null>(null)
+  const [isNameEmpty, setIsNameEmpty] = React.useState(false)
+  const nameValue = nameDraft ?? provider.name
+
+  const commitName = () => {
+    const name = nameValue.trim()
+    if (name === "") {
+      setIsNameEmpty(true)
+      return
+    }
+    setIsNameEmpty(false)
+    setNameDraft(null)
+    if (name !== provider.name) {
+      onChange({ ...provider, name })
+    }
+  }
+
   const [models, setModels] = React.useState<string[] | null>(null)
   const [modelsError, setModelsError] = React.useState("")
   const [isLoadingModels, setIsLoadingModels] = React.useState(false)
@@ -559,8 +710,36 @@ export function ProviderRow({
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
-      <div className="flex items-center justify-between">
-        <span className="text-body font-medium">{provider.name}</span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <input
+            className="w-56 rounded-lg border bg-background px-2 py-1 text-body font-medium"
+            aria-label={t("optionsPage.providers.name")}
+            aria-invalid={isNameEmpty}
+            value={nameValue}
+            onChange={(event) => {
+              setNameDraft(event.target.value)
+              setIsNameEmpty(false)
+            }}
+            onBlur={commitName}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault()
+                commitName()
+                event.currentTarget.blur()
+              } else if (event.key === "Escape") {
+                setNameDraft(null)
+                setIsNameEmpty(false)
+                event.currentTarget.blur()
+              }
+            }}
+          />
+          {isNameEmpty && (
+            <p className="text-caption text-destructive">
+              {t("optionsPage.providers.renameEmpty")}
+            </p>
+          )}
+        </div>
         <Toggle
           checked={provider.enabled}
           onChange={(enabled) => onChange({ ...provider, enabled })}
@@ -643,28 +822,42 @@ export function ProviderRow({
           )}
         </div>
       </Row>
-      <div className="flex flex-col items-end gap-1">
+      <div className="flex items-end justify-between gap-2">
         <button
           type="button"
-          className="rounded-lg border px-2 py-1 text-caption disabled:opacity-50"
-          disabled={test.status === "testing"}
-          onClick={() => void testProvider()}
+          className="rounded-lg border px-2 py-1 text-caption text-destructive disabled:opacity-50"
+          disabled={!canDelete}
+          title={canDelete ? undefined : t("optionsPage.providers.keepOne")}
+          aria-label={t("optionsPage.providers.deleteNamed", [provider.name])}
+          onClick={onDelete}
         >
-          {test.status === "testing"
-            ? t("optionsPage.providers.testing")
-            : t("optionsPage.providers.test")}
+          {t("optionsPage.providers.delete")}
         </button>
-        {test.status === "ok" && (
-          <span className="text-caption text-emerald-600">{t("optionsPage.providers.testOk")}</span>
-        )}
-        {test.status === "error" && (
-          <p
-            className="max-w-72 text-caption break-words whitespace-pre-wrap text-destructive"
-            title={test.message}
+        <div className="flex flex-col items-end gap-1">
+          <button
+            type="button"
+            className="rounded-lg border px-2 py-1 text-caption disabled:opacity-50"
+            disabled={test.status === "testing"}
+            onClick={() => void testProvider()}
           >
-            {test.message}
-          </p>
-        )}
+            {test.status === "testing"
+              ? t("optionsPage.providers.testing")
+              : t("optionsPage.providers.test")}
+          </button>
+          {test.status === "ok" && (
+            <span className="text-caption text-emerald-600">
+              {t("optionsPage.providers.testOk")}
+            </span>
+          )}
+          {test.status === "error" && (
+            <p
+              className="max-w-72 text-caption break-words whitespace-pre-wrap text-destructive"
+              title={test.message}
+            >
+              {test.message}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )

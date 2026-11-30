@@ -125,6 +125,18 @@ optionsPage:
     testOk: Connected
     testEmpty: The model answered with nothing.
     testNoModel: Fill in a model first.
+    name: Name
+    renameEmpty: The name cannot be empty.
+    delete: Delete
+    deleteNamed: "Delete $1"
+    deleteTitle: "Delete $1?"
+    deleteBody: Features using it move to another provider in the same save.
+    cancel: Cancel
+    keepOne: At least one provider must remain.
+    cannotDeleteMissing: "Deleting it would leave $1 with no usable provider."
+    deleted: "Deleted $1"
+    rebound: "$1 now runs on $2."
+    languageDetection: Language detection
     disabledName: "$1 (off)"
     selectedDisabled: "$1 is switched off, so the features using it cannot translate."
     missing: The provider this setting names no longer exists.
@@ -2117,6 +2129,7 @@ translationHub:
 popupSetup:
   title: Read Frog Lite
   settings: Settings
+  noProvider: No provider is configured yet.
   stepEndpoint: Your provider's endpoint
   stepKey: Its API key
   stepModel: The model to ask

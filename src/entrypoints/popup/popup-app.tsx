@@ -28,7 +28,18 @@ export function PopupApp() {
 
   const provider = config.providersConfig[0]
   if (!provider) {
-    return <div className="p-4 text-body">{t("popupSetup.noProvider")}</div>
+    return (
+      <div className="flex w-80 flex-col gap-3 p-4">
+        <p className="text-body">{t("popupSetup.noProvider")}</p>
+        <button
+          type="button"
+          className="rounded-lg bg-primary px-3 py-2 text-body font-medium text-primary-foreground"
+          onClick={() => void sendMessage("openOptionsPage", {})}
+        >
+          {t("popupSetup.openSettings")}
+        </button>
+      </div>
+    )
   }
 
   const replaceProvider = (next: LLMProviderConfig) =>

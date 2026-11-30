@@ -28,7 +28,9 @@ const GATEWAY: LLMProviderConfig = {
 }
 
 function renderRow(provider: LLMProviderConfig) {
-  return render(<ProviderRow provider={provider} onChange={() => {}} />)
+  return render(
+    <ProviderRow provider={provider} canDelete onDelete={() => {}} onChange={() => {}} />,
+  )
 }
 
 function testButton() {
@@ -90,6 +92,8 @@ describe("ProviderRow", () => {
     rerender(
       <ProviderRow
         provider={{ ...GATEWAY, baseURL: "http://127.0.0.1:9999/v1" }}
+        canDelete
+        onDelete={() => {}}
         onChange={() => {}}
       />,
     )
@@ -111,6 +115,8 @@ describe("ProviderRow", () => {
     rerender(
       <ProviderRow
         provider={{ ...GATEWAY, baseURL: "http://127.0.0.1:9999/v1" }}
+        canDelete
+        onDelete={() => {}}
         onChange={() => {}}
       />,
     )
@@ -129,7 +135,14 @@ describe("ProviderRow", () => {
       await screen.findByRole("option", { name: "auto/deepseek-v4.1-flash" }),
     ).toBeInTheDocument()
 
-    rerender(<ProviderRow provider={{ ...GATEWAY, apiKey: "sk-test" }} onChange={() => {}} />)
+    rerender(
+      <ProviderRow
+        provider={{ ...GATEWAY, apiKey: "sk-test" }}
+        canDelete
+        onDelete={() => {}}
+        onChange={() => {}}
+      />,
+    )
 
     expect(screen.getByRole("option", { name: "auto/deepseek-v4.1-flash" })).toBeInTheDocument()
   })
@@ -147,6 +160,8 @@ describe("ProviderRow", () => {
     rerender(
       <ProviderRow
         provider={{ ...GATEWAY, baseURL: "http://127.0.0.1:9999/v1" }}
+        canDelete
+        onDelete={() => {}}
         onChange={() => {}}
       />,
     )

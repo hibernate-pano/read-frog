@@ -4,6 +4,7 @@ import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
 import { browser } from "#imports"
 import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-notice"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 
@@ -31,11 +32,18 @@ export function PopupApp() {
   }
 
   const replaceProvider = (next: LLMProviderConfig) =>
-    writeConfig((current) => ({
+    void writeConfig((current) => ({
       providersConfig: current.providersConfig.map((existing) =>
         existing.id === next.id ? next : existing,
       ),
-    }))
+    })).catch(() => {
+      // The write was rolled back; say so rather than letting the field snap back.
+      toastManager.add({
+        type: "error",
+        title: t("optionsPage.saveFailed"),
+        description: t("optionsPage.saveFailedHint"),
+      })
+    })
 
   const configured = !!provider.baseURL && !!provider.model
 

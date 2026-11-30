@@ -99,6 +99,14 @@ configRecovery:
 optionsPage:
   title: 陪读蛙 Lite
   subtitle: 所有内容只存在这台浏览器里，只发给你自己配置的服务商。
+  interface:
+    title: 界面
+    language: 界面语言
+    auto: 跟随浏览器
+    en: English
+    zhCN: 简体中文
+  saveFailed: 保存失败，已恢复为上次保存的值。
+  saveFailedHint: 请检查浏览器存储是否可用（例如磁盘已满或扩展上下文已失效）。
   providers:
     title: 服务商
     hint: 每个服务的接口地址、Key 与模型。只有启用的服务商才会出现在下面的功能里。
@@ -117,8 +125,12 @@ optionsPage:
     testOk: 连接正常
     testEmpty: 模型没有返回任何内容。
     testNoModel: 请先填写模型。
+    disabledName: "$1（已停用）"
+    selectedDisabled: "$1 已停用，使用它的功能无法翻译。"
+    missing: 此设置指向的服务商已不存在。
   translation:
     title: 翻译
+    enabled: 启用整页翻译
     sourceLanguage: 原文语言
     targetLanguage: 译文语言
     autoDetect: 自动检测
@@ -134,6 +146,10 @@ optionsPage:
     provider: 服务商
   otherFeatures:
     title: 其他功能
+    selectionTranslate: 翻译选中的文字
+    selectionOffHint: 划词翻译已关闭，选词后不会出现翻译按钮。
+    selectionProvider: 划词翻译服务商
+    inputProvider: 输入框翻译服务商
     selection: 划词翻译
     inputTranslation: 输入框翻译
   glossary:
@@ -1823,6 +1839,7 @@ thinking:
 shortcutKeySelector:
   placeholder: 请输入快捷键
 subtitles:
+  providerNotPromptable: 字幕服务商不支持生成文本，请换一个。
   sidebar:
     close: 关闭学习面板
     needsSubtitles: 当前视频没有字幕，推荐先使用 AI 生成字幕。

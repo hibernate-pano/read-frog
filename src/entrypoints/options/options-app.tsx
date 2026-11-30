@@ -5,6 +5,7 @@ import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
 import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
 import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-notice"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
@@ -25,9 +26,18 @@ export function OptionsApp() {
   const config = useAtomValue(configAtom)
   const [, writeConfig] = useAtom(writeConfigAtom)
 
+  // A write that fails has already been rolled back in `writeConfigAtom`, so the
+  // control snaps back to the stored value. Say that out loud: otherwise the
+  // change the reader just made simply disappears.
   const update = React.useCallback(
     (patch: (current: Config) => Partial<Config>) => {
-      void writeConfig((current) => patch(current))
+      void writeConfig((current) => patch(current)).catch(() => {
+        toastManager.add({
+          type: "error",
+          title: t("optionsPage.saveFailed"),
+          description: t("optionsPage.saveFailedHint"),
+        })
+      })
     },
     [writeConfig],
   )
@@ -54,6 +64,22 @@ export function OptionsApp() {
         <h1 className="text-title">{t("optionsPage.title")}</h1>
         <p className="text-body text-muted-foreground">{t("optionsPage.subtitle")}</p>
       </header>
+
+      <Section title={t("optionsPage.interface.title")}>
+        <Row label={t("optionsPage.interface.language")}>
+          <Select
+            value={config.uiLanguage}
+            options={[
+              { value: "auto", label: t("optionsPage.interface.auto") },
+              { value: "en", label: t("optionsPage.interface.en") },
+              { value: "zh-CN", label: t("optionsPage.interface.zhCN") },
+            ]}
+            onChange={(uiLanguage) =>
+              update(() => ({ uiLanguage: uiLanguage as Config["uiLanguage"] }))
+            }
+          />
+        </Row>
+      </Section>
 
       <Section title={t("optionsPage.providers.title")} hint={t("optionsPage.providers.hint")}>
         {config.providersConfig.map((provider, index) => (
@@ -87,6 +113,16 @@ export function OptionsApp() {
       </Section>
 
       <Section title={t("optionsPage.translation.title")}>
+        <Row label={t("optionsPage.translation.enabled")}>
+          <Toggle
+            checked={config.pageTranslation.enabled}
+            onChange={(enabled) =>
+              update((current) => ({
+                pageTranslation: { ...current.pageTranslation, enabled },
+              }))
+            }
+          />
+        </Row>
         <Row label={t("optionsPage.translation.sourceLanguage")}>
           <LanguageSelect
             value={config.language.sourceCode}
@@ -131,15 +167,14 @@ export function OptionsApp() {
             }
           />
         </Row>
-        <Row label={t("optionsPage.translation.provider")}>
-          <ProviderSelect
-            providers={config.providersConfig}
-            value={config.pageTranslation.providerId}
-            onChange={(providerId) =>
-              update(() => ({ pageTranslation: { ...config.pageTranslation, providerId } }))
-            }
-          />
-        </Row>
+        <ProviderSetting
+          label={t("optionsPage.translation.provider")}
+          providers={config.providersConfig}
+          value={config.pageTranslation.providerId}
+          onChange={(providerId) =>
+            update((current) => ({ pageTranslation: { ...current.pageTranslation, providerId } }))
+          }
+        />
       </Section>
 
       <Section title={t("optionsPage.subtitles.title")}>
@@ -172,42 +207,90 @@ export function OptionsApp() {
             }
           />
         </Row>
-        <Row label={t("optionsPage.subtitles.provider")}>
-          <ProviderSelect
-            providers={config.providersConfig}
-            value={config.videoSubtitles.providerId}
-            onChange={(providerId) =>
-              update(() => ({ videoSubtitles: { ...config.videoSubtitles, providerId } }))
-            }
-          />
-        </Row>
+        <ProviderSetting
+          label={t("optionsPage.subtitles.provider")}
+          providers={config.providersConfig}
+          value={config.videoSubtitles.providerId}
+          onChange={(providerId) =>
+            update((current) => ({ videoSubtitles: { ...current.videoSubtitles, providerId } }))
+          }
+        />
       </Section>
 
       <Section title={t("optionsPage.otherFeatures.title")}>
         <Row label={t("optionsPage.otherFeatures.selection")}>
           <Toggle
-            checked={config.selectionToolbar.features.translate.enabled}
+            checked={config.selectionToolbar.enabled}
             onChange={(enabled) =>
-              update(() => ({
+              update((current) => ({
+                selectionToolbar: { ...current.selectionToolbar, enabled },
+              }))
+            }
+          />
+        </Row>
+        {/* The toolbar's switch and its translate action's are separate: a toolbar
+            that is off takes the action with it, so the action's switch is shown
+            disabled rather than pretending it still does something. */}
+        <Row label={t("optionsPage.otherFeatures.selectionTranslate")}>
+          <Toggle
+            checked={config.selectionToolbar.features.translate.enabled}
+            disabled={!config.selectionToolbar.enabled}
+            onChange={(enabled) =>
+              update((current) => ({
                 selectionToolbar: {
-                  ...config.selectionToolbar,
+                  ...current.selectionToolbar,
                   features: {
-                    ...config.selectionToolbar.features,
-                    translate: { ...config.selectionToolbar.features.translate, enabled },
+                    ...current.selectionToolbar.features,
+                    translate: { ...current.selectionToolbar.features.translate, enabled },
                   },
                 },
               }))
             }
           />
         </Row>
+        {!config.selectionToolbar.enabled && (
+          <p className="text-caption text-muted-foreground">
+            {t("optionsPage.otherFeatures.selectionOffHint")}
+          </p>
+        )}
+        {config.selectionToolbar.enabled && config.selectionToolbar.features.translate.enabled && (
+          <ProviderSetting
+            label={t("optionsPage.otherFeatures.selectionProvider")}
+            providers={config.providersConfig}
+            value={config.selectionToolbar.features.translate.providerId}
+            onChange={(providerId) =>
+              update((current) => ({
+                selectionToolbar: {
+                  ...current.selectionToolbar,
+                  features: {
+                    ...current.selectionToolbar.features,
+                    translate: { ...current.selectionToolbar.features.translate, providerId },
+                  },
+                },
+              }))
+            }
+          />
+        )}
         <Row label={t("optionsPage.otherFeatures.inputTranslation")}>
           <Toggle
             checked={config.inputTranslation.enabled}
             onChange={(enabled) =>
-              update(() => ({ inputTranslation: { ...config.inputTranslation, enabled } }))
+              update((current) => ({ inputTranslation: { ...current.inputTranslation, enabled } }))
             }
           />
         </Row>
+        {config.inputTranslation.enabled && (
+          <ProviderSetting
+            label={t("optionsPage.otherFeatures.inputProvider")}
+            providers={config.providersConfig}
+            value={config.inputTranslation.providerId}
+            onChange={(providerId) =>
+              update((current) => ({
+                inputTranslation: { ...current.inputTranslation, providerId },
+              }))
+            }
+          />
+        )}
       </Section>
 
       <GlossarySection />
@@ -244,12 +327,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+function Toggle({
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+}) {
   return (
     <input
       type="checkbox"
-      className="size-4"
+      className="size-4 disabled:opacity-50"
       checked={checked}
+      disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
     />
   )
@@ -313,6 +405,8 @@ function ProviderSelect({
   value: string
   onChange: (providerId: string) => void
 }) {
+  const selected = providers.find((provider) => provider.id === value)
+
   return (
     <select
       className="max-w-56 rounded-lg border bg-background px-2 py-1 text-body"
@@ -321,10 +415,47 @@ function ProviderSelect({
     >
       {providers.map((provider) => (
         <option key={provider.id} value={provider.id} disabled={!provider.enabled}>
-          {provider.name}
+          {provider.enabled
+            ? provider.name
+            : t("optionsPage.providers.disabledName", [provider.name])}
         </option>
       ))}
+      {/* A stored id whose row is gone must not render as a blank picker. */}
+      {!selected && <option value={value}>{t("optionsPage.providers.missing")}</option>}
     </select>
+  )
+}
+
+/**
+ * A provider picker and, when the stored id names a provider that is switched
+ * off, the line that explains why the feature cannot translate. The line sits
+ * OUTSIDE the row's label: inside it, the label's accessible name would grow the
+ * warning text, and the picker would stop answering to its own label.
+ */
+function ProviderSetting({
+  label,
+  providers,
+  value,
+  onChange,
+}: {
+  label: string
+  providers: Config["providersConfig"]
+  value: string
+  onChange: (providerId: string) => void
+}) {
+  const selected = providers.find((provider) => provider.id === value)
+
+  return (
+    <>
+      <Row label={label}>
+        <ProviderSelect providers={providers} value={value} onChange={onChange} />
+      </Row>
+      {selected && !selected.enabled && (
+        <p className="text-caption text-amber-600 dark:text-amber-400">
+          {t("optionsPage.providers.selectedDisabled", [selected.name])}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -610,7 +741,15 @@ export function GlossarySection() {
           <Toggle
             checked={config.glossary.enabled}
             onChange={(enabled) =>
-              void writeConfig((current) => ({ glossary: { ...current.glossary, enabled } }))
+              void writeConfig((current) => ({ glossary: { ...current.glossary, enabled } })).catch(
+                () => {
+                  toastManager.add({
+                    type: "error",
+                    title: t("optionsPage.saveFailed"),
+                    description: t("optionsPage.saveFailedHint"),
+                  })
+                },
+              )
             }
           />
         </Row>

@@ -5,11 +5,13 @@ import { Provider as JotaiProvider } from "jotai"
 import { useHydrateAtoms } from "jotai/utils"
 import * as React from "react"
 import { ThemeProvider } from "@/components/providers/theme-provider"
+import { ToastProvider } from "@/components/ui/base-ui/toast"
 import { configAtom } from "@/utils/atoms/config"
 import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { initI18n } from "@/utils/i18n"
+import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { setupExtensionPageLogging } from "@/utils/logging/setup"
 import { renderPersistentReactRoot } from "@/utils/react-root"
 import { getLocalThemeMode } from "@/utils/theme"
@@ -33,8 +35,10 @@ async function initApp() {
   const root = document.getElementById("root")!
   root.className = "antialiased bg-background text-foreground"
 
-  await initI18n()
+  // Same order as the options page: the interface language comes from config,
+  // and the config read is already needed here, so no extra request is made.
   const [config, themeMode] = await Promise.all([getLocalConfig(), getLocalThemeMode()])
+  await initI18n(config?.uiLanguage ?? "auto")
 
   renderPersistentReactRoot(
     root,
@@ -46,7 +50,11 @@ async function initApp() {
         ]}
       >
         <ThemeProvider>
-          <PopupApp />
+          <ToastProvider>
+            <LocaleBoundary>
+              <PopupApp />
+            </LocaleBoundary>
+          </ToastProvider>
         </ThemeProvider>
       </HydrateAtoms>
     </JotaiProvider>,

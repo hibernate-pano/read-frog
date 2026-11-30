@@ -2,10 +2,7 @@ import type { SegmentationPipeline } from "./segmentation-pipeline"
 import type { Config } from "@/types/config/config"
 import type { BatchQueueConfig } from "@/types/config/translate"
 import type { SubtitleGroupItem } from "@/types/subtitles-group"
-import type {
-  SubtitlesProviderResolution,
-  SubtitlesVideoContext,
-} from "@/utils/subtitles/processor/translator"
+import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
@@ -19,7 +16,6 @@ import {
   TRANSLATE_LOOK_AHEAD_MS,
 } from "@/utils/constants/subtitles"
 import { DEFAULT_BATCH_CONFIG } from "@/utils/constants/translate"
-import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
@@ -30,6 +26,7 @@ import {
   resolveSubtitlesProvider,
 } from "@/utils/subtitles/processor/translator"
 import { adPlayingAtom, subtitlesStore } from "./atoms"
+import { providerUnavailableMessage } from "./provider-unavailable-message"
 
 const log = createLogger("subtitles/translation-coordinator")
 
@@ -59,22 +56,6 @@ function failsEveryGroup(error: unknown): boolean {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
-}
-
-/**
- * What the reader is told when subtitles cannot start at all. A missing key gets
- * the page path's own words — same blocker, same fix, same place to fix it. The
- * other two keep the wording they had.
- */
-function providerUnavailableMessage(
-  status: Exclude<SubtitlesProviderResolution["status"], "ok">,
-): string {
-  if (status === "missingApiKey") {
-    return i18n.t("noAPIKeyConfig.warning")
-  }
-  return status === "none"
-    ? "No subtitle provider is selected"
-    : "The subtitle provider cannot be prompted"
 }
 
 function groupKey(group: readonly SubtitlesFragment[]): string {

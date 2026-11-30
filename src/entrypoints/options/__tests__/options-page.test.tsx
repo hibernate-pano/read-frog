@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+import type { Config } from "@/types/config/config"
+import type { LLMProviderConfig } from "@/types/config/provider"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { createStore, Provider as JotaiProvider } from "jotai"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toastManager, ToastProvider } from "@/components/ui/base-ui/toast"
+import { configAtom } from "@/utils/atoms/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+
+const { memory, storageMock } = vi.hoisted(() => {
+  const store = new Map<string, unknown>()
+  return {
+    memory: store,
+    storageMock: {
+      getItem: vi.fn<(key: string) => Promise<unknown>>(async (key) => store.get(key) ?? null),
+      setItem: vi.fn<(key: string, value: unknown) => Promise<void>>(async (key, value) => {
+        store.set(key, value)
+      }),
+      removeItem: vi.fn<(key: string) => Promise<void>>(async (key) => {
+        store.delete(key)
+      }),
+      getMeta: vi.fn<() => Promise<undefined>>(async () => undefined),
+      setMeta: vi.fn<() => Promise<void>>(async () => {}),
+      watch: vi.fn<() => () => void>(() => () => {}),
+    },
+  }
+})
+
+vi.mock("#imports", () => ({ storage: storageMock }))
+vi.mock("wxt/utils/storage", () => ({ storage: storageMock }))
+vi.mock("@/utils/message", () => ({
+  sendMessage: vi.fn<(...args: unknown[]) => Promise<{ text: string }>>(async () => ({
+    text: "ok",
+  })),
+}))
+vi.mock("@/utils/providers/model-list", () => ({
+  fetchProviderModels: vi.fn<() => Promise<string[]>>(async () => []),
+}))
+vi.mock("@/components/recovery/config-recovery-notice", () => ({
+  ConfigRecoveryNotice: () => null,
+}))
+
+const repository = vi.hoisted(() => ({
+  listGlossaries: vi.fn<() => Promise<unknown[]>>(async () => []),
+  createGlossary: vi.fn<() => Promise<{ ok: boolean; id?: string }>>(async () => ({
+    ok: true,
+    id: "glossary-1",
+  })),
+  listGlossaryTerms: vi.fn<() => Promise<unknown[]>>(async () => []),
+  saveGlossaryTerm: vi.fn<() => Promise<unknown>>(async () => ({ ok: true, id: "term-1" })),
+  deleteGlossaryTerm: vi.fn<() => Promise<void>>(async () => {}),
+  bumpGlossaryRevision: vi.fn<() => Promise<number>>(async () => 1),
+}))
+
+vi.mock("@/utils/glossary/repository", () => repository)
+
+// Imported after the mocks so the whole page renders without the provider layer,
+// the recovery notice or the message bus.
+import { OptionsApp } from "../options-app"
+
+const configKey = `local:${CONFIG_STORAGE_KEY}`
+
+const DEEPSEEK: LLMProviderConfig = {
+  id: "deepseek",
+  name: "DeepSeek",
+  enabled: true,
+  provider: "openai-compatible",
+  baseURL: "https://api.deepseek.com/v1",
+  model: { model: "use-custom-model", isCustomModel: true, customModel: "deepseek-chat" },
+}
+
+function configWith(overrides: Partial<Config> = {}): Config {
+  return { ...structuredClone(DEFAULT_CONFIG), ...overrides }
+}
+
+function withSecondProvider(): Config {
+  const config = configWith()
+  return { ...config, providersConfig: [...config.providersConfig, DEEPSEEK] }
+}
+
+function renderOptions(stored: Config) {
+  memory.set(configKey, stored)
+  const store = createStore()
+  store.set(configAtom, stored)
+  render(
+    <JotaiProvider store={store}>
+      <ToastProvider>
+        <OptionsApp />
+      </ToastProvider>
+    </JotaiProvider>,
+  )
+  return store
+}
+
+function storedConfig(): Config {
+  return memory.get(configKey) as Config
+}
+
+beforeEach(() => {
+  memory.clear()
+  vi.clearAllMocks()
+})
+
+afterEach(cleanup)
+
+describe("page translation switch", () => {
+  it("turns page translation off in config and storage", async () => {
+    const store = renderOptions(configWith())
+    const toggle = screen.getByRole("checkbox", { name: "optionsPage.translation.enabled" })
+    await waitFor(() => expect(toggle).toBeChecked())
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(store.get(configAtom).pageTranslation.enabled).toBe(false))
+    expect(storedConfig().pageTranslation.enabled).toBe(false)
+  })
+})
+
+describe("selection translation switches", () => {
+  it("disables the translate action while the toolbar is off, and says why", () => {
+    renderOptions(
+      configWith({
+        selectionToolbar: { ...DEFAULT_CONFIG.selectionToolbar, enabled: false },
+      }),
+    )
+
+    expect(
+      screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.selection" }),
+    ).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.selectionTranslate" }),
+    ).toBeDisabled()
+    expect(screen.getByText("optionsPage.otherFeatures.selectionOffHint")).toBeInTheDocument()
+    // With the toolbar off its translate action cannot run, so its provider picker goes too.
+    expect(
+      screen.queryByRole("combobox", { name: "optionsPage.otherFeatures.selectionProvider" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("writes the toolbar's own switch, not its action's", async () => {
+    const store = renderOptions(configWith())
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "optionsPage.otherFeatures.selection" }))
+
+    await waitFor(() => expect(store.get(configAtom).selectionToolbar.enabled).toBe(false))
+    expect(store.get(configAtom).selectionToolbar.features.translate.enabled).toBe(true)
+  })
+})
+
+describe("provider pickers", () => {
+  it("lets selection and input translation choose their own provider", async () => {
+    const store = renderOptions(withSecondProvider())
+
+    const selection = screen.getByRole("combobox", {
+      name: "optionsPage.otherFeatures.selectionProvider",
+    })
+    fireEvent.change(selection, { target: { value: "deepseek" } })
+    await waitFor(() =>
+      expect(store.get(configAtom).selectionToolbar.features.translate.providerId).toBe("deepseek"),
+    )
+
+    const input = screen.getByRole("combobox", { name: "optionsPage.otherFeatures.inputProvider" })
+    fireEvent.change(input, { target: { value: "deepseek" } })
+    await waitFor(() => expect(store.get(configAtom).inputTranslation.providerId).toBe("deepseek"))
+  })
+
+  it("names a switched-off provider instead of leaving the picker blank", () => {
+    renderOptions(
+      configWith({
+        pageTranslation: {
+          ...DEFAULT_CONFIG.pageTranslation,
+          providerId: "anthropic-default",
+        },
+      }),
+    )
+
+    expect(screen.getByRole("combobox", { name: "optionsPage.translation.provider" })).toHaveValue(
+      "anthropic-default",
+    )
+    expect(screen.getByText("optionsPage.providers.selectedDisabled")).toBeInTheDocument()
+    expect(
+      screen.getAllByRole("option", { name: "optionsPage.providers.disabledName" }).length,
+    ).toBeGreaterThan(0)
+  })
+})
+
+describe("interface language", () => {
+  it("writes the chosen UI language to config and storage", async () => {
+    const store = renderOptions(configWith())
+    const select = screen.getByRole("combobox", { name: "optionsPage.interface.language" })
+    expect(select).toHaveValue("auto")
+
+    fireEvent.change(select, { target: { value: "zh-CN" } })
+
+    await waitFor(() => expect(store.get(configAtom).uiLanguage).toBe("zh-CN"))
+    expect(storedConfig().uiLanguage).toBe("zh-CN")
+  })
+})
+
+describe("save failures", () => {
+  it("reports the failure and the rollback instead of snapping back silently", async () => {
+    const addToast = vi.spyOn(toastManager, "add")
+    const store = renderOptions(configWith())
+    const toggle = screen.getByRole("checkbox", { name: "optionsPage.translation.enabled" })
+    await waitFor(() => expect(toggle).toBeChecked())
+
+    storageMock.setItem.mockRejectedValueOnce(new Error("quota exceeded"))
+    fireEvent.click(toggle)
+
+    await waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "optionsPage.saveFailed",
+          description: "optionsPage.saveFailedHint",
+        }),
+      ),
+    )
+    // The optimistic value was rolled back to what storage holds.
+    await waitFor(() => expect(store.get(configAtom).pageTranslation.enabled).toBe(true))
+  })
+})

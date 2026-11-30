@@ -11,6 +11,7 @@ import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { initI18n } from "@/utils/i18n"
+import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { setupExtensionPageLogging } from "@/utils/logging/setup"
 import { renderPersistentReactRoot } from "@/utils/react-root"
 import { getLocalThemeMode } from "@/utils/theme"
@@ -35,8 +36,11 @@ async function initApp() {
   const root = document.getElementById("root")!
   root.className = "antialiased bg-background text-foreground"
 
-  await initI18n()
+  // The interface language is a config value, so the config has to be read
+  // first: initialising before it would always start in the browser's language
+  // and then switch, flashing the wrong one.
   const [config, themeMode] = await Promise.all([getLocalConfig(), getLocalThemeMode()])
+  await initI18n(config?.uiLanguage ?? "auto")
 
   renderPersistentReactRoot(
     root,
@@ -49,7 +53,9 @@ async function initApp() {
       >
         <ThemeProvider>
           <ToastProvider>
-            <OptionsApp />
+            <LocaleBoundary>
+              <OptionsApp />
+            </LocaleBoundary>
           </ToastProvider>
         </ThemeProvider>
       </HydrateAtoms>

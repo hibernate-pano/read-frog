@@ -151,25 +151,6 @@ describe("provider refs", () => {
     expect(resolvePageTranslationProvider(config).id).toBe(configuredId)
   })
 
-  it("resolves the same provider whether useOnlyMyKey is on or off", () => {
-    const chosen = DEFAULT_CONFIG.providersConfig[1]!.id
-
-    for (const enabled of [true, false]) {
-      const config = {
-        ...DEFAULT_CONFIG,
-        useOnlyMyKey: { enabled },
-        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
-          ...provider,
-          enabled: true,
-        })),
-        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: chosen },
-      }
-
-      expect(getPageTranslationProviderId(config)).toBe(chosen)
-      expect(resolvePageTranslationProvider(config).id).toBe(chosen)
-    }
-  })
-
   it("pins the promptable overloads at the type level", () => {
     expectTypeOf(canProviderRefGenerateText).parameter(0).toEqualTypeOf<{
       kind: "local"

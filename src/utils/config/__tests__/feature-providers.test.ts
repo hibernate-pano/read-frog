@@ -83,23 +83,6 @@ describe("feature providers", () => {
   })
 
   describe("resolveProviderConfig", () => {
-    it("uses the feature's stored id, whatever useOnlyMyKey says", () => {
-      const config = {
-        ...DEFAULT_CONFIG,
-        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) => ({
-          ...provider,
-          enabled: true,
-        })),
-        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: ANTHROPIC },
-      }
-
-      for (const enabled of [true, false]) {
-        expect(
-          resolveProviderConfig({ ...config, useOnlyMyKey: { enabled } }, "pageTranslation").id,
-        ).toBe(ANTHROPIC)
-      }
-    })
-
     it("returns null for a dangling id rather than another provider", () => {
       const config = {
         ...DEFAULT_CONFIG,
@@ -141,7 +124,6 @@ describe("feature providers", () => {
     it("returns fallback assignments for every affected feature when candidates exist", () => {
       const config = {
         ...DEFAULT_CONFIG,
-        useOnlyMyKey: { enabled: false },
         pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "deleted-provider" },
         videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, providerId: "deleted-provider" },
         selectionToolbar: {
@@ -169,7 +151,6 @@ describe("feature providers", () => {
     it("leaves the features alone when the deleted provider is not the one they run on", () => {
       const config = {
         ...DEFAULT_CONFIG,
-        useOnlyMyKey: { enabled: false },
         pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: OPENAI },
       }
 
@@ -183,7 +164,6 @@ describe("feature providers", () => {
     it("assigns nothing when no remaining provider can run the feature", () => {
       const config = {
         ...DEFAULT_CONFIG,
-        useOnlyMyKey: { enabled: false },
         pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "deleted-provider" },
       }
 
@@ -193,7 +173,6 @@ describe("feature providers", () => {
     it("skips disabled providers", () => {
       const config = {
         ...DEFAULT_CONFIG,
-        useOnlyMyKey: { enabled: false },
         pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "deleted-provider" },
       }
 

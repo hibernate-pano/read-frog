@@ -310,7 +310,6 @@ describe("initializeConfig", () => {
     // The parsed config is what is stored, so the defaults the schema fills in
     // are on disk too — not only in memory.
     expect(stored.siteRules).toEqual({ userRules: [], disabledBuiltInRules: [] })
-    expect(stored.useOnlyMyKey).toEqual({ enabled: true })
   })
 
   it("only updates meta when config is unchanged but lastModifiedAt is missing", async () => {

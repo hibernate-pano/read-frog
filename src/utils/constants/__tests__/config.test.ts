@@ -46,10 +46,6 @@ describe("DEFAULT_CONFIG", () => {
       DEFAULT_CONFIG.providersConfig.filter((provider) => provider.enabled).map((p) => p.provider),
     ).toEqual(["openai-compatible"])
   })
-
-  it("switches 只用我的 Key on, because there is no other provider to offer", () => {
-    expect(DEFAULT_CONFIG.useOnlyMyKey).toEqual({ enabled: true })
-  })
 })
 
 describe("buildFreshDefaultConfig", () => {

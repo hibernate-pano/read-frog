@@ -203,10 +203,6 @@ describe("v131-to-v132 migration", () => {
     })
   })
 
-  it("adds the 只用我的 Key switch, on", () => {
-    expect(migrate(buildStoredV131Config()).useOnlyMyKey).toEqual({ enabled: true })
-  })
-
   // (d) Running it twice changes nothing the second time.
   it("is idempotent", () => {
     const once = migrate(buildStoredV131Config())

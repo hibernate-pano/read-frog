@@ -222,7 +222,6 @@ export const DEFAULT_CONFIG: Config = {
     promptId: null,
   },
   glossary: { ...DEFAULT_GLOSSARY_CONFIG },
-  useOnlyMyKey: { enabled: true },
 }
 
 /**

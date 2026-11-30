@@ -32,7 +32,6 @@
  *   exists is reset to a provider this build has: page translation, video
  *   subtitles, input translation, language detection, the selection toolbar's
  *   translate feature, and the translation hub's selected provider ids.
- * - `useOnlyMyKey` is added, switched on.
  *
  * Idempotent: a config already in v132 shape is returned by identity.
  *
@@ -388,11 +387,6 @@ export function migrate(oldConfig: any): any {
     migrateSelectionToolbar(oldConfig.selectionToolbar, validIds, fallbackId),
   )
   assign("translationHub", migrateTranslationHub(oldConfig.translationHub, validIds, fallbackId))
-
-  if (!isPlainObject(next.useOnlyMyKey)) {
-    next.useOnlyMyKey = { enabled: true }
-    changed = true
-  }
 
   return changed ? next : oldConfig
 }

@@ -91,19 +91,6 @@ const siteControlSchema = z.object({
   whitelistPatterns: z.array(z.string()),
 })
 
-/**
- * "只用我的 Key" — the master switch.
- *
- * With it on, the four translation features (page, selection, subtitles, input)
- * all run on the user's own provider and the UI offers no other choice. It is
- * on by default: this build has no other provider to offer.
- */
-const useOnlyMyKeySchema = z
-  .object({
-    enabled: z.boolean(),
-  })
-  .default({ enabled: true })
-
 // Interface language for the extension UI, independent of the browser language.
 // "auto" follows the browser UI language; explicit values are the supported locales.
 // MUST stay in sync with SUPPORTED_UI_LOCALES in `@/utils/i18n/resources` and `src/locales/`.
@@ -135,7 +122,6 @@ export const configSections = {
   uiLanguage: uiLanguageSchema,
   translationHub: translationHubSchema,
   glossary: glossaryConfigSchema,
-  useOnlyMyKey: useOnlyMyKeySchema,
 } as const
 
 export type ConfigSectionKey = keyof typeof configSections

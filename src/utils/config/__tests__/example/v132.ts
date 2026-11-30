@@ -230,9 +230,6 @@ export const testSeries: TestSeriesObject = {
       glossary: {
         enabled: true,
       },
-      useOnlyMyKey: {
-        enabled: true,
-      },
     },
   },
   "config-with-llm-detection-enabled": {
@@ -414,9 +411,6 @@ export const testSeries: TestSeriesObject = {
       },
       uiLanguage: "auto",
       glossary: {
-        enabled: true,
-      },
-      useOnlyMyKey: {
         enabled: true,
       },
     },
@@ -620,9 +614,6 @@ export const testSeries: TestSeriesObject = {
       glossary: {
         enabled: true,
       },
-      useOnlyMyKey: {
-        enabled: true,
-      },
     },
   },
   "default-dictionary-wording": {
@@ -803,9 +794,6 @@ export const testSeries: TestSeriesObject = {
       },
       uiLanguage: "auto",
       glossary: {
-        enabled: true,
-      },
-      useOnlyMyKey: {
         enabled: true,
       },
     },
@@ -989,9 +977,6 @@ export const testSeries: TestSeriesObject = {
       },
       uiLanguage: "auto",
       glossary: {
-        enabled: true,
-      },
-      useOnlyMyKey: {
         enabled: true,
       },
     },

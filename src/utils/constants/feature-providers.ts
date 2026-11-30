@@ -57,11 +57,9 @@ export const FEATURE_PROVIDER_DEFS = {
 /**
  * The provider a feature runs on is the id stored on that feature — always.
  *
- * `useOnlyMyKey` is kept as a stored field for migration compatibility, but it
- * no longer takes part in resolution: swapping in "the first enabled provider"
- * when the configured one is missing is exactly the silent fallback ADR-005
- * forbids. A missing provider is reported where the feature runs, not papered
- * over with a different one.
+ * Swapping in "the first enabled provider" when the configured one is missing
+ * is exactly the silent fallback ADR-005 forbids. A missing provider is
+ * reported where the feature runs, not papered over with a different one.
  */
 export function getFeatureProviderId(config: Config, featureKey: FeatureKey): string {
   return FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)

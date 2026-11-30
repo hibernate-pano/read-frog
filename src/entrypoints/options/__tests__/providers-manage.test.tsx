@@ -61,6 +61,10 @@ const repository = vi.hoisted(() => ({
   saveGlossaryTerm: vi.fn<() => Promise<unknown>>(async () => ({ ok: true, id: "term-1" })),
   deleteGlossaryTerm: vi.fn<() => Promise<void>>(async () => {}),
   bumpGlossaryRevision: vi.fn<() => Promise<number>>(async () => 1),
+  countGlossaryTerms: vi.fn<() => Promise<number>>(async () => 0),
+  setGlossaryEnabled: vi.fn<(id: string, enabled: boolean) => Promise<void>>(async () => {}),
+  updateGlossaryMeta: vi.fn<(id: string, meta: { name?: string }) => Promise<void>>(async () => {}),
+  deleteGlossary: vi.fn<(id: string) => Promise<void>>(async () => {}),
 }))
 
 vi.mock("@/utils/glossary/repository", () => repository)

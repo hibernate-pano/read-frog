@@ -22,8 +22,8 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { resolveLanguageDetectionConfigForModeChange } from "@/utils/config/helpers"
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
-import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
+import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { fetchProviderModels } from "@/utils/providers/model-list"
@@ -53,6 +53,10 @@ const SUBTITLES_PLATFORMS = [
 export function OptionsApp() {
   const config = useAtomValue(configAtom)
   const [, writeConfig] = useAtom(writeConfigAtom)
+  const siteControlPatterns =
+    config.siteControl.mode === "blacklist"
+      ? config.siteControl.blacklistPatterns
+      : config.siteControl.whitelistPatterns
 
   // A write that fails has already been rolled back in `writeConfigAtom`, so the
   // control snaps back to the stored value. Say that out loud: otherwise the
@@ -276,7 +280,11 @@ export function OptionsApp() {
                 mode as LanguageDetectionMode,
                 config.providersConfig,
               )
-              if (patch) update(() => ({ languageDetection: patch }))
+              if (patch) {
+                update((current) => ({
+                  languageDetection: { ...current.languageDetection, ...patch },
+                }))
+              }
             }}
           />
         </Row>
@@ -536,16 +544,13 @@ export function OptionsApp() {
             the opposite of a whitelist entry, and showing both invites reading
             the wrong one as active. */}
         <PatternListEditor
+          key={`${config.siteControl.mode}:${siteControlPatterns.join("\n")}`}
           label={t(
             config.siteControl.mode === "blacklist"
               ? "optionsPage.siteControl.blacklistPatterns"
               : "optionsPage.siteControl.whitelistPatterns",
           )}
-          patterns={
-            config.siteControl.mode === "blacklist"
-              ? config.siteControl.blacklistPatterns
-              : config.siteControl.whitelistPatterns
-          }
+          patterns={siteControlPatterns}
           onChange={(patterns) =>
             update((current) => ({
               siteControl:
@@ -635,12 +640,11 @@ function PatternListEditor({
   onChange: (patterns: string[]) => void
 }) {
   // Edited as a draft and written when the field loses focus: a half-typed line
-  // ("exa") would otherwise be saved as a pattern that matches nothing.
+  // ("exa") would otherwise be saved as a pattern that matches nothing. The
+  // caller keys this component on the stored list, so a write that lands from
+  // somewhere else remounts it with the new value instead of an effect syncing
+  // the draft.
   const [draft, setDraft] = React.useState(patterns.join("\n"))
-
-  React.useEffect(() => {
-    setDraft(patterns.join("\n"))
-  }, [patterns])
 
   const commit = () => {
     const next = draft
@@ -1074,18 +1078,76 @@ export function ProviderRow({
   )
 }
 
+interface GlossarySummary {
+  id: string
+  name: string
+  enabled: boolean
+}
+
+/** A glossary's name, edited as a draft and written when the field is done. */
+function GlossaryNameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  // Keyed on the stored name by the caller: a rename that lands remounts the
+  // field instead of an effect syncing the draft.
+  const [draft, setDraft] = React.useState(name)
+
+  return (
+    <input
+      className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1 text-body"
+      aria-label={t("optionsPage.glossary.namePlaceholder")}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        const next = draft.trim()
+        // The repository ignores an empty name; snapping back shows that.
+        if (next === "" || next === name) {
+          setDraft(name)
+          return
+        }
+        onRename(next)
+      }}
+    />
+  )
+}
+
 /**
  * The glossary: the one place a reader can tell the translator what a term
  * means in their field. Terms live in the extension database — never uploaded —
  * and apply to page, selection and subtitle prompts alike.
+ *
+ * Several glossaries can be kept, each with its own switch, so the terms for
+ * one subject can stay out of everything else. The list shows the terms of the
+ * one being edited; every row can be renamed, switched and deleted.
  */
 export function GlossarySection() {
   const config = useAtomValue(configAtom)
   const [, writeConfig] = useAtom(writeConfigAtom)
-  const [glossaryId, setGlossaryId] = React.useState<string | null>(null)
+  const [glossaries, setGlossaries] = React.useState<GlossarySummary[]>([])
+  const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [terms, setTerms] = React.useState<{ id: string; source: string; target: string }[]>([])
+  const [storedTermCount, setStoredTermCount] = React.useState(0)
   const [source, setSource] = React.useState("")
   const [target, setTarget] = React.useState("")
+  const [newName, setNewName] = React.useState("")
+  // Only the first load creates a glossary: doing it again after the last one
+  // was deleted would bring it back under the reader's hands.
+  const createdDefault = React.useRef(false)
+
+  const load = React.useCallback(async () => {
+    const { countGlossaryTerms, createGlossary, listGlossaries } =
+      await import("@/utils/glossary/repository")
+    let rows = await listGlossaries()
+    if (rows.length === 0 && !createdDefault.current) {
+      createdDefault.current = true
+      // A reader who never made one still has somewhere to type a term.
+      const created = await createGlossary(t("optionsPage.glossary.defaultName"))
+      if (created.ok) rows = await listGlossaries()
+    }
+    setGlossaries(rows.map(({ id, name, enabled }) => ({ id, name, enabled })))
+    setStoredTermCount(await countGlossaryTerms())
+    setSelectedId((current) =>
+      current !== null && rows.some((row) => row.id === current) ? current : (rows[0]?.id ?? null),
+    )
+  }, [])
 
   const refresh = React.useCallback(async (id: string) => {
     const { listGlossaryTerms } = await import("@/utils/glossary/repository")
@@ -1094,29 +1156,20 @@ export function GlossarySection() {
   }, [])
 
   React.useEffect(() => {
-    void (async () => {
-      const { createGlossary, listGlossaries } = await import("@/utils/glossary/repository")
-      const glossaries = await listGlossaries()
-      const existing = glossaries[0]
-      if (existing) {
-        setGlossaryId(existing.id)
-        await refresh(existing.id)
-        return
-      }
-      // The first glossary is created here, once, so a reader who never made
-      // one still has somewhere to type a term.
-      const created = await createGlossary("Default")
-      if (created.ok) {
-        setGlossaryId(created.id)
-        await refresh(created.id)
-      }
-    })()
-  }, [refresh])
+    // oxlint-disable-next-line react/set-state-in-effect -- reads the glossary table once on mount; there is no external subscription to sync with
+    void load()
+  }, [load])
+
+  React.useEffect(() => {
+    if (selectedId === null) return
+    // oxlint-disable-next-line react/set-state-in-effect -- reads that glossary's terms when the shown one changes
+    void refresh(selectedId)
+  }, [refresh, selectedId])
 
   const add = async () => {
-    if (!glossaryId || !source.trim()) return
+    if (!selectedId || !source.trim()) return
     const { bumpGlossaryRevision, saveGlossaryTerm } = await import("@/utils/glossary/repository")
-    await saveGlossaryTerm(glossaryId, {
+    await saveGlossaryTerm(selectedId, {
       source: source.trim(),
       target: target.trim(),
       caseSensitive: false,
@@ -1125,21 +1178,56 @@ export function GlossarySection() {
     await bumpGlossaryRevision()
     setSource("")
     setTarget("")
-    await refresh(glossaryId)
+    await refresh(selectedId)
+    await load()
   }
 
   const remove = async (id: string) => {
     const { bumpGlossaryRevision, deleteGlossaryTerm } = await import("@/utils/glossary/repository")
     await deleteGlossaryTerm(id)
     await bumpGlossaryRevision()
-    if (glossaryId) await refresh(glossaryId)
+    if (selectedId) await refresh(selectedId)
+    await load()
+  }
+
+  const setEnabled = async (id: string, enabled: boolean) => {
+    const { setGlossaryEnabled } = await import("@/utils/glossary/repository")
+    await setGlossaryEnabled(id, enabled)
+    setGlossaries((current) => current.map((row) => (row.id === id ? { ...row, enabled } : row)))
+  }
+
+  const rename = async (id: string, name: string) => {
+    const { updateGlossaryMeta } = await import("@/utils/glossary/repository")
+    await updateGlossaryMeta(id, { name })
+    setGlossaries((current) => current.map((row) => (row.id === id ? { ...row, name } : row)))
+  }
+
+  const removeGlossary = async (id: string) => {
+    const { deleteGlossary } = await import("@/utils/glossary/repository")
+    await deleteGlossary(id)
+    setSelectedId((current) => (current === id ? null : current))
+    await load()
+  }
+
+  const create = async () => {
+    const name = newName.trim()
+    if (name === "") return
+    const { createGlossary } = await import("@/utils/glossary/repository")
+    const created = await createGlossary(name)
+    if (!created.ok) {
+      toastManager.add({ type: "error", title: t("optionsPage.glossary.createFailed") })
+      return
+    }
+    setNewName("")
+    setSelectedId(created.id)
+    await load()
   }
 
   return (
     <Section title={t("optionsPage.glossary.title")} hint={t("optionsPage.glossary.hint")}>
-      {/* The switch comes before the terms: it is what decides whether the list
-          below reaches a prompt at all, and "off with N terms stored" is the one
-          state a reader could mistake for a broken glossary. */}
+      {/* The master switch comes before the list: it decides whether any of them
+          reaches a prompt, and "off with N terms stored" is the one state a
+          reader could mistake for a broken glossary. */}
       <div className="flex flex-col gap-1">
         <Row label={t("optionsPage.glossary.enabled")}>
           <Toggle
@@ -1160,50 +1248,113 @@ export function GlossarySection() {
         <p className="text-caption text-muted-foreground">
           {t("optionsPage.glossary.enabledHint")}
         </p>
-        {!config.glossary.enabled && terms.length > 0 && (
+        {!config.glossary.enabled && storedTermCount > 0 && (
           <p className="text-caption text-amber-600 dark:text-amber-400">
-            {t("optionsPage.glossary.disabledWithTerms", [String(terms.length)])}
+            {t("optionsPage.glossary.disabledWithTerms", [String(storedTermCount)])}
           </p>
         )}
       </div>
+
       <div className="flex flex-col gap-2">
-        {terms.length === 0 && (
-          <p className="text-caption text-muted-foreground">{t("optionsPage.glossary.empty")}</p>
-        )}
-        {terms.map((term) => (
-          <div key={term.id} className="flex items-center gap-2 text-body">
-            <span className="font-mono">{term.source}</span>
-            <span className="text-muted-foreground">→</span>
-            <span className="font-mono">{term.target || "—"}</span>
-            <button
-              type="button"
-              className="ml-auto text-caption text-muted-foreground underline"
-              onClick={() => void remove(term.id)}
-            >
-              {t("optionsPage.glossary.remove")}
-            </button>
+        {glossaries.map((glossary) => (
+          <div
+            key={glossary.id}
+            className={`flex flex-col gap-2 rounded-lg border p-3 ${
+              glossary.id === selectedId ? "border-primary" : ""
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4"
+                aria-label={t("optionsPage.glossary.enabledFor", [glossary.name])}
+                checked={glossary.enabled}
+                onChange={(event) => void setEnabled(glossary.id, event.target.checked)}
+              />
+              <GlossaryNameField
+                key={glossary.name}
+                name={glossary.name}
+                onRename={(name) => void rename(glossary.id, name)}
+              />
+              <button
+                type="button"
+                className="text-caption whitespace-nowrap text-muted-foreground underline"
+                aria-label={t("optionsPage.glossary.editFor", [glossary.name])}
+                onClick={() => setSelectedId(glossary.id)}
+              >
+                {t("optionsPage.glossary.editTerms")}
+              </button>
+              <button
+                type="button"
+                className="text-caption whitespace-nowrap text-muted-foreground underline"
+                aria-label={t("optionsPage.glossary.deleteFor", [glossary.name])}
+                onClick={() => void removeGlossary(glossary.id)}
+              >
+                {t("optionsPage.glossary.delete")}
+              </button>
+            </div>
+            {glossary.id === selectedId && (
+              <div className="flex flex-col gap-2">
+                {terms.length === 0 && (
+                  <p className="text-caption text-muted-foreground">
+                    {t("optionsPage.glossary.empty")}
+                  </p>
+                )}
+                {terms.map((term) => (
+                  <div key={term.id} className="flex items-center gap-2 text-body">
+                    <span className="font-mono">{term.source}</span>
+                    <span className="text-muted-foreground">→</span>
+                    <span className="font-mono">{term.target || "—"}</span>
+                    <button
+                      type="button"
+                      className="ml-auto text-caption text-muted-foreground underline"
+                      onClick={() => void remove(term.id)}
+                    >
+                      {t("optionsPage.glossary.remove")}
+                    </button>
+                  </div>
+                ))}
+                <div className="flex items-center gap-2">
+                  <input
+                    className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
+                    value={source}
+                    placeholder={t("optionsPage.glossary.source")}
+                    onChange={(event) => setSource(event.target.value)}
+                  />
+                  <input
+                    className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
+                    value={target}
+                    placeholder={t("optionsPage.glossary.target")}
+                    onChange={(event) => setTarget(event.target.value)}
+                  />
+                  <button
+                    className="rounded-lg border px-3 py-1 text-body"
+                    type="button"
+                    onClick={() => void add()}
+                  >
+                    {t("optionsPage.glossary.add")}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
-      <div className="flex items-center gap-2">
+
+      <div className="flex items-center gap-2 border-t pt-3">
         <input
           className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
-          value={source}
-          placeholder={t("optionsPage.glossary.source")}
-          onChange={(event) => setSource(event.target.value)}
-        />
-        <input
-          className="w-48 rounded-lg border bg-background px-2 py-1 text-body"
-          value={target}
-          placeholder={t("optionsPage.glossary.target")}
-          onChange={(event) => setTarget(event.target.value)}
+          aria-label={t("optionsPage.glossary.newName")}
+          value={newName}
+          placeholder={t("optionsPage.glossary.newName")}
+          onChange={(event) => setNewName(event.target.value)}
         />
         <button
           className="rounded-lg border px-3 py-1 text-body"
           type="button"
-          onClick={() => void add()}
+          onClick={() => void create()}
         >
-          {t("optionsPage.glossary.add")}
+          {t("optionsPage.glossary.create")}
         </button>
       </div>
     </Section>

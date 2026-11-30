@@ -165,7 +165,7 @@ optionsPage:
     platformModeOff: Off
     platformModeManual: From the player button
     platformModeAuto: Start automatically
-    platformModesHint: "Off" takes the subtitle button away on that site, so it is changed here rather than in the player's settings panel.
+    platformModesHint: Off takes the subtitle button away on that site, so it is changed here rather than in the player's settings panel.
   otherFeatures:
     title: Other features
     selectionTranslate: Translate selected text
@@ -200,6 +200,15 @@ optionsPage:
     target: Your wording
     add: Add
     remove: Remove
+    defaultName: Default
+    enabledFor: "Use $1"
+    editTerms: Edit terms
+    editFor: "Edit terms in $1"
+    delete: Delete
+    deleteFor: "Delete $1"
+    newName: Glossary name
+    create: Create
+    createFailed: Could not create the glossary. Delete one first.
 options:
   autosave:
     invalid: Please correct the highlighted fields before leaving.

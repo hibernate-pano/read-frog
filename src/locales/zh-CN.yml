@@ -139,6 +139,9 @@ optionsPage:
   glossary:
     title: 术语表
     hint: 指定译法的术语，网页、划词和字幕都会遵守。
+    enabled: 使用术语表
+    enabledHint: 关闭后，术语表里的词条不再影响翻译。
+    disabledWithTerms: "有 $1 个词条，但术语表已关闭。"
     empty: 还没有术语。
     source: 原文术语
     target: 你的译法

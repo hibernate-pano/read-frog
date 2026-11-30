@@ -11,7 +11,7 @@ import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { fetchProviderModels } from "@/utils/providers/model-list"
 
-const t = i18n.t as unknown as (key: string) => string
+const t = i18n.t as unknown as (key: string, substitutions?: readonly (string | number)[]) => string
 
 /**
  * The settings page, in full: the four features' provider choice, the language
@@ -544,8 +544,9 @@ export function ProviderRow({
  * means in their field. Terms live in the extension database — never uploaded —
  * and apply to page, selection and subtitle prompts alike.
  */
-function GlossarySection() {
+export function GlossarySection() {
   const config = useAtomValue(configAtom)
+  const [, writeConfig] = useAtom(writeConfigAtom)
   const [glossaryId, setGlossaryId] = React.useState<string | null>(null)
   const [terms, setTerms] = React.useState<{ id: string; source: string; target: string }[]>([])
   const [source, setSource] = React.useState("")
@@ -601,6 +602,27 @@ function GlossarySection() {
 
   return (
     <Section title={t("optionsPage.glossary.title")} hint={t("optionsPage.glossary.hint")}>
+      {/* The switch comes before the terms: it is what decides whether the list
+          below reaches a prompt at all, and "off with N terms stored" is the one
+          state a reader could mistake for a broken glossary. */}
+      <div className="flex flex-col gap-1">
+        <Row label={t("optionsPage.glossary.enabled")}>
+          <Toggle
+            checked={config.glossary.enabled}
+            onChange={(enabled) =>
+              void writeConfig((current) => ({ glossary: { ...current.glossary, enabled } }))
+            }
+          />
+        </Row>
+        <p className="text-caption text-muted-foreground">
+          {t("optionsPage.glossary.enabledHint")}
+        </p>
+        {!config.glossary.enabled && terms.length > 0 && (
+          <p className="text-caption text-amber-600 dark:text-amber-400">
+            {t("optionsPage.glossary.disabledWithTerms", [String(terms.length)])}
+          </p>
+        )}
+      </div>
       <div className="flex flex-col gap-2">
         {terms.length === 0 && (
           <p className="text-caption text-muted-foreground">{t("optionsPage.glossary.empty")}</p>

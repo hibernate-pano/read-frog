@@ -139,6 +139,9 @@ optionsPage:
   glossary:
     title: Glossary
     hint: Terms the translator must render your way, on pages, in selections and in subtitles.
+    enabled: Use glossary terms
+    enabledHint: When off, glossary terms no longer affect translations.
+    disabledWithTerms: "$1 term(s) are stored, but the glossary is off."
     empty: No terms yet.
     source: Term in the source language
     target: Your wording

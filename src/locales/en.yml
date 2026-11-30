@@ -1910,6 +1910,7 @@ translation:
   autoModeSameLanguage: Detected language '$1' is the same as target language
   extensionContextInvalidated: The extension was updated. Refresh this page and try again.
   inputTranslationFailed: "Input translation failed"
+  residualTranslationNotRestored: Some translations were fixed into the page by the site and can no longer be restored. Reload the page to get the original text back.
 pageDiagnosis:
   title: "Page diagnosis"
   summary: "$1 translated, $2 not translated"

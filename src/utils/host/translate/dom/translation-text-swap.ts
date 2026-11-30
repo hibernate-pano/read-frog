@@ -1,7 +1,13 @@
 import type { Config } from "@/types/config/config"
 import type { TransNode } from "@/types/dom"
 import { CONTENT_WRAPPER_CLASS, TRANSLATION_ONLY_ATTRIBUTE } from "../../../constants/dom-labels"
+import { getRandomUUID } from "../../../crypto-polyfill"
 import { isHTMLElement, isTextNode } from "../../dom/filter"
+import {
+  dropResidualsForRun,
+  registerResidualAttribute,
+  registerResidualText,
+} from "../core/translation-residual-registry"
 import {
   dropTranslationOnlySwapRecords,
   markExtensionDrivenCharacterData,
@@ -304,25 +310,32 @@ export function applyInPlaceTextSwap(
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
 ): void {
   const items: TranslationOnlySwapItem[] = []
+  const residualRunId = getRandomUUID()
   for (const { node, translatedValue } of plan.pairs) {
-    items.push({ node, originalValue: node.data, translatedValue })
+    const originalValue = node.data
+    items.push({ node, originalValue, translatedValue })
+    // The page-level fallback: if the site serializes this region later, the
+    // swap record dies with the nodes and this string mapping is the only way
+    // back to the original. Registered before the write, so the reconciliation
+    // counts the page without this new copy.
+    registerResidualText(translatedValue, originalValue, residualRunId)
     markExtensionDrivenCharacterData(node, translatedValue)
     node.data = translatedValue
   }
 
   const attributeItems: TranslationOnlySwapAttributeItem[] = []
   for (const { element, name, translatedValue } of plan.attributePairs) {
-    attributeItems.push({
-      element,
-      name,
-      originalValue: element.getAttribute(name),
-      translatedValue,
-    })
+    const originalValue = element.getAttribute(name)
+    attributeItems.push({ element, name, originalValue, translatedValue })
+    // Attribute wording is just as visible and just as frozen by an innerHTML
+    // round-trip as text; "" means the attribute was absent.
+    registerResidualAttribute(name, translatedValue, originalValue ?? "", residualRunId)
     element.setAttribute(name, translatedValue)
   }
 
   const record: TranslationOnlySwapRecord = {
     walkId,
+    residualRunId,
     runNodes: [...runNodes],
     expectedRunText: "",
     items,
@@ -334,10 +347,12 @@ export function applyInPlaceTextSwap(
   // A retranslation pass replaces its run's previous record — appending would
   // leave a dead record whose stale references keep flagging the anchor as
   // host-changed.
-  dropTranslationOnlySwapRecords(
-    state,
-    state.swaps.filter((existing) => swapRecordIntersectsNodes(existing, runNodes)),
-  )
+  const replaced = state.swaps.filter((existing) => swapRecordIntersectsNodes(existing, runNodes))
+  // Only the newest translation may be restorable: the old string mapping
+  // would turn page content that is already the NEW translation into the OLD
+  // original at shutdown (#171 retranslation case).
+  for (const existing of replaced) dropResidualsForRun(existing.residualRunId)
+  dropTranslationOnlySwapRecords(state, replaced)
   state.swaps.push(record)
 }
 

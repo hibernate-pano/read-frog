@@ -5,6 +5,7 @@ import { configSchema } from "@/types/config/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { detectPageLanguageLightweight } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
+import { clearResidualRegistry } from "@/utils/host/translate/core/translation-residual-registry"
 import { ensurePresetStyles } from "@/utils/host/translate/ui/style-injector"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
@@ -96,6 +97,11 @@ export async function bootstrapHostContent(
           // router inserts it. Site CSS is swapped for the new path;
           // persistent DOM keeps its old walk decisions (accepted tradeoff,
           // see refreshSiteRuleCSS).
+          //
+          // The residual registry belongs to the route that produced it: a
+          // string from the previous route must never be restored into the
+          // new one (#171).
+          clearResidualRegistry()
           await manager.refreshSiteRuleCSS()
         } else {
           manager.stop()

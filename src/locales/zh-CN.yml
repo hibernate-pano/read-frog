@@ -1773,6 +1773,7 @@ translation:
   autoModeSameLanguage: 检测到的语言 '$1' 与目标语言相同
   extensionContextInvalidated: 扩展已更新，请刷新此页面后重试。
   inputTranslationFailed: "输入翻译失败"
+  residualTranslationNotRestored: 部分译文已被页面固化，无法还原；刷新页面可恢复。
 pageDiagnosis:
   title: "页面诊断"
   summary: "已翻译 $1 段，未翻译 $2 段"

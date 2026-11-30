@@ -92,6 +92,11 @@ export interface TranslationOnlySwapAttributeItem {
 
 export interface TranslationOnlySwapRecord {
   walkId: string
+  // Identity of this swap run for the page-level residual registry. A
+  // retranslation replaces this record and must drop the string mappings it
+  // registered, or a shutdown would restore an original the page no longer
+  // shows (#171).
+  residualRunId: string
   // The run's top-level nodes at swap time. Staleness is judged per record
   // against exactly these nodes — NEVER against an anchor-wide text aggregate,
   // which would couple the record to unrelated nested content (a descendant

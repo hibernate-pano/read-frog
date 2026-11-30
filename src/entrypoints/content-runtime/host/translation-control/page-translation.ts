@@ -1,5 +1,6 @@
 import type { Config } from "@/types/config/config"
 import debounce from "debounce"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
   CONTENT_WRAPPER_CLASS,
@@ -32,6 +33,10 @@ import {
 } from "@/utils/host/dom/traversal"
 import { carryTranslationsAcrossRewrite } from "@/utils/host/translate/core/translation-carry"
 import {
+  claimResidualToast,
+  consumeResidualRegistry,
+} from "@/utils/host/translate/core/translation-residual-registry"
+import {
   findEnclosingBilingualLayoutSource,
   findStaleBilingualLayoutSource,
   findStaleTranslationOnlyAnchor,
@@ -58,6 +63,7 @@ import { cleanupNodeSiteRuleCSSIfUnused } from "@/utils/host/translate/ui/node-s
 import { cancelSpinnerAnimation } from "@/utils/host/translate/ui/spinner"
 import { ensureSiteRuleCSS, removeSiteRuleCSS } from "@/utils/host/translate/ui/style-injector"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
+import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import {
@@ -595,6 +601,16 @@ export class PageTranslationManager implements IPageTranslationManager {
 
     removeSiteRuleCSS(document)
     removeAllTranslatedWrapperNodes()
+    // After the record-based restore and the wrapper removal: only what the
+    // site froze into its own DOM is left. Scanned exactly once per shutdown;
+    // the registry is consumed here, so a second shutdown has nothing to do.
+    const residual = consumeResidualRegistry()
+    if (residual.unresolved > 0 && claimResidualToast()) {
+      toastManager.add({
+        type: "info",
+        title: i18n.t("translation.residualTranslationNotRestored"),
+      })
+    }
     cleanupNodeSiteRuleCSSIfUnused(document)
   }
 

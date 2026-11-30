@@ -16,6 +16,7 @@ import { removeReactShadowHost } from "../../../react-shadow-host/create-shadow-
 import { isHTMLElement, isTranslatedWrapperNode } from "../../dom/filter"
 import { deepQueryAllSelector, deepQueryTopLevelSelector } from "../../dom/find"
 import { restoreLatexmlTextBoxes } from "../../dom/latexml-text-box"
+import { releaseResidualCopy } from "../core/translation-residual-registry"
 import {
   dropTranslationOnlySwapRecords,
   getBilingualTranslationStateForWrapper,
@@ -229,12 +230,16 @@ function restoreSwapRecord(record: TranslationOnlySwapRecord): void {
     if (item.node.data.trim() !== item.translatedValue.trim()) continue
     markExtensionDrivenCharacterData(item.node, item.originalValue)
     item.node.data = item.originalValue
+    // This copy is back to its original, so the page-level registry must not
+    // write it a second time (nor report it as unrestorable) at shutdown.
+    releaseResidualCopy(record.residualRunId, item.translatedValue)
   }
   for (const item of record.attributeItems) {
     if (!item.element.isConnected) continue
     if (item.element.getAttribute(item.name) !== item.translatedValue) continue
     if (item.originalValue === null) item.element.removeAttribute(item.name)
     else item.element.setAttribute(item.name, item.originalValue)
+    releaseResidualCopy(record.residualRunId, item.translatedValue, item.name)
   }
 }
 

@@ -45,6 +45,76 @@ const SUBTITLES_PLATFORMS = [
 ] as const satisfies readonly SubtitlesPlatform[]
 
 /**
+ * How long a text field may sit unchanged before its value is written.
+ *
+ * Long enough that typing a key or a URL is one save, short enough that a
+ * reader who pauses sees the value stick.
+ */
+const TEXT_COMMIT_DELAY_MS = 400
+
+/**
+ * Keeps a text field's value local until the reader pauses, then writes it once.
+ *
+ * Every keystroke used to write the whole config, so a long key was dozens of
+ * full-document saves queued one after another. A blur or an unmount flushes at
+ * once: closing the page straight after typing must not lose the last word. A
+ * value that changes from elsewhere (the write landing, a rollback, another
+ * provider) replaces the draft, so the field never shows text the config does
+ * not hold.
+ */
+function useDebouncedTextCommit(
+  value: string,
+  onCommit: (next: string) => void,
+): { value: string; onChange: (next: string) => void; flush: () => void } {
+  const [draft, setDraft] = React.useState(value)
+  const draftRef = React.useRef(value)
+  const committedRef = React.useRef(value)
+  const commitRef = React.useRef(onCommit)
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  React.useEffect(() => {
+    commitRef.current = onCommit
+  }, [onCommit])
+
+  React.useEffect(() => {
+    if (value === committedRef.current) return
+    committedRef.current = value
+    draftRef.current = value
+    setDraft(value)
+  }, [value])
+
+  const flush = React.useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    const next = draftRef.current
+    if (next === committedRef.current) return
+    committedRef.current = next
+    commitRef.current(next)
+  }, [])
+
+  const change = React.useCallback((next: string) => {
+    draftRef.current = next
+    setDraft(next)
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      const pending = draftRef.current
+      if (pending === committedRef.current) return
+      committedRef.current = pending
+      commitRef.current(pending)
+    }, TEXT_COMMIT_DELAY_MS)
+  }, [])
+
+  // Unmounting is the other way a field ends: a provider deleted while its key
+  // was being typed still has to keep that key's last word.
+  React.useEffect(() => flush, [flush])
+
+  return { value: draft, onChange: change, flush }
+}
+
+/**
  * The settings page, in full: the four features' provider choice, the language
  * pair, how translations and subtitles look, and the glossary.
  *
@@ -937,6 +1007,15 @@ export function ProviderRow({
       model: { ...provider.model, isCustomModel: true, customModel: model },
     })
 
+  // Typed fields write once the reader pauses — see `useDebouncedTextCommit`.
+  const baseURL = useDebouncedTextCommit(provider.baseURL ?? "", (next) =>
+    onChange({ ...provider, baseURL: next }),
+  )
+  const apiKey = useDebouncedTextCommit(provider.apiKey ?? "", (next) =>
+    onChange({ ...provider, apiKey: next }),
+  )
+  const model = useDebouncedTextCommit(modelValue, chooseModel)
+
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-start justify-between gap-2">
@@ -977,9 +1056,10 @@ export function ProviderRow({
       <Row label={t("optionsPage.providers.baseURL")}>
         <input
           className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
-          value={provider.baseURL ?? ""}
+          value={baseURL.value}
           placeholder="https://api.example.com/v1"
-          onChange={(event) => onChange({ ...provider, baseURL: event.target.value })}
+          onChange={(event) => baseURL.onChange(event.target.value)}
+          onBlur={baseURL.flush}
         />
       </Row>
       <Row label={t("optionsPage.providers.apiKey")}>
@@ -987,8 +1067,9 @@ export function ProviderRow({
           className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           type="password"
           autoComplete="off"
-          value={provider.apiKey ?? ""}
-          onChange={(event) => onChange({ ...provider, apiKey: event.target.value })}
+          value={apiKey.value}
+          onChange={(event) => apiKey.onChange(event.target.value)}
+          onBlur={apiKey.flush}
         />
       </Row>
       <Row label={t("optionsPage.providers.model")}>
@@ -996,8 +1077,9 @@ export function ProviderRow({
           <div className="flex items-center gap-2">
             <input
               className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
-              value={modelValue}
-              onChange={(event) => chooseModel(event.target.value)}
+              value={model.value}
+              onChange={(event) => model.onChange(event.target.value)}
+              onBlur={model.flush}
             />
             {provider.provider === "openai-compatible" && (
               <button

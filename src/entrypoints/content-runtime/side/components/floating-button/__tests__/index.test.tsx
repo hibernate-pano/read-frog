@@ -462,7 +462,7 @@ describe("floatingButton controls", () => {
 
     expect(toastCloseMock).toHaveBeenCalledExactlyOnceWith("page-translation-off")
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith("openOptionsPage", {
-      route: "/advanced/simple-mode?section=simple-mode-pageTranslation",
+      route: "/?section=translation",
     })
     // The choice stays saved for when page translation comes back.
     expect(getFloatingButtonConfig(store).clickAction).toBe("translate")

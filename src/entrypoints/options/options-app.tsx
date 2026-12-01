@@ -27,6 +27,7 @@ import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { defaultGlossaryTargetLang } from "@/utils/glossary/target-language"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { getRequestedSection, TRANSLATION_SECTION_ID } from "@/utils/navigation"
 import { fetchProviderModels } from "@/utils/providers/model-list"
 import { applyProviderDeletion, planProviderDeletion } from "./provider-deletion"
 
@@ -74,6 +75,16 @@ export function OptionsApp() {
     },
     [writeConfig],
   )
+
+  // The settings page is one document with no router, so a hash route can only
+  // name a section: bring that section into view once it has rendered.
+  React.useEffect(() => {
+    const hash = window.location.hash
+    const search = hash.includes("?") ? hash.slice(hash.indexOf("?")) : ""
+    const section = getRequestedSection(search)
+    if (section === null) return
+    document.getElementById(section)?.scrollIntoView?.({ block: "start" })
+  }, [])
 
   // Deletion is planned before the dialog opens so the reader can see which
   // features will move where, and refused outright when some feature would be
@@ -226,7 +237,7 @@ export function OptionsApp() {
         </div>
       </Section>
 
-      <Section title={t("optionsPage.translation.title")}>
+      <Section id={TRANSLATION_SECTION_ID} title={t("optionsPage.translation.title")}>
         <Row label={t("optionsPage.translation.enabled")}>
           <Toggle
             checked={config.pageTranslation.enabled}
@@ -603,16 +614,18 @@ export function OptionsApp() {
 }
 
 function Section({
+  id,
   title,
   hint,
   children,
 }: {
+  id?: string
   title: string
   hint?: string
   children: React.ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-5">
+    <section id={id} className="flex flex-col gap-3 rounded-lg border p-5">
       <div className="flex flex-col gap-1">
         <h2 className="text-heading">{title}</h2>
         {hint && <p className="text-caption text-muted-foreground">{hint}</p>}

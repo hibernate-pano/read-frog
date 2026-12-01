@@ -1,3 +1,4 @@
+import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { readConfigBackup } from "../backup"
@@ -148,6 +149,48 @@ describe("setLocalConfig", () => {
 
     expect(writtenKeys.some((key) => key.startsWith("local:config.backup."))).toBe(false)
     expect(memory.get(`local:${CONFIG_STORAGE_KEY}`)).toEqual(next)
+  })
+
+  it("serializes writes that start together, in the order they were asked for", async () => {
+    memory.set(`local:${CONFIG_STORAGE_KEY}`, structuredClone(DEFAULT_CONFIG))
+    const originalSetItem = storageMock.setItem.getMockImplementation()!
+    let releaseFirst!: () => void
+    const firstBlocked = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    const written: string[] = []
+    let calls = 0
+    storageMock.setItem.mockImplementation(async (key, value) => {
+      calls++
+      if (calls === 1) await firstBlocked
+      written.push((value as { language: { targetCode: string } }).language.targetCode)
+      writtenKeys.push(key)
+      memory.set(key, value)
+    })
+
+    try {
+      const withTarget = (targetCode: Config["language"]["targetCode"]): Config => ({
+        ...structuredClone(DEFAULT_CONFIG),
+        language: { ...DEFAULT_CONFIG.language, targetCode },
+      })
+      const first = setLocalConfig(withTarget("ja"))
+      const second = setLocalConfig(withTarget("fr"))
+
+      // The second write has not opened the stored document while the first is
+      // still being written: that is what keeps it from overwriting it blind.
+      await vi.waitFor(() => expect(calls).toBe(1))
+      expect(written).toEqual([])
+
+      releaseFirst()
+      await Promise.all([first, second])
+
+      expect(written).toEqual(["ja", "fr"])
+      expect(
+        (memory.get(`local:${CONFIG_STORAGE_KEY}`) as typeof DEFAULT_CONFIG).language.targetCode,
+      ).toBe("fr")
+    } finally {
+      storageMock.setItem.mockImplementation(originalSetItem)
+    }
   })
 
   it("saves an empty provider list as a legal user setting", async () => {

@@ -538,6 +538,23 @@ describe("translate-text", () => {
       )
     })
 
+    it("carries the language level the settings page wrote", async () => {
+      mockGetConfigFromStorage.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        language: { ...DEFAULT_CONFIG.language, level: "advanced" },
+      })
+      mockSendMessage.mockResolvedValue("translated input")
+
+      await translateTextForInput("hello", "en", "zh-Hans")
+
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        "enqueueTranslateRequest",
+        expect.objectContaining({
+          langConfig: expect.objectContaining({ level: "advanced" }),
+        }),
+      )
+    })
+
     it("refuses a disabled provider before sending anything", async () => {
       const configuredId = DEFAULT_CONFIG.inputTranslation.providerId
       mockGetConfigFromStorage.mockResolvedValue({

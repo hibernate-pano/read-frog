@@ -155,6 +155,10 @@ optionsPage:
     languageDetectionLlm: AI model
     languageDetectionProvider: Detection provider
     languageDetectionNoProvider: No provider can run detection, so it stays on the built-in method.
+    level: Language level
+    levelBeginner: Beginner
+    levelIntermediate: Intermediate
+    levelAdvanced: Advanced
   subtitles:
     title: Video subtitles
     enabled: Translate subtitles

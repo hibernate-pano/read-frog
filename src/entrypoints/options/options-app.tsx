@@ -345,6 +345,21 @@ export function OptionsApp() {
             }
           />
         </Row>
+        <Row label={t("optionsPage.translation.level")}>
+          <Select
+            value={config.language.level}
+            options={[
+              { value: "beginner", label: t("optionsPage.translation.levelBeginner") },
+              { value: "intermediate", label: t("optionsPage.translation.levelIntermediate") },
+              { value: "advanced", label: t("optionsPage.translation.levelAdvanced") },
+            ]}
+            onChange={(level) =>
+              update((current) => ({
+                language: { ...current.language, level: level as Config["language"]["level"] },
+              }))
+            }
+          />
+        </Row>
         {/* Detection has two engines, not an on/off switch: the built-in one
             needs no provider, the model one does. Switching to the model without
             one that can run it would leave the setting claiming something it

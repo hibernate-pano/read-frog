@@ -351,6 +351,22 @@ describe("interface language", () => {
   })
 })
 
+describe("language level", () => {
+  it("writes each of the three levels and shows the stored one", async () => {
+    const store = renderOptions(configWith())
+    const select = screen.getByRole("combobox", { name: "optionsPage.translation.level" })
+    expect(select).toHaveValue("intermediate")
+
+    for (const level of ["beginner", "advanced", "intermediate"] as const) {
+      fireEvent.change(select, { target: { value: level } })
+
+      await waitFor(() => expect(store.get(configAtom).language.level).toBe(level))
+      expect(storedConfig().language.level).toBe(level)
+      expect(select).toHaveValue(level)
+    }
+  })
+})
+
 describe("save failures", () => {
   it("reports the failure and the rollback instead of snapping back silently", async () => {
     const addToast = vi.spyOn(toastManager, "add")

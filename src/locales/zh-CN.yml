@@ -155,6 +155,10 @@ optionsPage:
     languageDetectionLlm: AI 模型
     languageDetectionProvider: 检测服务商
     languageDetectionNoProvider: 没有能运行检测的服务商，语言检测仍使用内置方式。
+    level: 语言水平
+    levelBeginner: 入门
+    levelIntermediate: 中级
+    levelAdvanced: 高级
   subtitles:
     title: 视频字幕
     enabled: 翻译字幕

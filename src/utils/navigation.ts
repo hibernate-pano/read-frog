@@ -12,7 +12,12 @@ export const SECTION_QUERY_PARAM = "section"
 export const PROVIDER_CONFIG_SECTION_ID = "provider-config"
 
 /** Names the provider Provider Config should open once it is scrolled into view. */
-export const PROVIDER_QUERY_PARAM = "provider"
+export const PROVIDER_QUERY_PARAM = "providerId"
+
+/** The DOM id Provider Config gives one provider's row, so a route can scroll to it. */
+export function providerRowAnchorId(providerId: string): string {
+  return `provider-${providerId}`
+}
 
 /**
  * Names the provider *type* Provider Config should open, for links written by someone who cannot

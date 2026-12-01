@@ -57,6 +57,8 @@ interface SelectionPopupContextValue {
   isThinking: boolean
   error: SelectionPopupError | null
   providerError: SelectionPopupProviderError | null
+  /** The provider the translation feature is configured on, for the settings route. */
+  providerId: string
   openRequest: SelectionPopupOpenRequest | null
   /** Opens on the selection the toolbar last recorded (a click on the trigger). */
   prepareToolbarOpen: () => void
@@ -226,7 +228,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       } catch (caughtError) {
         if (!isAbortError(caughtError) && runIdRef.current === runId) {
           setThinking((previous) => (previous?.text ? { ...previous, status: "complete" } : null))
-          setError(createSelectionPopupError(caughtError))
+          setError(
+            createSelectionPopupError(caughtError, selectionToolbar.features.translate.providerId),
+          )
           setStatus("error")
         }
       } finally {
@@ -301,6 +305,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       isThinking: status === "loading" && Boolean(thinking?.text),
       error,
       providerError,
+      providerId: selectionToolbar.features.translate.providerId,
       openRequest,
       prepareToolbarOpen,
       closeCard,
@@ -316,6 +321,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       prepareToolbarOpen,
       providerError,
       retry,
+      selectionToolbar.features.translate.providerId,
       status,
       thinking,
       translatedText,

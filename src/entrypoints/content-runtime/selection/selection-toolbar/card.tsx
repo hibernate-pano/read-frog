@@ -16,8 +16,8 @@ const FOCUS_RING_CLASS =
 
 const TEXT_DIRECTION_CLASS = "[overflow-wrap:anywhere] [unicode-bidi:plaintext]"
 
-function openProviderSettings() {
-  void sendMessage("openPage", { url: getOpenProviderSettingsAction().url, active: true })
+function openProviderSettings(providerId: string) {
+  void sendMessage("openPage", { url: getOpenProviderSettingsAction(providerId).url, active: true })
 }
 
 function PopupButton({
@@ -134,8 +134,17 @@ function ProviderErrorBlock() {
  * outside press and a new selection all close it.
  */
 export function SelectionPopupCard() {
-  const { status, openedBy, sourceText, translatedText, isThinking, error, retry, closeCard } =
-    useSelectionPopup()
+  const {
+    status,
+    openedBy,
+    sourceText,
+    translatedText,
+    isThinking,
+    error,
+    providerId,
+    retry,
+    closeCard,
+  } = useSelectionPopup()
   const cardRef = useRef<HTMLDivElement>(null)
 
   // A keyboard open moves the focus into the card; a pointer open leaves it on
@@ -147,7 +156,7 @@ export function SelectionPopupCard() {
   }, [openedBy])
 
   const handleOpenSettings = () => {
-    openProviderSettings()
+    openProviderSettings(providerId)
     closeCard()
   }
 

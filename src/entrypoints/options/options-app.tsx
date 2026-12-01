@@ -27,8 +27,15 @@ import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { defaultGlossaryTargetLang } from "@/utils/glossary/target-language"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { getRequestedSection, TRANSLATION_SECTION_ID } from "@/utils/navigation"
+import {
+  getRequestedProviderId,
+  getRequestedSection,
+  providerRowAnchorId,
+  shouldHighlightApiKey,
+  TRANSLATION_SECTION_ID,
+} from "@/utils/navigation"
 import { fetchProviderModels } from "@/utils/providers/model-list"
+import { cn } from "@/utils/styles/utils"
 import { applyProviderDeletion, planProviderDeletion } from "./provider-deletion"
 
 const t = i18n.t as unknown as (key: string, substitutions?: readonly (string | number)[]) => string
@@ -51,6 +58,20 @@ const SUBTITLES_PLATFORMS = [
  * reader who pauses sees the value stick.
  */
 const TEXT_COMMIT_DELAY_MS = 400
+
+/**
+ * How long the API key field keeps the ring a route asked for.
+ *
+ * Long enough to find with the eye after the page scrolls, short enough that it
+ * is gone before the reader starts typing.
+ */
+const API_KEY_HIGHLIGHT_DURATION_MS = 2500
+
+/** The query a hash route carries, e.g. `?section=provider-config`. */
+function readHashSearch(): string {
+  const hash = window.location.hash
+  return hash.includes("?") ? hash.slice(hash.indexOf("?")) : ""
+}
 
 /**
  * Keeps a text field's value local until the reader pauses, then writes it once.
@@ -147,14 +168,30 @@ export function OptionsApp() {
   )
 
   // The settings page is one document with no router, so a hash route can only
-  // name a section: bring that section into view once it has rendered.
+  // name a section or a provider: bring that target into view once it has
+  // rendered. A provider route wins over its `?section=provider-config`, since
+  // the row is what the reader was sent to.
+  const [routeRequest] = React.useState(() => {
+    const search = readHashSearch()
+    const providerId = getRequestedProviderId(search)
+    return {
+      providerId,
+      highlightApiKeyProviderId:
+        providerId !== null && shouldHighlightApiKey(search) ? providerId : null,
+    }
+  })
+
   React.useEffect(() => {
-    const hash = window.location.hash
-    const search = hash.includes("?") ? hash.slice(hash.indexOf("?")) : ""
-    const section = getRequestedSection(search)
+    if (routeRequest.providerId !== null) {
+      document
+        .getElementById(providerRowAnchorId(routeRequest.providerId))
+        ?.scrollIntoView?.({ block: "center" })
+      return
+    }
+    const section = getRequestedSection(readHashSearch())
     if (section === null) return
     document.getElementById(section)?.scrollIntoView?.({ block: "start" })
-  }, [])
+  }, [routeRequest])
 
   // Deletion is planned before the dialog opens so the reader can see which
   // features will move where, and refused outright when some feature would be
@@ -280,6 +317,7 @@ export function OptionsApp() {
             key={provider.id}
             provider={provider}
             canDelete={config.providersConfig.length > 1}
+            highlightApiKey={provider.id === routeRequest.highlightApiKeyProviderId}
             onDelete={() => requestDelete(provider)}
             onChange={(next) =>
               update((current) => ({
@@ -903,12 +941,31 @@ export function ProviderRow({
   canDelete,
   onChange,
   onDelete,
+  highlightApiKey = false,
 }: {
   provider: LLMProviderConfig
   canDelete: boolean
   onChange: (provider: LLMProviderConfig) => void
   onDelete: () => void
+  /** Rings the key field once, for a route whose whole point is that field. */
+  highlightApiKey?: boolean
 }) {
+  const [isApiKeyHighlighted, setIsApiKeyHighlighted] = React.useState(highlightApiKey)
+
+  // The route is read once on mount, so the prop never flips back on. When it
+  // is set, the ring has to let go on its own: a permanent highlight would read
+  // as a validation error instead of a pointer.
+  React.useEffect(() => {
+    if (!highlightApiKey) {
+      return undefined
+    }
+    const timer = window.setTimeout(
+      () => setIsApiKeyHighlighted(false),
+      API_KEY_HIGHLIGHT_DURATION_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [highlightApiKey])
+
   const modelValue = provider.model.isCustomModel
     ? (provider.model.customModel ?? "")
     : provider.model.model
@@ -1032,7 +1089,10 @@ export function ProviderRow({
   const model = useDebouncedTextCommit(modelValue, chooseModel)
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-3">
+    <div
+      id={providerRowAnchorId(provider.id)}
+      className="flex flex-col gap-2 rounded-lg border p-3"
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col gap-1">
           <input
@@ -1079,7 +1139,10 @@ export function ProviderRow({
       </Row>
       <Row label={t("optionsPage.providers.apiKey")}>
         <input
-          className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
+          className={cn(
+            "w-72 rounded-lg border bg-background px-2 py-1 text-body",
+            isApiKeyHighlighted && "ring-2 ring-primary",
+          )}
           type="password"
           autoComplete="off"
           value={apiKey.value}

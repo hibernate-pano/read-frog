@@ -4,9 +4,11 @@ import {
   buildProviderConfigRoute,
   buildProviderTypeConfigRoute,
   buildTranslationSettingsRoute,
+  getRequestedProviderId,
   getRequestedProviderType,
   getRequestedSection,
   openOptionsPage,
+  providerRowAnchorId,
   shouldHighlightApiKey,
   TRANSLATION_SECTION_ID,
 } from "../navigation"
@@ -50,7 +52,7 @@ describe("navigation", () => {
 describe("provider config routes", () => {
   it("addresses a provider by id", () => {
     expect(buildProviderConfigRoute("provider-1")).toBe(
-      "/api-providers?section=provider-config&provider=provider-1",
+      "/api-providers?section=provider-config&providerId=provider-1",
     )
   })
 
@@ -76,6 +78,20 @@ describe("provider config routes", () => {
 
     expect(getRequestedProviderType(search)).toBe("openai-compatible")
     expect(shouldHighlightApiKey(search)).toBe(true)
+  })
+
+  it("reads the provider id back from the same route", () => {
+    const search = new URL(
+      `https://x${buildProviderConfigRoute("provider-1", { highlightApiKey: true })}`,
+    ).search
+
+    expect(getRequestedProviderId(search)).toBe("provider-1")
+    expect(shouldHighlightApiKey(search)).toBe(true)
+    expect(getRequestedProviderId("?providerId=%20%20")).toBeNull()
+  })
+
+  it("gives a provider row an id no other provider shares", () => {
+    expect(providerRowAnchorId("provider-1")).toBe("provider-provider-1")
   })
 
   it("treats a blank or absent provider type as no request", () => {

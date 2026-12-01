@@ -4,6 +4,7 @@ import { StreamPortError } from "@/utils/content-script/port-streaming"
 import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
 import { i18n } from "@/utils/i18n"
+import { buildProviderConfigRoute } from "@/utils/navigation"
 
 /** What the selection popup's error state shows. */
 export interface SelectionPopupError {
@@ -46,10 +47,15 @@ export function getSelectionPopupProviderErrorDetail(error: SelectionPopupProvid
       }
 }
 
-export function getOpenProviderSettingsAction(): ErrorAction {
+// The provider is passed in because only the caller knows which one ran: the
+// route it names is the row the reader fixes, not the top of the list.
+export function getOpenProviderSettingsAction(providerId?: string | null): ErrorAction {
+  const route = providerId
+    ? buildProviderConfigRoute(providerId, { highlightApiKey: true })
+    : "/api-providers"
   return {
     label: i18n.t("selectionPopup.openSettings"),
-    url: browser.runtime.getURL("/options.html#/api-providers"),
+    url: browser.runtime.getURL(`/options.html#${route}`),
   }
 }
 
@@ -72,19 +78,24 @@ function toErrorDescription(error: unknown) {
   return message
 }
 
-function toErrorAction(error: unknown): ErrorAction | undefined {
+function toErrorAction(error: unknown, providerId?: string | null): ErrorAction | undefined {
   if (error instanceof StreamPortError && error.action) {
     return error.action
   }
 
   const description = toErrorDescription(error)
-  return AUTH_ERROR_PATTERN.test(description) ? getOpenProviderSettingsAction() : undefined
+  return AUTH_ERROR_PATTERN.test(description)
+    ? getOpenProviderSettingsAction(providerId)
+    : undefined
 }
 
-export function createSelectionPopupError(error: unknown): SelectionPopupError {
+export function createSelectionPopupError(
+  error: unknown,
+  providerId?: string | null,
+): SelectionPopupError {
   return {
     title: i18n.t("selectionPopup.translationFailed"),
     description: toErrorDescription(error),
-    action: toErrorAction(error),
+    action: toErrorAction(error, providerId),
   }
 }

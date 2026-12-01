@@ -10,6 +10,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { featureProviderRefAtom } from "@/utils/atoms/provider"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { buildProviderConfigRoute } from "@/utils/navigation"
 import {
   checkVideoSummaryAvailability,
   videoSummaryQueryKey,
@@ -107,7 +108,9 @@ export function SummarySection() {
             onClick={() =>
               void sendMessage("openPage", {
                 url: browser.runtime.getURL(
-                  "/options.html#/api-providers?section=feature-providers",
+                  `/options.html#${buildProviderConfigRoute(config.videoSubtitles.providerId, {
+                    highlightApiKey: true,
+                  })}`,
                 ),
                 active: true,
               })

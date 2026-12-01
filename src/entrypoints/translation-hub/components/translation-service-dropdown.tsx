@@ -16,6 +16,7 @@ import {
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
+import { buildProviderConfigRoute } from "@/utils/navigation"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
 import { selectedProviderIdsAtom } from "../atoms"
 
@@ -27,9 +28,18 @@ export function TranslationServiceDropdown() {
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
 
   const handleConfigureAPI = async () => {
+    // The gear configures keys for the services in the picker: land on the
+    // first one selected, or the first configured one when none is.
+    const providerId = selectedIds[0] ?? providersConfig[0]?.id
     try {
       await browser.tabs.create({
-        url: browser.runtime.getURL("/options.html#/api-providers"),
+        url: browser.runtime.getURL(
+          providerId
+            ? `/options.html#${buildProviderConfigRoute(providerId, {
+                highlightApiKey: true,
+              })}`
+            : "/options.html#/api-providers",
+        ),
       })
     } catch (error) {
       log.error("Failed to open the API provider settings", { error })

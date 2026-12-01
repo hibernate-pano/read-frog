@@ -4,7 +4,6 @@ import type { Config } from "@/types/config/config"
 import { createStore } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
-import { storageAdapter } from "@/utils/atoms/storage-adapter"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   exchangeLangCodesAtom,
@@ -13,18 +12,27 @@ import {
   targetLangCodeAtom,
 } from "../atoms"
 
-const persisted = vi.hoisted(() => ({ value: {} as Config }))
+const { persisted, storageMock } = vi.hoisted(() => {
+  const persistedValue = { value: {} as Config }
+  return {
+    persisted: persistedValue,
+    storageMock: {
+      getItem: vi.fn<() => Promise<unknown>>(async () => structuredClone(persistedValue.value)),
+      setItem: vi.fn<(key: string, value: Config) => Promise<void>>(async (_key, value) => {
+        persistedValue.value = structuredClone(value)
+      }),
+      removeItem: vi.fn<() => Promise<void>>(async () => {}),
+      getMeta: vi.fn<() => Promise<undefined>>(async () => undefined),
+      setMeta: vi.fn<() => Promise<void>>(async () => {}),
+      watch: vi.fn<() => () => void>(() => () => {}),
+    },
+  }
+})
 
-vi.mock("@/utils/atoms/storage-adapter", () => ({
-  storageAdapter: {
-    get: vi.fn<() => Promise<Config>>(async () => structuredClone(persisted.value)),
-    set: vi.fn<(key: string, config: Config) => Promise<void>>(async (_key, config) => {
-      persisted.value = structuredClone(config)
-    }),
-    setMeta: vi.fn<() => Promise<void>>(async () => {}),
-    watch: () => () => {},
-  },
-}))
+// Every config write goes through the queue in the config storage module, which
+// persists through the extension storage itself.
+vi.mock("#imports", () => ({ storage: storageMock }))
+vi.mock("wxt/utils/storage", () => ({ storage: storageMock }))
 
 // `writeConfigAtom` reads through the config storage module so that it can back
 // up a document that no longer parses. Point that read at the same persisted
@@ -58,7 +66,7 @@ function openHub() {
 describe("Translation Hub preferences", () => {
   beforeEach(() => {
     persisted.value = structuredClone(DEFAULT_CONFIG)
-    vi.mocked(storageAdapter.set).mockClear()
+    storageMock.setItem.mockClear()
   })
 
   it("restores provider and language choices after reopening", async () => {
@@ -103,7 +111,7 @@ describe("Translation Hub preferences", () => {
 
     expect(store.get(sourceLangCodeAtom)).toBe("es")
     expect(store.get(targetLangCodeAtom)).toBe("en")
-    await vi.waitFor(() => expect(storageAdapter.set).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(storageMock.setItem).toHaveBeenCalledTimes(1))
     expect(persisted.value.translationHub).toMatchObject({
       sourceCode: "es",
       targetCode: "en",

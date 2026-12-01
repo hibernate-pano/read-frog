@@ -11,6 +11,84 @@ const log = createLogger("config/storage")
 
 let didReportInvalidStoredConfig = false
 
+/** What a queued write turns the stored document into. */
+export type ConfigWrite = (stored: Config) => Config
+
+export interface QueuedConfigWrite {
+  /** Grows by one per queued write; only the newest may replace the in-memory value. */
+  version: number
+  /** Resolves with the document written, or rejects with the write that failed. */
+  done: Promise<Config>
+}
+
+let writeQueue: Promise<void> = Promise.resolve()
+let writeVersion = 0
+let pendingWrites = 0
+const writeListeners = new Set<() => void>()
+
+/** The version of the newest queued write. */
+export function getConfigWriteVersion(): number {
+  return writeVersion
+}
+
+/** How many queued writes have not settled yet. */
+export function getPendingConfigWrites(): number {
+  return pendingWrites
+}
+
+/** Resolves once every write queued so far has settled, successfully or not. */
+export function whenConfigWritesSettle(): Promise<void> {
+  return writeQueue
+}
+
+/** Told after every queued write settles, so a reader can re-read or retry. */
+export function onConfigWriteSettled(listener: () => void): () => void {
+  writeListeners.add(listener)
+  return () => {
+    writeListeners.delete(listener)
+  }
+}
+
+/**
+ * Queue one config write behind the ones already queued.
+ *
+ * Every writer goes through here — the settings page's atoms and the code that
+ * replaces the whole document (the translation-mode shortcut) alike — so two
+ * writes that start together cannot both read the same stored document and then
+ * overwrite each other with different assumptions about what it held.
+ */
+export function enqueueConfigWrite(
+  write: ConfigWrite,
+  options: { meta?: Partial<ConfigMeta>; onStored?: (stored: Config) => void } = {},
+): QueuedConfigWrite {
+  const version = ++writeVersion
+  pendingWrites++
+
+  const task = writeQueue.then(async () => {
+    const { rawConfig, config: stored } = await readStoredConfig()
+    options.onStored?.(stored)
+    // A document that no longer parses is about to be replaced. Preserve it
+    // first; a failed backup aborts the write rather than losing it.
+    await backupInvalidStoredConfig(rawConfig)
+    const next = configSchema.parse(write(stored))
+    await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, next)
+    await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
+      ...options.meta,
+      lastModifiedAt: options.meta?.lastModifiedAt ?? Date.now(),
+    })
+    return next
+  })
+  const done = task.finally(() => {
+    pendingWrites--
+    writeListeners.forEach((listener) => listener())
+  })
+  writeQueue = done.then(
+    () => {},
+    () => {},
+  )
+  return { version, done }
+}
+
 export interface StoredConfigSnapshot {
   /** The document exactly as stored, or null when there is none. */
   rawConfig: unknown
@@ -87,11 +165,7 @@ export async function setLocalConfig(config: Config) {
   if (!parsedConfig.success) {
     throw new Error("Config is invalid")
   }
-  await backupInvalidStoredConfig(await storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`))
-  await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
-  await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
-    lastModifiedAt: Date.now(),
-  })
+  await enqueueConfigWrite(() => parsedConfig.data).done
 }
 
 export async function getLocalConfigAndMeta(): Promise<ConfigValueAndMeta> {
@@ -124,15 +198,9 @@ export async function getLocalConfigAndMeta(): Promise<ConfigValueAndMeta> {
 }
 
 export async function setLocalConfigAndMeta(config: Config, meta: Partial<ConfigMeta>) {
-  const lastModifiedAt = meta.lastModifiedAt ?? Date.now()
   const parsedConfig = configSchema.safeParse(config)
   if (!parsedConfig.success) {
     throw new Error("Config is invalid")
   }
-  await backupInvalidStoredConfig(await storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`))
-  await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
-  await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
-    ...meta,
-    lastModifiedAt,
-  })
+  await enqueueConfigWrite(() => parsedConfig.data, { meta }).done
 }

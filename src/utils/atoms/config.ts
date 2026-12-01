@@ -3,8 +3,14 @@ import { deepmergeCustom } from "deepmerge-ts"
 import { dequal } from "dequal"
 import { atom } from "jotai"
 import { selectAtom } from "jotai/utils"
-import { configSchema } from "@/types/config/config"
-import { backupInvalidStoredConfig, readStoredConfig } from "@/utils/config/storage"
+import {
+  enqueueConfigWrite,
+  getConfigWriteVersion,
+  getPendingConfigWrites,
+  onConfigWriteSettled,
+  readStoredConfig,
+  whenConfigWritesSettle,
+} from "@/utils/config/storage"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "../constants/config"
 import { storageAdapter } from "./storage-adapter"
 
@@ -24,46 +30,36 @@ const mergeUpdaterResult = deepmergeCustom({
 
 export type ConfigUpdate = Partial<Config> | ((current: Config) => Partial<Config>)
 
-// Shared by writers in this extension context. Other contexts remain independent.
-let writeQueue: Promise<void> = Promise.resolve()
-let writeVersion = 0
-let pendingWrites = 0
-const refreshListeners = new Set<() => void>()
-
 function applyUpdate(current: Config, update: ConfigUpdate): Config {
   return typeof update === "function"
     ? mergeUpdaterResult(current, update(current))
     : mergeWithArrayOverwrite(current, update)
 }
 
+/**
+ * The settings page's writer. The write itself is serialized in
+ * `enqueueConfigWrite`: this atom only decides what the reader sees first, and
+ * which write is newest enough to replace it afterwards.
+ */
 export const writeConfigAtom = atom(null, async (get, set, update: ConfigUpdate) => {
   const optimistic = applyUpdate(get(configAtom), update)
   set(configAtom, optimistic)
-  const version = ++writeVersion
-  pendingWrites++
 
-  const task = writeQueue.then(async () => {
-    let stored: Config | undefined
-    try {
-      const snapshot = await readStoredConfig()
-      stored = snapshot.config
-      // A document that no longer parses is about to be replaced. Preserve it
-      // first; a failed backup aborts the write rather than losing it.
-      await backupInvalidStoredConfig(snapshot.rawConfig)
-      const next = applyUpdate(stored, update)
-      await storageAdapter.set(CONFIG_STORAGE_KEY, next, configSchema)
-      await storageAdapter.setMeta(CONFIG_STORAGE_KEY, { lastModifiedAt: Date.now() })
-      if (version === writeVersion && !dequal(get(configAtom), next)) set(configAtom, next)
-    } catch (error) {
-      if (version === writeVersion && stored) set(configAtom, stored)
-      throw error
-    } finally {
-      pendingWrites--
-      refreshListeners.forEach((refresh) => refresh())
-    }
+  let stored: Config | undefined
+  const { version, done } = enqueueConfigWrite((current) => applyUpdate(current, update), {
+    onStored: (value) => {
+      stored = value
+    },
   })
-  writeQueue = task.catch(() => {})
-  return task
+
+  try {
+    const next = await done
+    if (version === getConfigWriteVersion() && !dequal(get(configAtom), next)) set(configAtom, next)
+    return next
+  } catch (error) {
+    if (version === getConfigWriteVersion() && stored) set(configAtom, stored)
+    throw error
+  }
 })
 
 // Watch notifications invalidate a read. Their payload may describe an older write,
@@ -80,15 +76,19 @@ configAtom.onMount = (setAtom) => {
     try {
       while (requested) {
         if (!active) return
-        await writeQueue
+        await whenConfigWritesSettle()
         if (!active) return
-        if (pendingWrites > 0) continue
+        if (getPendingConfigWrites() > 0) continue
         requested = false
         const readGeneration = generation
-        const readVersion = writeVersion
+        const readVersion = getConfigWriteVersion()
         const value = (await readStoredConfig()).config
         if (!active) return
-        if (readGeneration !== generation || readVersion !== writeVersion || pendingWrites > 0) {
+        if (
+          readGeneration !== generation ||
+          readVersion !== getConfigWriteVersion() ||
+          getPendingConfigWrites() > 0
+        ) {
           requested = true
           continue
         }
@@ -106,7 +106,7 @@ configAtom.onMount = (setAtom) => {
     requested = true
     void refresh()
   }
-  refreshListeners.add(requestRefresh)
+  const unwatchWrites = onConfigWriteSettled(requestRefresh)
   const unwatch = storageAdapter.watch<Config>(CONFIG_STORAGE_KEY, requestRefresh)
   const onVisibilityChange = () => {
     if (document.visibilityState === "visible") requestRefresh()
@@ -116,7 +116,7 @@ configAtom.onMount = (setAtom) => {
 
   return () => {
     active = false
-    refreshListeners.delete(requestRefresh)
+    unwatchWrites()
     unwatch()
     document.removeEventListener("visibilitychange", onVisibilityChange)
   }

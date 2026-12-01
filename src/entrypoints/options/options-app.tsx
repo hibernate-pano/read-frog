@@ -24,8 +24,10 @@ import { resolveLanguageDetectionConfigForModeChange } from "@/utils/config/help
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
+import { defaultGlossaryTargetLang } from "@/utils/glossary/target-language"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { getRequestedSection, TRANSLATION_SECTION_ID } from "@/utils/navigation"
 import { fetchProviderModels } from "@/utils/providers/model-list"
 import { applyProviderDeletion, planProviderDeletion } from "./provider-deletion"
 
@@ -41,6 +43,76 @@ const SUBTITLES_PLATFORMS = [
   "edx",
   "generic",
 ] as const satisfies readonly SubtitlesPlatform[]
+
+/**
+ * How long a text field may sit unchanged before its value is written.
+ *
+ * Long enough that typing a key or a URL is one save, short enough that a
+ * reader who pauses sees the value stick.
+ */
+const TEXT_COMMIT_DELAY_MS = 400
+
+/**
+ * Keeps a text field's value local until the reader pauses, then writes it once.
+ *
+ * Every keystroke used to write the whole config, so a long key was dozens of
+ * full-document saves queued one after another. A blur or an unmount flushes at
+ * once: closing the page straight after typing must not lose the last word. A
+ * value that changes from elsewhere (the write landing, a rollback, another
+ * provider) replaces the draft, so the field never shows text the config does
+ * not hold.
+ */
+function useDebouncedTextCommit(
+  value: string,
+  onCommit: (next: string) => void,
+): { value: string; onChange: (next: string) => void; flush: () => void } {
+  const [draft, setDraft] = React.useState(value)
+  const draftRef = React.useRef(value)
+  const committedRef = React.useRef(value)
+  const commitRef = React.useRef(onCommit)
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  React.useEffect(() => {
+    commitRef.current = onCommit
+  }, [onCommit])
+
+  React.useEffect(() => {
+    if (value === committedRef.current) return
+    committedRef.current = value
+    draftRef.current = value
+    setDraft(value)
+  }, [value])
+
+  const flush = React.useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    const next = draftRef.current
+    if (next === committedRef.current) return
+    committedRef.current = next
+    commitRef.current(next)
+  }, [])
+
+  const change = React.useCallback((next: string) => {
+    draftRef.current = next
+    setDraft(next)
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      const pending = draftRef.current
+      if (pending === committedRef.current) return
+      committedRef.current = pending
+      commitRef.current(pending)
+    }, TEXT_COMMIT_DELAY_MS)
+  }, [])
+
+  // Unmounting is the other way a field ends: a provider deleted while its key
+  // was being typed still has to keep that key's last word.
+  React.useEffect(() => flush, [flush])
+
+  return { value: draft, onChange: change, flush }
+}
 
 /**
  * The settings page, in full: the four features' provider choice, the language
@@ -73,6 +145,16 @@ export function OptionsApp() {
     },
     [writeConfig],
   )
+
+  // The settings page is one document with no router, so a hash route can only
+  // name a section: bring that section into view once it has rendered.
+  React.useEffect(() => {
+    const hash = window.location.hash
+    const search = hash.includes("?") ? hash.slice(hash.indexOf("?")) : ""
+    const section = getRequestedSection(search)
+    if (section === null) return
+    document.getElementById(section)?.scrollIntoView?.({ block: "start" })
+  }, [])
 
   // Deletion is planned before the dialog opens so the reader can see which
   // features will move where, and refused outright when some feature would be
@@ -225,7 +307,7 @@ export function OptionsApp() {
         </div>
       </Section>
 
-      <Section title={t("optionsPage.translation.title")}>
+      <Section id={TRANSLATION_SECTION_ID} title={t("optionsPage.translation.title")}>
         <Row label={t("optionsPage.translation.enabled")}>
           <Toggle
             checked={config.pageTranslation.enabled}
@@ -259,6 +341,21 @@ export function OptionsApp() {
                   ...config.language,
                   targetCode: targetCode as Config["language"]["targetCode"],
                 },
+              }))
+            }
+          />
+        </Row>
+        <Row label={t("optionsPage.translation.level")}>
+          <Select
+            value={config.language.level}
+            options={[
+              { value: "beginner", label: t("optionsPage.translation.levelBeginner") },
+              { value: "intermediate", label: t("optionsPage.translation.levelIntermediate") },
+              { value: "advanced", label: t("optionsPage.translation.levelAdvanced") },
+            ]}
+            onChange={(level) =>
+              update((current) => ({
+                language: { ...current.language, level: level as Config["language"]["level"] },
               }))
             }
           />
@@ -602,16 +699,18 @@ export function OptionsApp() {
 }
 
 function Section({
+  id,
   title,
   hint,
   children,
 }: {
+  id?: string
   title: string
   hint?: string
   children: React.ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-5">
+    <section id={id} className="flex flex-col gap-3 rounded-lg border p-5">
       <div className="flex flex-col gap-1">
         <h2 className="text-heading">{title}</h2>
         {hint && <p className="text-caption text-muted-foreground">{hint}</p>}
@@ -923,6 +1022,15 @@ export function ProviderRow({
       model: { ...provider.model, isCustomModel: true, customModel: model },
     })
 
+  // Typed fields write once the reader pauses — see `useDebouncedTextCommit`.
+  const baseURL = useDebouncedTextCommit(provider.baseURL ?? "", (next) =>
+    onChange({ ...provider, baseURL: next }),
+  )
+  const apiKey = useDebouncedTextCommit(provider.apiKey ?? "", (next) =>
+    onChange({ ...provider, apiKey: next }),
+  )
+  const model = useDebouncedTextCommit(modelValue, chooseModel)
+
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-start justify-between gap-2">
@@ -963,9 +1071,10 @@ export function ProviderRow({
       <Row label={t("optionsPage.providers.baseURL")}>
         <input
           className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
-          value={provider.baseURL ?? ""}
+          value={baseURL.value}
           placeholder="https://api.example.com/v1"
-          onChange={(event) => onChange({ ...provider, baseURL: event.target.value })}
+          onChange={(event) => baseURL.onChange(event.target.value)}
+          onBlur={baseURL.flush}
         />
       </Row>
       <Row label={t("optionsPage.providers.apiKey")}>
@@ -973,8 +1082,9 @@ export function ProviderRow({
           className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
           type="password"
           autoComplete="off"
-          value={provider.apiKey ?? ""}
-          onChange={(event) => onChange({ ...provider, apiKey: event.target.value })}
+          value={apiKey.value}
+          onChange={(event) => apiKey.onChange(event.target.value)}
+          onBlur={apiKey.flush}
         />
       </Row>
       <Row label={t("optionsPage.providers.model")}>
@@ -982,8 +1092,9 @@ export function ProviderRow({
           <div className="flex items-center gap-2">
             <input
               className="w-72 rounded-lg border bg-background px-2 py-1 text-body"
-              value={modelValue}
-              onChange={(event) => chooseModel(event.target.value)}
+              value={model.value}
+              onChange={(event) => model.onChange(event.target.value)}
+              onBlur={model.flush}
             />
             {provider.provider === "openai-compatible" && (
               <button
@@ -1173,7 +1284,10 @@ export function GlossarySection() {
       source: source.trim(),
       target: target.trim(),
       caseSensitive: false,
-      targetLang: config.language.targetCode,
+      // A term with no wording means "leave it alone", which is true whatever
+      // the page is translated into; filing it under today's target language
+      // would stop it firing the day the reader switches.
+      targetLang: defaultGlossaryTargetLang(target, config.language.targetCode),
     })
     await bumpGlossaryRevision()
     setSource("")

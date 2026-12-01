@@ -3,9 +3,12 @@ import { browser } from "#imports"
 import {
   buildProviderConfigRoute,
   buildProviderTypeConfigRoute,
+  buildTranslationSettingsRoute,
   getRequestedProviderType,
+  getRequestedSection,
   openOptionsPage,
   shouldHighlightApiKey,
+  TRANSLATION_SECTION_ID,
 } from "../navigation"
 
 describe("navigation", () => {
@@ -83,5 +86,28 @@ describe("provider config routes", () => {
   it("highlights nothing for an unknown highlight target", () => {
     expect(shouldHighlightApiKey("?highlight=password")).toBe(false)
     expect(shouldHighlightApiKey("")).toBe(false)
+  })
+})
+
+describe("settings section routes", () => {
+  it("addresses the section the settings page actually renders", () => {
+    const route = buildTranslationSettingsRoute()
+
+    expect(route).toBe("/?section=translation")
+    // The same id the settings page gives that section: the page reads its own
+    // layout, so a route that names anything else lands nowhere.
+    expect(route).toContain(`section=${TRANSLATION_SECTION_ID}`)
+  })
+
+  it("reads back the section it wrote", () => {
+    const search = new URL(`https://x${buildTranslationSettingsRoute()}`).search
+
+    expect(getRequestedSection(search)).toBe(TRANSLATION_SECTION_ID)
+  })
+
+  it("treats a blank or absent section as no request", () => {
+    expect(getRequestedSection("?section=%20%20")).toBeNull()
+    expect(getRequestedSection("?provider=provider-1")).toBeNull()
+    expect(getRequestedSection("")).toBeNull()
   })
 })

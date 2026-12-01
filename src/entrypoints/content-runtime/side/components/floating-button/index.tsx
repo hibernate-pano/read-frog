@@ -17,7 +17,7 @@ import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { buildSimpleModeRowRoute } from "@/utils/navigation"
+import { buildTranslationSettingsRoute } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import {
@@ -188,7 +188,7 @@ export default function FloatingButton() {
         children: i18n.t("options.shortcuts.turnOn"),
         onClick: () => {
           anchoredToastManager.close(PAGE_TRANSLATION_OFF_TOAST_ID)
-          void sendMessage("openOptionsPage", { route: buildSimpleModeRowRoute("pageTranslation") })
+          void sendMessage("openOptionsPage", { route: buildTranslationSettingsRoute() })
         },
       },
     })

@@ -1,4 +1,3 @@
-import type { FeatureId } from "./features"
 import type { APIProviderTypes } from "@/types/config/provider"
 import { browser } from "#imports"
 
@@ -87,24 +86,27 @@ export function shouldHighlightApiKey(search: string): boolean {
   return new URLSearchParams(search).get(HIGHLIGHT_QUERY_PARAM) === API_KEY_HIGHLIGHT_VALUE
 }
 
-/** The options page that has a switch for every feature. */
-export const SIMPLE_MODE_PATH = "/advanced/simple-mode"
-
 /**
- * The id of the simple mode page's list of switches, for `?section=` to open the page at the
- * whole list. A row's own id lights that row up as the one a link pointed at.
+ * The settings page's translation section — where page translation's own switch lives.
+ *
+ * The Lite settings page is one document with no router, so a route can only
+ * name a section on it; this is the id the section renders with.
  */
-export const SIMPLE_MODE_SECTION_ID = "simple-mode"
+export const TRANSLATION_SECTION_ID = "translation"
 
-/** The id of a feature's row on the simple mode page, for `?section=` to scroll to. */
-export function getSimpleModeRowId(id: FeatureId): string {
-  return `simple-mode-${id.replaceAll(".", "-")}`
+/** The section a route asked the settings page to show, or null when it named none. */
+export function getRequestedSection(search: string): string | null {
+  const section = new URLSearchParams(search).get(SECTION_QUERY_PARAM)?.trim()
+  return section ? section : null
 }
 
-/** Route to a feature's switch on the simple mode page, for opening the options page at it. */
-export function buildSimpleModeRowRoute(id: FeatureId): `/${string}` {
-  const params = new URLSearchParams({ [SECTION_QUERY_PARAM]: getSimpleModeRowId(id) })
-  return `${SIMPLE_MODE_PATH}?${params.toString()}`
+/**
+ * Route to the settings page's translation section, for "turn page translation
+ * on" prompts that should land on the switch rather than the top of the page.
+ */
+export function buildTranslationSettingsRoute(): `/${string}` {
+  const params = new URLSearchParams({ [SECTION_QUERY_PARAM]: TRANSLATION_SECTION_ID })
+  return `/?${params.toString()}`
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {

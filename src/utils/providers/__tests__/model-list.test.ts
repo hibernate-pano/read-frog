@@ -1,5 +1,6 @@
 import type { LLMProviderConfig } from "@/types/config/provider"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { i18n } from "@/utils/i18n"
 import {
   buildProviderModelListHeaders,
   fetchProviderModels,
@@ -67,7 +68,7 @@ describe("parseProviderModelList", () => {
     }
 
     const prefix = "Model list is not JSON: "
-    const suffix = "…已截断"
+    const suffix = i18n.t("optionsPage.providers.modelListTruncated")
     expect(message.startsWith(prefix)).toBe(true)
     expect(message).toContain(body.slice(0, 2048))
     expect(message).toContain(suffix)
@@ -84,7 +85,7 @@ describe("parseProviderModelList", () => {
     }
 
     const prefix = "Model list has no data array: "
-    const suffix = "…已截断"
+    const suffix = i18n.t("optionsPage.providers.modelListTruncated")
     expect(message.startsWith(prefix)).toBe(true)
     expect(message).toContain(body.slice(0, 2048))
     expect(message).toContain(suffix)
@@ -165,7 +166,7 @@ describe("fetchProviderModels", () => {
       message = (caught as Error).message
     }
     const prefix = "HTTP 502 Bad Gateway\n"
-    const suffix = "…已截断"
+    const suffix = i18n.t("optionsPage.providers.modelListTruncated")
     expect(message.startsWith(prefix)).toBe(true)
     expect(message).toContain(body.slice(0, 2048))
     expect(message).toContain(suffix)

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager, ToastProvider } from "@/components/ui/base-ui/toast"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { buildTranslationSettingsRoute, TRANSLATION_SECTION_ID } from "@/utils/navigation"
 import { isSiteEnabled } from "@/utils/site-control"
 import { isSubtitlesOffOnHost } from "@/utils/subtitles/platform-host"
 
@@ -350,6 +351,22 @@ describe("interface language", () => {
   })
 })
 
+describe("language level", () => {
+  it("writes each of the three levels and shows the stored one", async () => {
+    const store = renderOptions(configWith())
+    const select = screen.getByRole("combobox", { name: "optionsPage.translation.level" })
+    expect(select).toHaveValue("intermediate")
+
+    for (const level of ["beginner", "advanced", "intermediate"] as const) {
+      fireEvent.change(select, { target: { value: level } })
+
+      await waitFor(() => expect(store.get(configAtom).language.level).toBe(level))
+      expect(storedConfig().language.level).toBe(level)
+      expect(select).toHaveValue(level)
+    }
+  })
+})
+
 describe("save failures", () => {
   it("reports the failure and the rollback instead of snapping back silently", async () => {
     const addToast = vi.spyOn(toastManager, "add")
@@ -371,5 +388,32 @@ describe("save failures", () => {
     )
     // The optimistic value was rolled back to what storage holds.
     await waitFor(() => expect(store.get(configAtom).pageTranslation.enabled).toBe(true))
+  })
+})
+
+describe("settings section routes", () => {
+  it("renders the section the floating button's route names", () => {
+    renderOptions(configWith())
+
+    const section = document.getElementById(TRANSLATION_SECTION_ID)
+    expect(section).not.toBeNull()
+    // The route's `?section=` value is that same id.
+    expect(buildTranslationSettingsRoute()).toContain(`section=${section!.id}`)
+  })
+
+  it("scrolls the route's section into view", async () => {
+    const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>()
+    const proto = Element.prototype as unknown as Record<string, unknown>
+    const original = proto.scrollIntoView
+    proto.scrollIntoView = scrollIntoView
+    window.location.hash = `#${buildTranslationSettingsRoute()}`
+    try {
+      renderOptions(configWith())
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" })
+    } finally {
+      proto.scrollIntoView = original
+      window.location.hash = ""
+    }
   })
 })

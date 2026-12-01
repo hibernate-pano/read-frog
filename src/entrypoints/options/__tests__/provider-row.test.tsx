@@ -172,3 +172,71 @@ describe("ProviderRow", () => {
     expect(screen.queryByRole("option", { name: "stale/model" })).not.toBeInTheDocument()
   })
 })
+
+describe("typing a provider field", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function renderTyping(onChange: (next: LLMProviderConfig) => void) {
+    return render(
+      <ProviderRow provider={GATEWAY} canDelete onDelete={() => {}} onChange={onChange} />,
+    )
+  }
+
+  it("writes a typed URL once, after the reader pauses", () => {
+    const onChange = vi.fn<(next: LLMProviderConfig) => void>()
+    renderTyping(onChange)
+    const field = screen.getByDisplayValue(GATEWAY.baseURL)
+
+    fireEvent.change(field, { target: { value: "http://127.0.0.1:1/v1" } })
+    fireEvent.change(field, { target: { value: "http://127.0.0.1:12/v1" } })
+    fireEvent.change(field, { target: { value: "http://127.0.0.1:123/v1" } })
+
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ baseURL: "http://127.0.0.1:123/v1" }),
+    )
+  })
+
+  it("writes an API key at once when the field is left", () => {
+    const onChange = vi.fn<(next: LLMProviderConfig) => void>()
+    renderTyping(onChange)
+    const field = screen.getByLabelText("optionsPage.providers.apiKey")
+
+    fireEvent.change(field, { target: { value: "sk-half-typed" } })
+    expect(onChange).not.toHaveBeenCalled()
+
+    fireEvent.blur(field)
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-half-typed" }))
+  })
+
+  it("writes a typed model before the row goes away", () => {
+    const onChange = vi.fn<(next: LLMProviderConfig) => void>()
+    const provider = { ...GATEWAY, model: { ...GATEWAY.model, customModel: "deepseek-chat" } }
+    const { unmount } = render(
+      <ProviderRow provider={provider} canDelete onDelete={() => {}} onChange={onChange} />,
+    )
+    const field = screen.getByDisplayValue("deepseek-chat")
+
+    fireEvent.change(field, { target: { value: "auto/last-word" } })
+    unmount()
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: expect.objectContaining({ customModel: "auto/last-word" }),
+      }),
+    )
+  })
+})

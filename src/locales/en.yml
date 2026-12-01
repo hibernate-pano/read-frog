@@ -94,7 +94,7 @@ configRecovery:
   descriptionBackedUp: Some of your previous settings could not be read, so they were backed up first. The affected parts are using defaults.
   resetSections: "$1 section(s) are using defaults."
   droppedProviderRows: "$1 provider row(s) were dropped as invalid."
-  download: Download the original settings
+  download: Download the original settings (contains your API keys)
   dismiss: Dismiss
 optionsPage:
   title: Read Frog Lite
@@ -140,6 +140,7 @@ optionsPage:
     disabledName: "$1 (off)"
     selectedDisabled: "$1 is switched off, so the features using it cannot translate."
     missing: The provider this setting names no longer exists.
+    modelListTruncated: "…(truncated)"
   translation:
     title: Translation
     enabled: Translate pages
@@ -155,6 +156,10 @@ optionsPage:
     languageDetectionLlm: AI model
     languageDetectionProvider: Detection provider
     languageDetectionNoProvider: No provider can run detection, so it stays on the built-in method.
+    level: Language level
+    levelBeginner: Beginner
+    levelIntermediate: Intermediate
+    levelAdvanced: Advanced
   subtitles:
     title: Video subtitles
     enabled: Translate subtitles

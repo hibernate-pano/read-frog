@@ -15,6 +15,7 @@ import { shouldSkipAsTargetLanguage } from "../target-language-skip"
 import { normalizeForComparison } from "../text-preparation"
 import { translateTextForPage } from "../translate-variants"
 import { isNumericContent } from "../ui/translation-utils"
+import { isOwnWrittenText } from "./translation-residual-registry"
 
 const log = createLogger("host/translate/core/translation-request")
 
@@ -52,6 +53,11 @@ export async function getPageTranslationSkipReason(
   config: Config,
 ): Promise<UntranslatedReason | null> {
   if (!text.trim() || isNumericContent(text)) return "noProse"
+  // A site re-render can freeze OUR translation into the page as the new
+  // "source" (#173). Checking before the length floors matters: a short
+  // translation is below both the target-language detection floor and often
+  // the user's minimum paragraph length, so those gates would let it through.
+  if (isOwnWrittenText(text)) return "ownOutput"
   if (await shouldFilterSmallParagraph(text, config)) return "tooShort"
   if (await shouldSkipAsTargetLanguage(text, config)) return "targetLanguage"
   return null

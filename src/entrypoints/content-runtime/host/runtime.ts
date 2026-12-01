@@ -48,9 +48,26 @@ export async function bootstrapHostContent(
   // config write; they stop when the top frame's stop reaches them.
   const cleanupConfigWatch =
     window === window.top
-      ? storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
+      ? storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config, previousConfig) => {
           const parsedConfig = configSchema.safeParse(config)
+          const previousParsedConfig = configSchema.safeParse(previousConfig)
           if (parsedConfig.success) {
+            // The residual registry answers "is this text OURS?" (#173). Its
+            // answers hold only for the configuration that produced them: a
+            // translation made for another target language, provider, or prompt
+            // is not our output for the current one, so it is forgotten rather
+            // than left to suppress a legitimate retranslation.
+            if (
+              previousParsedConfig.success &&
+              (parsedConfig.data.language.targetCode !==
+                previousParsedConfig.data.language.targetCode ||
+                JSON.stringify(parsedConfig.data.providersConfig) !==
+                  JSON.stringify(previousParsedConfig.data.providersConfig) ||
+                JSON.stringify(parsedConfig.data.pageTranslation.customPromptsConfig) !==
+                  JSON.stringify(previousParsedConfig.data.pageTranslation.customPromptsConfig))
+            ) {
+              clearResidualRegistry()
+            }
             manager.setTitleTranslationEnabled(
               parsedConfig.data.pageTranslation.page.translateTitle,
             )

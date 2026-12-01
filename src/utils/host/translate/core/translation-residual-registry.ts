@@ -43,6 +43,7 @@ import {
   TRANSLATABLE_ATTRIBUTE_NAMES,
   TRANSLATABLE_INPUT_VALUE_TYPES,
 } from "../dom/translation-html-attributes"
+import { prepareTranslationText } from "../text-preparation"
 import { markExtensionDrivenCharacterData } from "./translation-state"
 
 /**
@@ -76,6 +77,12 @@ export interface ResidualEntry {
   ambiguous: boolean
   /** False when a length floor makes this entry unusable for a restore. */
   restorable: boolean
+  /**
+   * `translated` after `prepareTranslationText`, computed once at
+   * registration: the identity query compares prepared text, and normalizing
+   * every entry on every paragraph would cost a regex run per entry.
+   */
+  prepared: string
 }
 
 /** Attribute key = name + NUL + value; the NUL cannot occur in either half. */
@@ -263,6 +270,7 @@ function registerEntry(
 
   const key = kind === "attr" ? attributeKey(name!, translated) : translated
   const restorable = countCodePoints(translated.trim()) >= RESIDUAL_MIN_TRANSLATED_LENGTH
+  const prepared = prepareTranslationText(translated)
 
   let existing = entries.get(key)
   if (existing && countPageCopies(kind, name, translated) === 0) {
@@ -284,7 +292,16 @@ function registerEntry(
     existing.restorable &&= restorable
     entries.set(key, existing)
   } else {
-    entries.set(key, { kind, name, translated, original, count: 1, ambiguous: false, restorable })
+    entries.set(key, {
+      kind,
+      name,
+      translated,
+      original,
+      count: 1,
+      ambiguous: false,
+      restorable,
+      prepared,
+    })
   }
 
   trackRunCopy(runId, key, 1)
@@ -313,6 +330,34 @@ export function registerResidualAttribute(
   runId: string,
 ): void {
   registerEntry("attr", name, translated, original, runId)
+}
+
+/**
+ * Whether this exact text is something WE wrote into the page (#173).
+ *
+ * A site that re-renders a region with `innerHTML = innerHTML` serializes the
+ * translation we swapped in, so the rewritten nodes hold OUR text as their new
+ * "source". Without this identity query the paragraph is translated a second
+ * time (a short translation is not caught by the target-language check, which
+ * refuses to detect languages on short input). The registry is the only place
+ * that knows which strings are ours.
+ *
+ * Every entry counts — `entries` and the LRU-`evicted` report-only map — and
+ * `restorable` is deliberately ignored: the 12-code-point floor only limits
+ * what can be written back at shutdown, not what we wrote in the first place.
+ * Comparison goes through `prepareTranslationText` on both sides, the same
+ * normalization the rest of the text matching uses.
+ */
+export function isOwnWrittenText(text: string): boolean {
+  const prepared = prepareTranslationText(text)
+  if (!prepared) return false
+  for (const entry of entries.values()) {
+    if (entry.prepared === prepared) return true
+  }
+  for (const entry of evicted.values()) {
+    if (entry.prepared === prepared) return true
+  }
+  return false
 }
 
 /**

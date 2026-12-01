@@ -12,6 +12,9 @@ import { getPageTranslationSessionId } from "./translation-session"
 export const UNTRANSLATED_REASONS = [
   // Nothing to translate: empty, numbers only, or formulas only.
   "noProse",
+  // This exact text is a translation we wrote ourselves, left in the page by a
+  // site re-render: translating it again would put wrong content on the page.
+  "ownOutput",
   // Shorter than the user's minimum paragraph length.
   "tooShort",
   // Already in the target language.

@@ -256,4 +256,51 @@ describe("translation residual registry", () => {
     }
     expect(registry.consumeResidualRegistry().unresolved).toBeGreaterThan(0)
   })
+
+  it("recognises text we wrote as its own, including a short translation", async () => {
+    const registry = await freshRegistry()
+    // Below the 12-code-point restore floor: unusable for a restore, still ours.
+    registry.registerResidualText(SHORT, "Original", "run-1")
+
+    expect(registry.isOwnWrittenText(SHORT)).toBe(true)
+    expect(registry.isOwnWrittenText("some other page text")).toBe(false)
+  })
+
+  it("compares through the shared text preparation on both sides", async () => {
+    const registry = await freshRegistry()
+    registry.registerResidualText(LONG_A, "Original", "run-1")
+
+    // Same invisible characters and surrounding whitespace the page text may
+    // carry after a serialize round-trip.
+    expect(registry.isOwnWrittenText(`\u200B${LONG_A}\uFEFF `)).toBe(true)
+  })
+
+  it("recognises an attribute value we wrote", async () => {
+    const registry = await freshRegistry()
+    registry.registerResidualAttribute("title", LONG_B, "", "run-1")
+
+    expect(registry.isOwnWrittenText(LONG_B)).toBe(true)
+  })
+
+  it("keeps recognising a string the LRU cap evicted", async () => {
+    const registry = await freshRegistry()
+    for (let i = 0; i <= registry.RESIDUAL_MAX_ENTRIES; i += 1) {
+      registry.registerResidualText(`译文串 ${i}，长度足够`, "Original", "run-1")
+    }
+
+    expect(registry.isOwnWrittenText("译文串 0，长度足够")).toBe(true)
+  })
+
+  it("forgets its own strings on a clear and on a consume", async () => {
+    const registry = await freshRegistry()
+    registry.registerResidualText(LONG_A, "Original", "run-1")
+    expect(registry.isOwnWrittenText(LONG_A)).toBe(true)
+    registry.clearResidualRegistry()
+    expect(registry.isOwnWrittenText(LONG_A)).toBe(false)
+
+    registry.registerResidualText(LONG_B, "Original", "run-2")
+    expect(registry.isOwnWrittenText(LONG_B)).toBe(true)
+    registry.consumeResidualRegistry()
+    expect(registry.isOwnWrittenText(LONG_B)).toBe(false)
+  })
 })

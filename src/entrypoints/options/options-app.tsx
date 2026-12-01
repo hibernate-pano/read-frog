@@ -24,6 +24,7 @@ import { resolveLanguageDetectionConfigForModeChange } from "@/utils/config/help
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
+import { defaultGlossaryTargetLang } from "@/utils/glossary/target-language"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { fetchProviderModels } from "@/utils/providers/model-list"
@@ -1173,7 +1174,10 @@ export function GlossarySection() {
       source: source.trim(),
       target: target.trim(),
       caseSensitive: false,
-      targetLang: config.language.targetCode,
+      // A term with no wording means "leave it alone", which is true whatever
+      // the page is translated into; filing it under today's target language
+      // would stop it firing the day the reader switches.
+      targetLang: defaultGlossaryTargetLang(target, config.language.targetCode),
     })
     await bumpGlossaryRevision()
     setSource("")

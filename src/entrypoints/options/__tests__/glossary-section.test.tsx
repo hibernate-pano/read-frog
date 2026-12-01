@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DEFAULT_GLOSSARY_CONFIG } from "@/utils/constants/glossary"
+import { ALL_LANGUAGES } from "@/utils/glossary/target-language"
 
 // The section's own words must be distinguishable, and the count in "N terms are
 // stored" has to be visible to the assertion: the shared facade mock drops
@@ -188,5 +189,45 @@ describe("several glossaries", () => {
     })
     fireEvent.click(screen.getByRole("button", { name: "optionsPage.glossary.create" }))
     await waitFor(() => expect(repository.createGlossary).toHaveBeenCalledWith("Physics"))
+  })
+})
+
+describe("a term's default target language", () => {
+  function typeTerm(source: string, target: string) {
+    fireEvent.change(screen.getByPlaceholderText("optionsPage.glossary.source"), {
+      target: { value: source },
+    })
+    fireEvent.change(screen.getByPlaceholderText("optionsPage.glossary.target"), {
+      target: { value: target },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "optionsPage.glossary.add" }))
+  }
+
+  it("files a term with no wording under every language", async () => {
+    renderSection(storedConfig({ language: { ...DEFAULT_CONFIG.language, targetCode: "ja" } }))
+    await screen.findByPlaceholderText("optionsPage.glossary.source")
+
+    typeTerm("围棋", "")
+
+    await waitFor(() =>
+      expect(repository.saveGlossaryTerm).toHaveBeenCalledWith(
+        "glossary-1",
+        expect.objectContaining({ targetLang: ALL_LANGUAGES }),
+      ),
+    )
+  })
+
+  it("keeps a wording under the page's target language", async () => {
+    renderSection(storedConfig({ language: { ...DEFAULT_CONFIG.language, targetCode: "ja" } }))
+    await screen.findByPlaceholderText("optionsPage.glossary.source")
+
+    typeTerm("围棋", "囲碁")
+
+    await waitFor(() =>
+      expect(repository.saveGlossaryTerm).toHaveBeenCalledWith(
+        "glossary-1",
+        expect.objectContaining({ targetLang: "ja" }),
+      ),
+    )
   })
 })

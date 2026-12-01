@@ -1,5 +1,5 @@
 ---
-"@read-frog/extension": minor
+"@read-frog/extension": patch
 ---
 
 feat(options): let the reader choose a language level

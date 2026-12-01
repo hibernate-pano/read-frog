@@ -95,6 +95,13 @@ const entries = new Map<string, ResidualEntry>()
 const evicted = new Map<string, ResidualEntry>()
 /** runId → (entry key → copies this run registered). */
 const copiesByRun = new Map<string, Map<string, number>>()
+/**
+ * Strings a route change left frozen on the page. They can never be restored —
+ * their mapping was dropped with the route that wrote them — but they are still
+ * OUR translation sitting in the site's DOM, so the next shutdown reports them
+ * instead of pretending the page is clean.
+ */
+let routeResidue = 0
 let toastShown = false
 
 function trackRunCopy(runId: string, key: string, delta: number): void {
@@ -216,16 +223,21 @@ function visitPage(
  * written earlier, so a stale count would make the string look ambiguous.
  */
 function countPageCopies(kind: "text" | "attr", name: string | undefined, value: string): number {
+  // `document.body` is null before the parser has produced one: at
+  // `document_start`, on `about:blank`, and in XML documents. There is no page
+  // to count copies on, and visiting a null root would throw on its children.
+  const root = document.body
+  if (!root) return 0
   let count = 0
   if (kind === "text") {
-    visitPage(document.body, {
+    visitPage(root, {
       text: (node) => {
         if (node.data === value) count += 1
       },
     })
     return count
   }
-  visitPage(document.body, {
+  visitPage(root, {
     element: (element) => {
       if (element.getAttribute(name!) === value) count += 1
     },
@@ -339,11 +351,21 @@ export function releaseResidualCopy(runId: string, translated: string, name?: st
 }
 
 /**
- * Drop the whole registry: entries belong to the current route only, so a
- * same-document URL change clears them. A cross-document navigation unmounts
- * the frame, and the module-level registry with it.
+ * Drop the restore map at a same-document route change. Entries belong to the
+ * route that produced them, so they are cleared: a string written on the old
+ * route must never be restored into the new one.
+ *
+ * What survives is the EVIDENCE. An entry the LRU cap had already dropped
+ * (`evicted`) and that is still visibly frozen on the page keeps no mapping —
+ * it can never write anything — but it is counted as route residue, so the
+ * next shutdown still tells the user "reload to get the original back"
+ * instead of leaving our translation on the page with a clean conscience.
+ * Evicted strings the page no longer shows are simply forgotten.
  */
 export function clearResidualRegistry(): void {
+  for (const entry of evicted.values()) {
+    if (countPageCopies(entry.kind, entry.name, entry.translated) > 0) routeResidue += 1
+  }
   entries.clear()
   evicted.clear()
   copiesByRun.clear()
@@ -372,6 +394,9 @@ export function claimResidualToast(): boolean {
 export function consumeResidualRegistry(): { restored: number; unresolved: number } {
   const pending = [...entries.values()]
   const reportOnly = [...evicted.values()]
+  // Residue a route change reported earlier: no mapping left, only the count.
+  const inheritedResidue = routeResidue
+  routeResidue = 0
   entries.clear()
   evicted.clear()
   copiesByRun.clear()
@@ -379,11 +404,21 @@ export function consumeResidualRegistry(): { restored: number; unresolved: numbe
   let restored = 0
   let unresolved = 0
 
-  if (pending.length === 0 && reportOnly.length === 0) return { restored, unresolved }
+  const root = document.body
+  if (!root) {
+    // No body to scan: nothing can be restored, but residue already known to
+    // be on the page still has to be reported, or a shutdown at
+    // `document_start` would swallow the warning.
+    return { restored, unresolved: inheritedResidue }
+  }
+
+  if (pending.length === 0 && reportOnly.length === 0) {
+    return { restored, unresolved: inheritedResidue }
+  }
 
   const textCopies = new Map<string, Text[]>()
   const attributeCopies = new Map<string, Element[]>()
-  visitPage(document.body, {
+  visitPage(root, {
     text: (node) => {
       const bucket = textCopies.get(node.data)
       if (bucket) bucket.push(node)
@@ -445,5 +480,5 @@ export function consumeResidualRegistry(): { restored: number; unresolved: numbe
     if (present) unresolved += 1
   }
 
-  return { restored, unresolved }
+  return { restored, unresolved: unresolved + inheritedResidue }
 }

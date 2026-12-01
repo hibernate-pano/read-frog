@@ -186,4 +186,44 @@ describe("translation residual registry", () => {
     node.data = LONG_A
     expect(registry.consumeResidualRegistry()).toEqual({ restored: 0, unresolved: 0 })
   })
+
+  it("survives a null document.body instead of throwing", async () => {
+    const registry = await freshRegistry()
+    const original = Object.getOwnPropertyDescriptor(Document.prototype, "body")
+    Object.defineProperty(document, "body", { value: null, configurable: true })
+    try {
+      // Registering counts page copies, and consuming scans the page: both must
+      // return quietly rather than throw on a page that has no body yet.
+      expect(() => registry.registerResidualText(LONG_A, "Original text", "run-1")).not.toThrow()
+      expect(registry.consumeResidualRegistry()).toEqual({ restored: 0, unresolved: 0 })
+    } finally {
+      if (original) Object.defineProperty(document, "body", original)
+      else delete (document as unknown as Record<string, unknown>).body
+    }
+  })
+
+  it("reports an evicted string that a route change left on the page", async () => {
+    const registry = await freshRegistry()
+    // Fill past the LRU cap so the first entry is evicted, then keep its text on
+    // the page: the mapping is gone, but the string is still ours and visible.
+    const evictedText = "被挤出的译文串，长度足够，用于验证路由切换后仍然上报。"
+    registry.registerResidualText(evictedText, "Evicted original", "run-evict")
+    const evictedNode = writeTextNode(evictedText)
+    for (let i = 0; i < 2001; i += 1) {
+      registry.registerResidualText(
+        `填充译文串编号 ${i}，长度足够用于淘汰。`,
+        `filler ${i}`,
+        `run-fill-${i}`,
+      )
+    }
+
+    registry.clearResidualRegistry()
+    // Nothing is restorable after the route change, but the frozen string must
+    // still be reported: a clean-looking shutdown here would be the original
+    // bug in a new coat.
+    expect(evictedNode.data).toBe(evictedText)
+    const result = registry.consumeResidualRegistry()
+    expect(result.restored).toBe(0)
+    expect(result.unresolved).toBeGreaterThan(0)
+  })
 })

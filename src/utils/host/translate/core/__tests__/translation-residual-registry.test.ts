@@ -226,4 +226,34 @@ describe("translation residual registry", () => {
     expect(result.restored).toBe(0)
     expect(result.unresolved).toBeGreaterThan(0)
   })
+
+  it("scans the page once per route change, not once per entry", async () => {
+    const registry = await freshRegistry()
+    // Enough entries that a per-entry rescan would be unmistakable, plus one
+    // string the page still shows so the scan actually has work to do.
+    const shown = "路由切换后仍留在页面上的译文串，长度足够。"
+    registry.registerResidualText(shown, "Shown original", "run-shown")
+    writeTextNode(shown)
+    for (let i = 0; i < 2000; i += 1) {
+      registry.registerResidualText(
+        `批量译文串 ${i}，长度足够用于计数。`,
+        `bulk ${i}`,
+        `run-bulk-${i}`,
+      )
+    }
+
+    // A page walk is exactly one TreeWalker per scope; counting them measures
+    // how many times the page is read, which is what must stay constant.
+    const visitSpy = vi.spyOn(Document.prototype, "createTreeWalker")
+    try {
+      registry.clearResidualRegistry()
+      // snapshotPage calls deepQueryAllSelector once; visitPage adds one more
+      // per open shadow root. A per-entry rescan would be ~2000 calls.
+      expect(visitSpy.mock.calls.length).toBeGreaterThan(0)
+      expect(visitSpy.mock.calls.length).toBeLessThan(5)
+    } finally {
+      visitSpy.mockRestore()
+    }
+    expect(registry.consumeResidualRegistry().unresolved).toBeGreaterThan(0)
+  })
 })

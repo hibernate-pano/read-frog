@@ -351,20 +351,66 @@ export function releaseResidualCopy(runId: string, translated: string, name?: st
 }
 
 /**
+ * Everything the page currently shows that we might have written, read in ONE
+ * pass: text nodes and translatable attribute values, keyed by value. Every
+ * caller that needs "what is on the page right now" reads it through here — a
+ * per-entry rescan would make a route change (up to `RESIDUAL_MAX_ENTRIES`
+ * entries) cost one full page walk per entry.
+ */
+function snapshotPage(root: HTMLElement): {
+  textCopies: Map<string, Text[]>
+  attributeCopies: Map<string, Element[]>
+} {
+  const textCopies = new Map<string, Text[]>()
+  const attributeCopies = new Map<string, Element[]>()
+  visitPage(root, {
+    text: (node) => {
+      const bucket = textCopies.get(node.data)
+      if (bucket) bucket.push(node)
+      else textCopies.set(node.data, [node])
+    },
+    element: (element) => {
+      for (const { name, value } of translatableAttributeValues(element)) {
+        const key = attributeKey(name, value)
+        const bucket = attributeCopies.get(key)
+        if (bucket) bucket.push(element)
+        else attributeCopies.set(key, [element])
+      }
+    },
+  })
+  return { textCopies, attributeCopies }
+}
+
+/**
  * Drop the restore map at a same-document route change. Entries belong to the
  * route that produced them, so they are cleared: a string written on the old
  * route must never be restored into the new one.
  *
- * What survives is the EVIDENCE. An entry the LRU cap had already dropped
- * (`evicted`) and that is still visibly frozen on the page keeps no mapping —
- * it can never write anything — but it is counted as route residue, so the
- * next shutdown still tells the user "reload to get the original back"
+ * What survives is the EVIDENCE. A string the page still shows keeps no
+ * mapping — it can never write anything — but it is counted as route residue,
+ * so the next shutdown still tells the user "reload to get the original back"
  * instead of leaving our translation on the page with a clean conscience.
- * Evicted strings the page no longer shows are simply forgotten.
+ *
+ * That covers BOTH maps. `entries` still had a mapping and `evicted` had lost
+ * one to the LRU cap, but a route change invalidates the mapping either way:
+ * restoring across routes could write an old route's original into a string
+ * the new route happens to share. So both become report-only here — the reason
+ * to keep them is the same, and only `entries` is worth mentioning separately
+ * because clearing it is what stops the cross-route write.
  */
 export function clearResidualRegistry(): void {
-  for (const entry of evicted.values()) {
-    if (countPageCopies(entry.kind, entry.name, entry.translated) > 0) routeResidue += 1
+  const root = document.body
+  if (root && (entries.size > 0 || evicted.size > 0)) {
+    const { textCopies, attributeCopies } = snapshotPage(root)
+    // One pass over both maps: a route change invalidates every mapping, so
+    // what matters is only whether the string is still visible.
+    for (const entry of [...entries.values(), ...evicted.values()]) {
+      const shown =
+        entry.kind === "text"
+          ? (textCopies.get(entry.translated)?.length ?? 0) > 0
+          : (attributeCopies.get(attributeKey(entry.name!, entry.translated))?.length ?? 0) > 0
+      if (shown) routeResidue += 1
+    }
   }
   entries.clear()
   evicted.clear()
@@ -416,23 +462,7 @@ export function consumeResidualRegistry(): { restored: number; unresolved: numbe
     return { restored, unresolved: inheritedResidue }
   }
 
-  const textCopies = new Map<string, Text[]>()
-  const attributeCopies = new Map<string, Element[]>()
-  visitPage(root, {
-    text: (node) => {
-      const bucket = textCopies.get(node.data)
-      if (bucket) bucket.push(node)
-      else textCopies.set(node.data, [node])
-    },
-    element: (element) => {
-      for (const { name, value } of translatableAttributeValues(element)) {
-        const key = attributeKey(name, value)
-        const bucket = attributeCopies.get(key)
-        if (bucket) bucket.push(element)
-        else attributeCopies.set(key, [element])
-      }
-    },
-  })
+  const { textCopies, attributeCopies } = snapshotPage(root)
 
   for (const entry of pending) {
     const matching =

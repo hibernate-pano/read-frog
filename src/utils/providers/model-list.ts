@@ -1,4 +1,5 @@
 import type { LLMProviderConfig } from "@/types/config/provider"
+import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { getProviderHeadersWithOverride } from "./headers"
 import { getProviderModelsURL } from "./models-url"
@@ -7,7 +8,9 @@ import { getProviderModelsURL } from "./models-url"
 const ERROR_BODY_LIMIT = 2048
 
 function truncateForDisplay(text: string, limit = ERROR_BODY_LIMIT): string {
-  return text.length > limit ? `${text.slice(0, limit)}…已截断` : text
+  return text.length > limit
+    ? `${text.slice(0, limit)}${i18n.t("optionsPage.providers.modelListTruncated")}`
+    : text
 }
 
 /**

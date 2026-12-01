@@ -140,6 +140,7 @@ optionsPage:
     disabledName: "$1 (off)"
     selectedDisabled: "$1 is switched off, so the features using it cannot translate."
     missing: The provider this setting names no longer exists.
+    modelListTruncated: "…(truncated)"
   translation:
     title: Translation
     enabled: Translate pages

@@ -140,6 +140,7 @@ optionsPage:
     disabledName: "$1（已停用）"
     selectedDisabled: "$1 已停用，使用它的功能无法翻译。"
     missing: 此设置指向的服务商已不存在。
+    modelListTruncated: "…已截断"
   translation:
     title: 翻译
     enabled: 启用整页翻译

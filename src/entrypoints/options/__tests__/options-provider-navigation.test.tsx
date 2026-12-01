@@ -184,4 +184,16 @@ describe("section route without a provider", () => {
       expect(input).not.toHaveClass("ring-2")
     }
   })
+
+  it("scrolls the provider config section when the route names no provider", () => {
+    window.location.hash = "#/api-providers?section=provider-config"
+
+    renderOptions()
+
+    const section = document.getElementById("provider-config")
+    expect(section).not.toBeNull()
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" })
+    expect(scrollIntoView.mock.instances[0]).toBe(section)
+  })
 })

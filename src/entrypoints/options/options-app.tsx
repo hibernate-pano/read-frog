@@ -31,6 +31,7 @@ import {
   getRequestedProviderId,
   getRequestedSection,
   providerRowAnchorId,
+  PROVIDER_CONFIG_SECTION_ID,
   shouldHighlightApiKey,
   TRANSLATION_SECTION_ID,
 } from "@/utils/navigation"
@@ -311,7 +312,11 @@ export function OptionsApp() {
         </Row>
       </Section>
 
-      <Section title={t("optionsPage.providers.title")} hint={t("optionsPage.providers.hint")}>
+      <Section
+        id={PROVIDER_CONFIG_SECTION_ID}
+        title={t("optionsPage.providers.title")}
+        hint={t("optionsPage.providers.hint")}
+      >
         {config.providersConfig.map((provider, index) => (
           <ProviderRow
             key={provider.id}

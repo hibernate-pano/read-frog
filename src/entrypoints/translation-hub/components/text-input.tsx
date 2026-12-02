@@ -19,9 +19,10 @@ export function TextInput() {
   const setTranslateRequest = useSetAtom(translateRequestAtom)
   const hubConfig = useAtomValue(configFieldsAtomMap.translationHub)
   const pageTranslation = useAtomValue(configFieldsAtomMap.pageTranslation)
+  const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
 
   const handleTranslate = () => {
-    if (!value.trim()) return
+    if (!value.trim() || providersConfig.length === 0) return
     setTranslateRequest({
       inputText: value,
       sourceLanguage: sourceLangCode,
@@ -55,7 +56,11 @@ export function TextInput() {
       />
 
       <div className="absolute right-3 bottom-3 flex items-center gap-1">
-        <Button onClick={handleTranslate} disabled={!value.trim()} size="sm">
+        <Button
+          onClick={handleTranslate}
+          disabled={!value.trim() || providersConfig.length === 0}
+          size="sm"
+        >
           {i18n.t("translationHub.translate")}
           <span className="ml-2 text-caption">⌘↵</span>
         </Button>

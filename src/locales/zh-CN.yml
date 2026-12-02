@@ -1916,6 +1916,8 @@ subtitles:
   usingAiSubtitles: 正在使用 AI 字幕中
   settings: 字幕设置
   autoStartOnPlatform: "在 $1 上自动开启"
+  offOnPlatform: "字幕翻译已在 $1 上关闭"
+  restoreAutoOnPlatform: 恢复自动开启
   toggle:
     enabled: 字幕翻译已开启
     disabled: 字幕翻译已关闭
@@ -1930,6 +1932,7 @@ subtitles:
     loading: Read Frog 字幕加载中
     translating: 翻译中…
     error: 发生错误
+    retry: 重试
   errors:
     http429: 429 youtube 字幕接口请求次数过多，请稍后再试
     http404: 404 未找到 youtube 字幕
@@ -1941,7 +1944,7 @@ subtitles:
     fetchSubTimeout: 获取字幕超时
     buttonNotFound: 字幕按钮未找到
     noSubtitlesFound: 当前视频没有字幕
-    trackFileNotLoaded: 字幕加载失败，请刷新页面后重试
+    trackFileNotLoaded: 字幕加载失败，请重试
     videoNotFound: 视频元素未找到
     controlsBarNotFound: 控制栏未找到
     aiRateLimited: 请求过于频繁，请稍后再试

@@ -26,4 +26,8 @@ describe("floating button config validation", () => {
   it("accepts the default floating button config", () => {
     expect(floatingButtonSchema.safeParse(DEFAULT_CONFIG.floatingButton).success).toBe(true)
   })
+
+  it("defaults a fresh install to translating the page", () => {
+    expect(DEFAULT_CONFIG.floatingButton.clickAction).toBe("translate")
+  })
 })

@@ -106,6 +106,8 @@ export class SubtitlesSwitch {
       void this.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, options)
     } else {
       this.getScheduler()?.hide()
+      // A persistent empty/error state must not outlive the toggle it belonged to.
+      this.getScheduler()?.setState("idle")
       this.nativeCaptions.showNativeSubtitles()
       this.session.translationCoordinator?.stop()
       // Nothing waits on a start the reader turned off: it may never settle.

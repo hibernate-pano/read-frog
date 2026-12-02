@@ -4,6 +4,7 @@ import {
   TEXT_TRACK_CUE_WAIT_TIMEOUT_MS,
   TEXT_TRACK_NATIVE_REHIDE_DELAY_MS,
 } from "@/utils/constants/subtitles"
+import { NoSubtitlesError, TrackFileNotLoadedError } from "@/utils/subtitles/errors"
 import { TextTrackFetcher } from ".."
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
@@ -58,6 +59,22 @@ function createFetcher(video: HTMLVideoElement | null, videoId = "1") {
   return new TextTrackFetcher({ resolveVideo: () => video, getVideoId: () => videoId })
 }
 
+class FakeTrackElement {
+  readyState = 0
+}
+
+function trackElements(...elements: FakeTrackElement[]) {
+  return {
+    item: (index: number) => elements[index] ?? null,
+  } as unknown as NodeListOf<HTMLTrackElement>
+}
+
+function videoWithTrackElements(tracks: FakeTrack[], elements: FakeTrackElement[]) {
+  const video = videoWith(...tracks) as unknown as Record<string, unknown>
+  video.querySelectorAll = () => trackElements(...elements)
+  return video as unknown as HTMLVideoElement
+}
+
 describe("TextTrackFetcher", () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
@@ -76,6 +93,36 @@ describe("TextTrackFetcher", () => {
     english.loadCues("hello")
     await createFetcher(videoWith(english, japanese)).hasAvailableSubtitles()
     expect(english.mode).toBe("hidden")
+  })
+
+  it("reports a caption file that failed to load as a load failure, not an empty video", async () => {
+    const track = new FakeTrack("subtitles", "English", "en", "hidden")
+    const element = new FakeTrackElement()
+    element.readyState = 3
+    const fetcher = createFetcher(videoWithTrackElements([track], [element]))
+
+    await expect(fetcher.fetch()).rejects.toBeInstanceOf(TrackFileNotLoadedError)
+  })
+
+  it("reports a caption file that loaded with no cues as empty, right away", async () => {
+    const track = new FakeTrack("subtitles", "English", "en", "hidden")
+    const element = new FakeTrackElement()
+    element.readyState = 2
+    const fetcher = createFetcher(videoWithTrackElements([track], [element]))
+
+    await expect(fetcher.fetch()).rejects.toBeInstanceOf(NoSubtitlesError)
+    // No timeout was waited out: the first pass read the element's state.
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it("still loads a normal caption file through its element", async () => {
+    const track = new FakeTrack("subtitles", "English", "en", "hidden")
+    track.loadCues("hello")
+    const element = new FakeTrackElement()
+    element.readyState = 2
+    const fetcher = createFetcher(videoWithTrackElements([track], [element]))
+
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hello", start: 0, end: 1000 }])
   })
 
   it("waits for cues that load after the request", async () => {

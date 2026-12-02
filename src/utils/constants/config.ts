@@ -52,7 +52,7 @@ export const DEFAULT_DETECTED_CODE = "en" as const
  * (TTS, custom actions, the translation hub's hosted side, the side panel, site
  * rules, the hosted Built-in AI) — see migration-scripts/v131-to-v132.ts.
  */
-export const CONFIG_SCHEMA_VERSION = 132
+export const CONFIG_SCHEMA_VERSION = 133
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"

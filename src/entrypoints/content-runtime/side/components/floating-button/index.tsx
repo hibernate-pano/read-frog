@@ -195,7 +195,12 @@ export default function FloatingButton() {
   }
 
   const handleFloatingButtonClick = () => {
-    if (floatingButton.clickAction === "translate") {
+    // "panel" is a retired action: this build has no side panel, so a config
+    // that still carries it (before the v133 migration runs) translates instead
+    // of leaving the click with nothing to do.
+    const clickAction =
+      floatingButton.clickAction === "panel" ? "translate" : floatingButton.clickAction
+    if (clickAction === "translate") {
       if (!isFeatureOn(config, "pageTranslation")) {
         showPageTranslationOffToast()
         return

@@ -8,6 +8,7 @@ import {
   NoSubtitlesError,
   OverlaySubtitlesError,
   ToastSubtitlesError,
+  TrackFileNotLoadedError,
   VideoNotFoundError,
 } from "@/utils/subtitles/errors"
 import {
@@ -1353,8 +1354,22 @@ describe("universalVideoAdapter", () => {
 
       expect(scheduler.setState).toHaveBeenCalledWith("error", {
         message: new NoSubtitlesError().message,
+        persistent: true,
       })
       expect(scheduler.isActive()).toBe(true)
+    })
+
+    it("offers a retry when the caption file could not be read", async () => {
+      const { adapter, scheduler, subtitlesFetcher } = setUpVideoWithoutSubtitles()
+      subtitlesFetcher.hasAvailableSubtitles.mockRejectedValue(new TrackFileNotLoadedError())
+
+      await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE)
+
+      expect(scheduler.setState).toHaveBeenCalledWith("error", {
+        message: new TrackFileNotLoadedError().message,
+        persistent: true,
+        retry: true,
+      })
     })
   })
 

@@ -8,6 +8,7 @@ import type {
 import { deepmerge } from "deepmerge-ts"
 import { useAtom } from "jotai"
 import { use } from "react"
+import { Button } from "@/components/ui/base-ui/button"
 import {
   Select,
   SelectContent,
@@ -41,14 +42,40 @@ function SelectRow({ label, children }: { label: string; children: ReactNode }) 
 
 /**
  * Whether this site's videos start translated: moves the site between "manual" and "auto".
- * "Off" is left to the options page, since it takes away the button this panel opens from.
- * Like the auto-start setting itself, it applies from the next video on.
+ * When the site is off, this row says so and offers the one action that turns it back
+ * on — the switch itself is not shown, because flipping it would silently rewrite "off".
  */
 function AutoStartRow() {
   const { platform } = useSubtitlesUI()
   const [config, setConfig] = useAtom(configFieldsAtomMap.videoSubtitles, { store: subtitlesStore })
   const switchId = "read-frog-subtitles-auto-start"
-  const label = i18n.t("subtitles.autoStartOnPlatform", [SUBTITLES_PLATFORM_NAMES[platform]])
+  const platformName = SUBTITLES_PLATFORM_NAMES[platform]
+  const label = i18n.t("subtitles.autoStartOnPlatform", [platformName])
+  const isOff = config.platforms[platform] === "off"
+  const restoreLabel = i18n.t("subtitles.restoreAutoOnPlatform")
+
+  if (isOff) {
+    return (
+      <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-2">
+        <span className="min-w-0 truncate text-body">
+          {i18n.t("subtitles.offOnPlatform", [platformName])}
+        </span>
+        <Button
+          type="button"
+          variant="outline-accent"
+          size="xs"
+          className="shrink-0"
+          onClick={() => {
+            void setConfig((current) => ({
+              platforms: { ...current.platforms, [platform]: "auto" },
+            }))
+          }}
+        >
+          {restoreLabel}
+        </Button>
+      </div>
+    )
+  }
 
   return (
     // Laid out like SelectRow, but the label wraps: a switch is narrow, and the site name in

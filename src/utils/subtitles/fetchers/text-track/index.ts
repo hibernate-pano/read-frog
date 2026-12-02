@@ -6,7 +6,12 @@ import {
   TEXT_TRACK_NATIVE_REHIDE_DELAY_MS,
 } from "@/utils/constants/subtitles"
 import { pollUntil } from "@/utils/poll"
-import { NoSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
+import { sleep } from "@/utils/sleep"
+import {
+  NoSubtitlesError,
+  TrackFileNotLoadedError,
+  VideoNotFoundError,
+} from "@/utils/subtitles/errors"
 import { alignToVideo, cuesToFragments } from "./cues"
 
 interface TextTrackFetcherOptions {
@@ -18,6 +23,10 @@ interface TextTrackFetcherOptions {
 }
 
 const SUBTITLE_KINDS = new Set<TextTrackKind>(["subtitles", "captions"])
+
+// HTMLTrackElement.readyState: NONE = 0, LOADING = 1, LOADED = 2, ERROR = 3.
+const TEXT_TRACK_ELEMENT_LOADED = 2
+const TEXT_TRACK_ELEMENT_ERROR = 3
 
 export class TextTrackFetcher implements SubtitlesFetcher {
   private subtitles: SubtitlesFragment[] = []
@@ -55,7 +64,7 @@ export class TextTrackFetcher implements SubtitlesFetcher {
     }
 
     this.ensureLoading(track)
-    const raw = cuesToFragments(await this.waitForCues(track))
+    const raw = cuesToFragments(await this.waitForCues(video, track))
     const fragments = this.options.isBroadcastTimed?.(track)
       ? alignToVideo(raw, await this.waitForDuration(video))
       : raw
@@ -204,15 +213,41 @@ export class TextTrackFetcher implements SubtitlesFetcher {
     }
   }
 
-  private async waitForCues(track: TextTrack): Promise<TextTrackCueList> {
-    const cues = await pollUntil(() => (track.cues?.length ? track.cues : null), {
-      timeoutMs: TEXT_TRACK_CUE_WAIT_TIMEOUT_MS,
-      intervalMs: TEXT_TRACK_CUE_POLL_INTERVAL_MS,
-    })
-    if (!cues) {
-      throw new NoSubtitlesError()
+  private async waitForCues(video: HTMLVideoElement, track: TextTrack): Promise<TextTrackCueList> {
+    // A caption file that failed to load never gets a cue; waiting out the timeout
+    // would leave the player saying it is still loading. The track element tells us
+    // as soon as the file is missing, and also when it loaded a file with no cues.
+    const element = this.trackElement(video, track)
+    const deadline = Date.now() + TEXT_TRACK_CUE_WAIT_TIMEOUT_MS
+
+    while (true) {
+      if (element?.readyState === TEXT_TRACK_ELEMENT_ERROR) {
+        throw new TrackFileNotLoadedError()
+      }
+      if (track.cues?.length) {
+        return track.cues
+      }
+      if (element?.readyState === TEXT_TRACK_ELEMENT_LOADED) {
+        throw new NoSubtitlesError()
+      }
+      if (Date.now() >= deadline) {
+        throw new NoSubtitlesError()
+      }
+      await sleep(TEXT_TRACK_CUE_POLL_INTERVAL_MS)
     }
-    return cues
+  }
+
+  /**
+   * The element that declared `track`. The textTracks list keeps track elements'
+   * tracks in document order, so the index is the same in both lists; a track the
+   * site built in script has no element and stays a wait for cues.
+   */
+  private trackElement(video: HTMLVideoElement, track: TextTrack): HTMLTrackElement | null {
+    if (typeof video.querySelectorAll !== "function") return null
+
+    const index = Array.from(video.textTracks).indexOf(track)
+    if (index < 0) return null
+    return video.querySelectorAll("track").item(index)
   }
 
   // Cues can land before the video's length is known (NaN before metadata, Infinity until a

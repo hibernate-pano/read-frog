@@ -32,7 +32,7 @@ vi.mock("@/utils/atoms/config", async () => {
       enabled: true,
       position: 0.66,
       side: "right",
-      clickAction: "panel",
+      clickAction: "translate",
       disabledFloatingButtonPatterns: [],
       locked: false,
     },
@@ -59,7 +59,6 @@ vi.mock("../../../atoms", () => ({
   enablePageTranslationAtom: atom({ enabled: false }),
   isDraggingButtonAtom: atom(false),
   isFloatingButtonHiddenUntilReloadAtom: atom(false),
-  isSideOpenAtom: atom(false),
 }))
 
 vi.mock("../../../main", () => ({
@@ -411,6 +410,34 @@ describe("floatingButton controls", () => {
     )
   })
 
+  it("translates on click when the config still asks for the retired panel action", () => {
+    vi.useFakeTimers()
+    renderFloatingButton({ clickAction: "panel" })
+
+    const mainButton = getMainButton()
+
+    fireEvent.pointerDown(mainButton, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 900,
+      clientY: 500,
+    })
+    vi.advanceTimersByTime(349)
+    fireEvent.pointerUp(mainButton, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 900,
+      clientY: 500,
+    })
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      "tryToSetEnablePageTranslationOnContentScript",
+      expect.objectContaining({ enabled: true }),
+    )
+  })
+
   it("says page translation is off, with a way to its switch, when a click is set to translate the page", () => {
     vi.useFakeTimers()
     const { store } = renderFloatingButton({ clickAction: "translate" })
@@ -444,7 +471,7 @@ describe("floatingButton controls", () => {
       clientY: 500,
     })
 
-    // Neither translates nor opens the panel instead.
+    // Neither translates nor falls back to the retired panel action.
     expect(sendMessage).not.toHaveBeenCalled()
     expect(toastAddMock).toHaveBeenCalledExactlyOnceWith({
       id: "page-translation-off",

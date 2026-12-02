@@ -62,6 +62,13 @@ export const subtitlesStateAtom = atom<StateData | null>(null)
 
 export const subtitlesVisibleAtom = atom<boolean>(false)
 
+/**
+ * The host this page is on is set to "off" in the options page. Kept apart from
+ * the stored config so the button can go away, and come back after "restore
+ * auto", without reloading the page.
+ */
+export const subtitlesOffOnHostAtom = atom<boolean>(false)
+
 export const subtitlesSourceAtom = atom<SubtitlesSource>(SUBTITLES_SOURCE.NATIVE)
 
 export const subtitlesSettingsPanelOpenAtom = atom<boolean>(false)

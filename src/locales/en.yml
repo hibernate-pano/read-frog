@@ -2053,6 +2053,8 @@ subtitles:
   usingAiSubtitles: Using AI subtitles
   settings: Subtitle settings
   autoStartOnPlatform: "Auto-start on $1"
+  offOnPlatform: "Subtitle translation is off on $1"
+  restoreAutoOnPlatform: Restore auto-start
   toggle:
     enabled: Subtitle translation on
     disabled: Subtitle translation off
@@ -2067,6 +2069,7 @@ subtitles:
     loading: Read Frog loading captions
     translating: Translating…
     error: Error occurred
+    retry: Retry
   errors:
     http429: 429 Too many requests to youtube subtitle API, please try again later
     http404: 404 Youtube captions not found
@@ -2078,7 +2081,7 @@ subtitles:
     fetchSubTimeout: Fetching captions timed out
     buttonNotFound: Subtitle button not found
     noSubtitlesFound: No subtitles available for this video
-    trackFileNotLoaded: Subtitles failed to load, please try refreshing the page
+    trackFileNotLoaded: Subtitles failed to load. Please try again.
     videoNotFound: Video element not found
     controlsBarNotFound: Controls bar not found
     aiRateLimited: Too many requests, please try again later

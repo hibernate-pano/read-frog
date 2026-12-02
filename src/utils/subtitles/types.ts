@@ -9,6 +9,11 @@ export interface StateData {
    * must not disappear while it is. The coordinator takes it down itself.
    */
   persistent?: boolean
+  /**
+   * Offers a retry beside the message. Only set when the same action can
+   * actually succeed on a second try, such as a caption file that failed to load.
+   */
+  retry?: boolean
 }
 
 export interface SubtitlesFragment {

@@ -5,7 +5,12 @@ import type { SubtitlesSwitch } from "./subtitles-switch"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import { getLocalConfig } from "@/utils/config/storage"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
-import { NoSubtitlesError, ToastSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
+import {
+  NoSubtitlesError,
+  ToastSubtitlesError,
+  TrackFileNotLoadedError,
+  VideoNotFoundError,
+} from "@/utils/subtitles/errors"
 import { showSubtitlesErrorToast } from "@/utils/subtitles/toast"
 import { adPlayingAtom, subtitlesStore } from "../atoms"
 
@@ -194,6 +199,21 @@ export class SubtitlesStarter {
         // the player forever after a wall.
         this.getScheduler()?.setState("idle")
         showSubtitlesErrorToast(errorMessage, error.action)
+      } else if (error instanceof NoSubtitlesError) {
+        // An empty outcome, not a failure that goes away by itself: the video has
+        // no cues. Keep it up until the reader turns subtitles off or picks another.
+        this.getScheduler()?.setState("error", {
+          message: this.config.silentErrors ? "" : errorMessage,
+          persistent: true,
+        })
+      } else if (error instanceof TrackFileNotLoadedError) {
+        // The track is there but its file could not be read. Offer the one action
+        // that can help, and keep the message until the reader takes it.
+        this.getScheduler()?.setState("error", {
+          message: this.config.silentErrors ? "" : errorMessage,
+          persistent: true,
+          retry: true,
+        })
       } else {
         this.getScheduler()?.setState("error", {
           message: this.config.silentErrors ? "" : errorMessage,

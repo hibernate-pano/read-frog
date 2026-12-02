@@ -1,4 +1,5 @@
 import type { SubtitlesState } from "@/utils/subtitles/types"
+import { Button } from "@/components/ui/base-ui/button"
 import { STATE_MESSAGE_CLASS } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
 
@@ -19,9 +20,10 @@ const STATE_CONFIG: Record<
 interface StateMessageProps {
   state?: Exclude<SubtitlesState, "idle">
   message?: string
+  retry?: () => void
 }
 
-export function StateMessage({ state, message }: StateMessageProps) {
+export function StateMessage({ state, message, retry }: StateMessageProps) {
   if (!state) return null
 
   const { color, getText } = STATE_CONFIG[state]
@@ -41,7 +43,7 @@ export function StateMessage({ state, message }: StateMessageProps) {
       }}
     >
       <div
-        className="flex items-center justify-center rounded-[var(--rf-glass-radius-box)] border border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill)] px-3 py-2 text-body font-medium whitespace-nowrap shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] backdrop-blur-[var(--rf-glass-blur)] backdrop-saturate-[var(--rf-glass-saturate)]"
+        className="flex items-center justify-center gap-2 rounded-[var(--rf-glass-radius-box)] border border-[var(--rf-glass-line)] bg-[var(--rf-glass-fill)] px-3 py-2 text-body font-medium whitespace-nowrap shadow-[var(--rf-glass-highlight),0_12px_32px_-12px_oklch(0_0_0/55%)] backdrop-blur-[var(--rf-glass-blur)] backdrop-saturate-[var(--rf-glass-saturate)]"
         style={{ color }}
         title={text}
       >
@@ -50,6 +52,11 @@ export function StateMessage({ state, message }: StateMessageProps) {
         <span className={state === "loading" ? "shimmer truncate shimmer-color-white" : "truncate"}>
           {text}
         </span>
+        {retry && (
+          <Button type="button" variant="accent" size="xs" className="shrink-0" onClick={retry}>
+            {i18n.t("subtitles.state.retry")}
+          </Button>
+        )}
       </div>
     </div>
   )

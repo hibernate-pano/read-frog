@@ -7,17 +7,21 @@ import { showAnchoredSubtitlesToast, subtitlesAnchoredToastManager } from "@/uti
 import { SubtitlesContainer } from "../subtitles-container"
 
 vi.mock("../../atoms", async () => {
-  const { atom } = await import("jotai")
+  const { atom, createStore } = await import("jotai")
   return {
     subtitlesDisplayAtom: atom({ stateData: null, isVisible: false }),
     subtitlesShowContentAtom: atom(false),
     subtitlesShowStateAtom: atom(undefined),
+    subtitlesStateAtom: atom(null),
+    subtitlesStore: createStore(),
   }
 })
 vi.mock("../../learning/word-lookup-card", () => ({ WordLookupCard: () => null }))
 vi.mock("../state-message", () => ({ StateMessage: () => null }))
 vi.mock("../subtitles-settings-panel", () => ({ SubtitlesSettingsPanel: () => null }))
-vi.mock("../subtitles-ui-context", () => ({ useSubtitlesUI: () => ({ embedded: false }) }))
+vi.mock("../subtitles-ui-context", () => ({
+  useSubtitlesUI: () => ({ embedded: false, toggleSubtitles: () => {} }),
+}))
 vi.mock("../subtitles-view", () => ({ SubtitlesView: () => null }))
 vi.mock("../use-subtitles-custom-css", () => ({ useSubtitlesCustomCSS: () => {} }))
 

@@ -102,4 +102,24 @@ describe("the settings page's auto-start switch", () => {
       expect((await storedPlatforms()).youtube).toBe("manual")
     })
   })
+
+  it("says the site is off instead of showing an unchecked switch, and leaves it off", async () => {
+    await renderSettingsOn("youtube", configWith({ youtube: "off" }))
+
+    expect(screen.queryByRole("switch", { name: LABEL })).toBeNull()
+    expect(screen.getByText("subtitles.offOnPlatform")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "subtitles.restoreAutoOnPlatform" })).toBeVisible()
+    expect((await storedPlatforms()).youtube).toBe("off")
+  })
+
+  it("restores auto from the off row", async () => {
+    await renderSettingsOn("youtube", configWith({ youtube: "off" }))
+
+    fireEvent.click(screen.getByRole("button", { name: "subtitles.restoreAutoOnPlatform" }))
+
+    await waitFor(async () => {
+      expect((await storedPlatforms()).youtube).toBe("auto")
+    })
+    expect(await screen.findByRole("switch", { name: LABEL })).toBeChecked()
+  })
 })

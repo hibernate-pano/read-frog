@@ -1,6 +1,7 @@
 import type { ContentScriptContext } from "#imports"
 import type { Config } from "@/types/config/config"
 import { bootstrapSubtitlesRuntime } from "@/entrypoints/subtitles.content/runtime"
+import { watchSiteOffOnHost } from "@/entrypoints/subtitles.content/watch-site-off"
 import { getLocalConfig } from "@/utils/config/storage"
 import { getTopPageUrl } from "@/utils/content-runtime/top-page-url"
 import { initI18n } from "@/utils/i18n"
@@ -38,6 +39,7 @@ export async function runSubtitlesContent(ctx: ContentScriptContext) {
   })
 
   bootstrapSubtitlesRuntime(ctx)
+  ctx.onInvalidated(watchSiteOffOnHost(window.location.hostname))
 }
 
 // The subtitles loader's site check again, with the parsed config

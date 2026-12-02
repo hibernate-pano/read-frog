@@ -3,6 +3,7 @@ import logo from "@/assets/icons/read-frog.png"
 import { TRANSLATE_BUTTON_CLASS } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
 import {
+  subtitlesOffOnHostAtom,
   subtitlesSettingsPanelOpenAtom,
   subtitlesSettingsPanelViewAtom,
   subtitlesStore,
@@ -22,9 +23,14 @@ function registerButton(button: HTMLButtonElement) {
 
 export function SubtitlesTranslateButton() {
   const isVisible = useAtomValue(subtitlesVisibleAtom, { store: subtitlesStore })
+  const isOffOnHost = useAtomValue(subtitlesOffOnHostAtom, { store: subtitlesStore })
   const panelOpen = useAtomValue(subtitlesSettingsPanelOpenAtom, { store: subtitlesStore })
   const setPanelOpen = useSetAtom(subtitlesSettingsPanelOpenAtom, { store: subtitlesStore })
   const setPanelView = useSetAtom(subtitlesSettingsPanelViewAtom, { store: subtitlesStore })
+
+  // Off for this site: the options page took the button away. A panel already open
+  // stays mounted, so its "restore auto" action is still reachable.
+  if (isOffOnHost) return null
 
   return (
     <button

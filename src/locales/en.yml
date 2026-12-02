@@ -185,6 +185,9 @@ optionsPage:
     floatingButtonHint: The button in the page corner that opens translation.
     translationHub: Translation hub
     translationHubHint: A panel for translating text with several providers at once.
+    translationHubOpen: Open Translation Hub
+    translationHubShortcut: "Shortcut: $1"
+    translationHubShortcutEmpty: No shortcut set
   siteControl:
     title: Site control
     hint: Decide whether the extension runs everywhere, or only on the sites you list.
@@ -2155,6 +2158,9 @@ translationHub:
   title: Multi-API Text Translation
   noServicesSelected: No Translation Services Selected
   noServicesDescription: Select translation services above to see translation cards here.
+  noProvidersConfigured: No providers configured
+  noProvidersDescription: Add a provider in settings to start translating.
+  addProvider: Add provider
   inputPlaceholder: Enter text to translate...
   translate: Translate
   copiedToClipboard: Translation copied to clipboard!
@@ -2183,6 +2189,13 @@ popupSetup:
   testFailed: Failed
   testEmpty: The provider answered with nothing.
   openSettings: Open settings
+  providerDisabled: This provider is disabled. Enable it in settings to use it.
+  allProvidersDisabled: All providers are disabled. Enable one in settings to continue.
+  activeProvider: Provider
+  keyOptionalHint: This endpoint does not require an API key.
+  keyMissing: Enter an API key to continue.
+  openTranslationHub: Open Translation Hub
+
 selectionPopup:
   cardLabel: Selection translation
   triggerLabel: Translate selected text

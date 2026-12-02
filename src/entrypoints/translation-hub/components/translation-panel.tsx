@@ -7,14 +7,38 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
 import { selectedProviderIdsAtom, translationCardExpandedStateAtom } from "../atoms"
 import { TranslationCard } from "./translation-card"
 
 export function TranslationPanel() {
+  const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const selectedProviderIds = useAtomValue(selectedProviderIdsAtom)
   const expandedById = useAtomValue(translationCardExpandedStateAtom)
   const setExpandedById = useSetAtom(translationCardExpandedStateAtom)
+
+  if (providersConfig.length === 0) {
+    return (
+      <Empty className="py-16">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Icon icon="tabler:plug-x" className="size-6" />
+          </EmptyMedia>
+          <EmptyTitle>{i18n.t("translationHub.noProvidersConfigured")}</EmptyTitle>
+          <EmptyDescription>{i18n.t("translationHub.noProvidersDescription")}</EmptyDescription>
+        </EmptyHeader>
+        <button
+          type="button"
+          className="rounded-lg bg-primary px-3 py-2 text-body font-medium text-primary-foreground"
+          onClick={() => void sendMessage("openOptionsPage", {})}
+        >
+          {i18n.t("translationHub.addProvider")}
+        </button>
+      </Empty>
+    )
+  }
 
   if (selectedProviderIds.length === 0) {
     return (

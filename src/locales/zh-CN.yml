@@ -185,6 +185,9 @@ optionsPage:
     floatingButtonHint: 网页角落那个打开翻译的按钮。
     translationHub: 翻译中心
     translationHubHint: 可同时用多个服务商翻译文本的面板。
+    translationHubOpen: 打开翻译中心
+    translationHubShortcut: "快捷键：$1"
+    translationHubShortcutEmpty: 未设置快捷键
   siteControl:
     title: 站点控制
     hint: 决定扩展是在所有网页上运行，还是只在你列出的站点上运行。
@@ -2018,6 +2021,9 @@ translationHub:
   title: 多接口文本翻译
   noServicesSelected: 未选择翻译服务
   noServicesDescription: 请在上方选择翻译服务以查看翻译结果。
+  noProvidersConfigured: 还没有配置服务商
+  noProvidersDescription: 去设置里添加服务商后即可开始翻译。
+  addProvider: 去添加服务商
   inputPlaceholder: 输入要翻译的文本...
   translate: 翻译
   copiedToClipboard: 翻译已复制到剪贴板！
@@ -2046,6 +2052,13 @@ popupSetup:
   testFailed: 失败
   testEmpty: 服务商没有返回任何内容。
   openSettings: 打开设置
+  providerDisabled: 这个服务商已停用，请在设置里启用后再使用。
+  allProvidersDisabled: 所有服务商都已停用，请在设置里启用一个。
+  activeProvider: 服务商
+  keyOptionalHint: 这个接口地址不需要 API Key。
+  keyMissing: 请填写 API Key 后继续。
+  openTranslationHub: 打开翻译中心
+
 selectionPopup:
   cardLabel: 选区翻译
   triggerLabel: 翻译选中的文字

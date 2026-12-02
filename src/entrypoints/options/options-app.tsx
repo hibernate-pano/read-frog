@@ -8,6 +8,7 @@ import type { ProviderPreset } from "@/utils/constants/providers"
 import { LANGUAGE_DISPLAY_NAMES, LANGUAGE_TAGS } from "@read-frog/definitions"
 import { useAtom, useAtomValue } from "jotai"
 import * as React from "react"
+import { browser } from "#imports"
 import { ConfigRecoveryNotice } from "@/components/recovery/config-recovery-notice"
 import {
   AlertDialog,
@@ -24,6 +25,7 @@ import { resolveLanguageDetectionConfigForModeChange } from "@/utils/config/help
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
 import { buildProviderConfigFromPreset, PROVIDER_PRESETS } from "@/utils/constants/providers"
 import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
+import { TRANSLATION_HUB_PAGE_PATH } from "@/utils/constants/translation-hub"
 import { defaultGlossaryTargetLang } from "@/utils/glossary/target-language"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -36,6 +38,7 @@ import {
   TRANSLATION_SECTION_ID,
 } from "@/utils/navigation"
 import { fetchProviderModels } from "@/utils/providers/model-list"
+import { formatShortcut } from "@/utils/shortcut"
 import { cn } from "@/utils/styles/utils"
 import { applyProviderDeletion, planProviderDeletion } from "./provider-deletion"
 
@@ -576,6 +579,26 @@ export function OptionsApp() {
         <p className="text-caption text-muted-foreground">
           {t("optionsPage.otherFeatures.translationHubHint")}
         </p>
+        <div className="flex items-center justify-between gap-4 text-body">
+          <span className="text-caption text-muted-foreground">
+            {config.translationHub.shortcut
+              ? t("optionsPage.otherFeatures.translationHubShortcut", [
+                  formatShortcut(config.translationHub.shortcut),
+                ])
+              : t("optionsPage.otherFeatures.translationHubShortcutEmpty")}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              void sendMessage("openPage", {
+                url: browser.runtime.getURL(TRANSLATION_HUB_PAGE_PATH),
+              })
+            }
+          >
+            {t("optionsPage.otherFeatures.translationHubOpen")}
+          </Button>
+        </div>
         <Row label={t("optionsPage.otherFeatures.selection")}>
           <Toggle
             checked={config.selectionToolbar.enabled}

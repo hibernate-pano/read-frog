@@ -59,9 +59,7 @@ function scanIconProps(files: string[]) {
 }
 
 /** Files allowed to take an icon name from a prop instead of a literal. */
-const DYNAMIC_ICON_ALLOWLIST = new Set([
-  "components/ui/selection-popover/selection-toolbar-title-content.tsx",
-])
+const DYNAMIC_ICON_ALLOWLIST = new Set<string>()
 
 /** The Iconify CDN host, assembled so this guard is not its own search hit. */
 const ICONIFY_CDN_HOST = ["iconify", "design"].join(".")

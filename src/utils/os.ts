@@ -23,6 +23,10 @@ function detectOS(): OS {
   return "Unknown"
 }
 
+export function isMacPlatform(): boolean {
+  return detectOS() === "MacOS"
+}
+
 function getHotkeyPlatform() {
   const os = detectOS()
   return os === "MacOS" ? "mac" : os === "Windows" ? "windows" : "linux"

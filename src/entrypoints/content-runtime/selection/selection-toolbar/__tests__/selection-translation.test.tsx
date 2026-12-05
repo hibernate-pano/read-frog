@@ -202,6 +202,15 @@ describe("checkSelectionTranslateProvider", () => {
     )
   })
 
+  it("words noProvider and keyMissing differently", () => {
+    const noProvider = getSelectionPopupProviderErrorDetail("noProvider")
+    const keyMissing = getSelectionPopupProviderErrorDetail("keyMissing")
+
+    expect(noProvider.description).toBe("popupSetup.noProvider")
+    expect(keyMissing.description).toBe("popupSetup.keyMissing")
+    expect(noProvider.description).not.toBe(keyMissing.description)
+  })
+
   it("words the two unconfigured states differently", () => {
     const disabled = getSelectionPopupProviderErrorDetail("providerDisabled")
     const unavailable = getSelectionPopupProviderErrorDetail("providerUnavailable")
@@ -396,6 +405,35 @@ describe("selection popup with the real request path", () => {
     expect(alert).not.toHaveTextContent("selectionPopup.providerDisabled.title")
     expect(screen.getByRole("button", { name: "selectionPopup.openSettings" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "selectionPopup.retry" })).toBeNull()
+    expect(streamBackgroundTextMock).not.toHaveBeenCalled()
+  })
+
+  it("shows the no-provider wording when no provider is configured", async () => {
+    await store.set(configFieldsAtomMap.providersConfig, [])
+
+    renderPopup()
+    await openCardForSelection()
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("popupSetup.noProvider")
+    expect(alert).not.toHaveTextContent("popupSetup.keyMissing")
+    expect(streamBackgroundTextMock).not.toHaveBeenCalled()
+  })
+
+  it("shows the missing-key wording when the configured provider has no API key", async () => {
+    const providersConfig = store
+      .get(configFieldsAtomMap.providersConfig)
+      .map((provider) =>
+        provider.id === "openai-compatible-default" ? { ...provider, apiKey: "" } : provider,
+      )
+    await store.set(configFieldsAtomMap.providersConfig, providersConfig)
+
+    renderPopup()
+    await openCardForSelection()
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("popupSetup.keyMissing")
+    expect(alert).not.toHaveTextContent("popupSetup.noProvider")
     expect(streamBackgroundTextMock).not.toHaveBeenCalled()
   })
 })

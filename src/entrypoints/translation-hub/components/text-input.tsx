@@ -4,6 +4,7 @@ import { Textarea } from "@/components/ui/base-ui/textarea"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import { i18n } from "@/utils/i18n"
+import { isMacPlatform } from "@/utils/os"
 import {
   inputTextAtom,
   sourceLangCodeAtom,
@@ -11,13 +12,6 @@ import {
   translateRequestAtom,
 } from "../atoms"
 import { getHubPromptConfig } from "../prompt"
-
-function isMacPlatform(): boolean {
-  const platform =
-    (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ??
-    navigator.userAgent
-  return /Mac/i.test(platform)
-}
 
 export function TextInput() {
   const [value, setValue] = useAtom(inputTextAtom)

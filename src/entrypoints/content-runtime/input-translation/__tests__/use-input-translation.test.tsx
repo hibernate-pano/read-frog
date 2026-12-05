@@ -62,6 +62,38 @@ function reply(text: string) {
   return element
 }
 
+function input() {
+  const element = document.createElement("input")
+  element.value = "你好"
+  document.body.append(element)
+  element.focus()
+  return element
+}
+
+/**
+ * jsdom's execCommand is an empty stub, so `insertText` would leave the value
+ * untouched. Write the value the way the browser does, which lets the caret
+ * assertions read a real selection against the real translated length.
+ */
+function writeValueOnInsertText() {
+  const execCommand = vi.fn<(command: string, showUI?: boolean, value?: string) => boolean>(
+    (command, _showUI, value) => {
+      if (command === "insertText") {
+        const active = document.activeElement
+        if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+          active.value = value ?? ""
+        }
+      }
+      return true
+    },
+  )
+  Object.defineProperty(document, "execCommand", {
+    configurable: true,
+    value: execCommand,
+  })
+  return execCommand
+}
+
 describe("input translation across editors", () => {
   beforeEach(() => {
     translate.mockReset().mockResolvedValue("Hello")
@@ -186,6 +218,79 @@ describe("input translation across editors", () => {
     await act(async () => pending.resolve("First reply"))
     expect(post).not.toHaveBeenCalled()
     expect(second.innerText).toBe("第二条")
+  })
+
+  it("leaves the caret at the end of a translated textarea", async () => {
+    const execCommand = writeValueOnInsertText()
+    const element = textarea()
+    renderHook(useInputTranslation)
+    await act(async () => {
+      space(element)
+      space(element)
+      space(element)
+    })
+
+    await vi.waitFor(() => expect(element.value).toBe("Hello"))
+    expect(element.selectionStart).toBe("Hello".length)
+    expect(element.selectionEnd).toBe("Hello".length)
+    expect(execCommand).toHaveBeenLastCalledWith("insertText", false, "Hello")
+  })
+
+  it("leaves the caret at the end of a translated input", async () => {
+    writeValueOnInsertText()
+    const element = input()
+    renderHook(useInputTranslation)
+    await act(async () => {
+      space(element)
+      space(element)
+      space(element)
+    })
+
+    await vi.waitFor(() => expect(element.value).toBe("Hello"))
+    expect(element.selectionStart).toBe("Hello".length)
+    expect(element.selectionEnd).toBe("Hello".length)
+  })
+
+  it("leaves the caret at the end of a replaced reply", async () => {
+    const pending = Promise.withResolvers<string>()
+    translate.mockReturnValueOnce(pending.promise)
+    const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
+    const element = reply("你好")
+    renderHook(useInputTranslation)
+    await act(async () => {
+      space(element)
+      space(element)
+      space(element)
+    })
+    await act(async () => pending.resolve("Hello"))
+
+    expect(post).toHaveBeenCalledWith(
+      { type: "READ_FROG_INPUT_REPLACE", text: "Hello" },
+      window.location.origin,
+    )
+    const selection = window.getSelection()
+    expect(selection).not.toBeNull()
+    expect(selection!.rangeCount).toBe(1)
+    expect(selection!.isCollapsed).toBe(true)
+    expect(selection!.anchorNode).toBe(element)
+    expect(selection!.anchorOffset).toBe(element.childNodes.length)
+  })
+
+  it("does not overwrite an input edited while translation was pending", async () => {
+    const pending = Promise.withResolvers<string>()
+    translate.mockReturnValueOnce(pending.promise)
+    writeValueOnInsertText()
+    const element = input()
+    renderHook(useInputTranslation)
+    await act(async () => {
+      space(element)
+      space(element)
+      space(element)
+    })
+    element.value = "你好，新内容"
+    await act(async () => pending.resolve("Hello"))
+
+    expect(element.value).toBe("你好，新内容")
   })
 
   it("says why a failed run failed", async () => {

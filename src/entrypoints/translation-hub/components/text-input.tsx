@@ -12,6 +12,13 @@ import {
 } from "../atoms"
 import { getHubPromptConfig } from "../prompt"
 
+function isMacPlatform(): boolean {
+  const platform =
+    (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ??
+    navigator.userAgent
+  return /Mac/i.test(platform)
+}
+
 export function TextInput() {
   const [value, setValue] = useAtom(inputTextAtom)
   const sourceLangCode = useAtomValue(sourceLangCodeAtom)
@@ -62,7 +69,7 @@ export function TextInput() {
           size="sm"
         >
           {i18n.t("translationHub.translate")}
-          <span className="ml-2 text-caption">⌘↵</span>
+          <span className="ml-2 text-caption">{isMacPlatform() ? "⌘↵" : "Ctrl+Enter"}</span>
         </Button>
       </div>
     </div>

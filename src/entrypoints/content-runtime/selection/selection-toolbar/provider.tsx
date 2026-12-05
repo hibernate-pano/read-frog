@@ -20,6 +20,7 @@ import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
 import { onMessage } from "@/utils/message"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
+import { getProviderKeyUnavailableReason } from "@/utils/providers/provider-registry"
 import { selectionSessionAtom, selectionToolbarTranslateRequestAtom } from "./atoms"
 import { checkSelectionTranslateProvider, translateSelection } from "./dispatch"
 import { createSelectionPopupError, isAbortError } from "./error"
@@ -183,13 +184,43 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       setThinking(null)
 
       const provider = translateRequest.provider
+      if (providersConfig.length === 0) {
+        if (runIdRef.current === runId) {
+          setProviderError("noProvider")
+          setStatus("no-provider")
+        }
+        return
+      }
+
       const precheck = checkSelectionTranslateProvider(
         providersConfig,
         selectionToolbar.features.translate.providerId,
       )
-      if (precheck || !provider) {
+      if (precheck) {
         if (runIdRef.current === runId) {
-          setProviderError(precheck ?? "providerUnavailable")
+          setProviderError(precheck)
+          setStatus("no-provider")
+        }
+        return
+      }
+
+      const selectedProviderConfig = providersConfig.find(
+        (providerConfig) => providerConfig.id === selectionToolbar.features.translate.providerId,
+      )
+      if (
+        selectedProviderConfig &&
+        getProviderKeyUnavailableReason(selectedProviderConfig) === "missingApiKey"
+      ) {
+        if (runIdRef.current === runId) {
+          setProviderError("keyMissing")
+          setStatus("no-provider")
+        }
+        return
+      }
+
+      if (!provider) {
+        if (runIdRef.current === runId) {
+          setProviderError("providerUnavailable")
           setStatus("no-provider")
         }
         return

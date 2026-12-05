@@ -116,12 +116,24 @@ function setTextWithUndo(
     // Select all text in input/textarea
     element.select()
     document.execCommand("insertText", false, text)
+    // Place the caret at the end so a following keystroke appends instead of
+    // landing in the middle of the replaced text.
+    element.setSelectionRange(text.length, text.length)
     element.dispatchEvent(new Event("input", { bubbles: true }))
     return
   }
 
   if (element.isContentEditable) {
     window.postMessage({ type: INPUT_REPLACE_REQUEST_TYPE, text }, window.location.origin)
+    // Move the caret to the end of the replaced content.
+    const selection = window.getSelection()
+    if (selection) {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      range.collapse(false)
+      selection.removeAllRanges()
+      selection.addRange(range)
+    }
   }
 }
 

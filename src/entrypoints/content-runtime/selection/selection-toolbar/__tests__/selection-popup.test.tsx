@@ -26,6 +26,17 @@ vi.mock("@/utils/atoms/config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/atoms/config")>()
   const configAtom = atom({
     ...actual.configAtom.init,
+    providersConfig: [
+      {
+        id: "openai-compatible-default",
+        name: "OpenAI",
+        enabled: true,
+        provider: "openai-compatible",
+        baseURL: "https://api.openai.com/v1",
+        apiKey: "x",
+        model: "gpt-4o-mini",
+      },
+    ],
     selectionToolbar: {
       enabled: true,
       disabledSelectionToolbarPatterns: [],
@@ -48,6 +59,12 @@ vi.mock("@/utils/atoms/config", async (importOriginal) => {
         (get) => get(configAtom).selectionToolbar,
         (get, set, selectionToolbar: any) => {
           set(configAtom, { ...get(configAtom), selectionToolbar })
+        },
+      ),
+      providersConfig: atom(
+        (get) => get(configAtom).providersConfig,
+        (get, set, providersConfig: any) => {
+          set(configAtom, { ...get(configAtom), providersConfig })
         },
       ),
     },

@@ -2069,7 +2069,7 @@ subtitles:
     downloadTranslatedComplete: Translated subtitles downloaded
     downloadSource: Download source subtitles
   state:
-    loading: Read Frog loading captions
+    loading: Loading captions
     translating: Translating…
     error: Error occurred
     retry: Retry
@@ -2085,6 +2085,7 @@ subtitles:
     buttonNotFound: Subtitle button not found
     noSubtitlesFound: No subtitles available for this video
     trackFileNotLoaded: Subtitles failed to load. Please try again.
+    noTranslationCameBack: No translation came back for $1 line(s)
     videoNotFound: Video element not found
     controlsBarNotFound: Controls bar not found
     aiRateLimited: Too many requests, please try again later
@@ -2155,7 +2156,7 @@ translationHub:
   searchLanguages: Search languages...
   noLanguagesFound: No languages found
   exchangeLanguages: Exchange languages
-  title: Multi-API Text Translation
+  title: Translation Hub
   noServicesSelected: No Translation Services Selected
   noServicesDescription: Select translation services above to see translation cards here.
   noProvidersConfigured: No providers configured

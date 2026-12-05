@@ -1932,7 +1932,7 @@ subtitles:
     downloadTranslatedComplete: 翻译字幕已下载
     downloadSource: 下载原字幕
   state:
-    loading: Read Frog 字幕加载中
+    loading: 字幕加载中
     translating: 翻译中…
     error: 发生错误
     retry: 重试
@@ -1948,6 +1948,7 @@ subtitles:
     buttonNotFound: 字幕按钮未找到
     noSubtitlesFound: 当前视频没有字幕
     trackFileNotLoaded: 字幕加载失败，请重试
+    noTranslationCameBack: 有 $1 行没有返回翻译
     videoNotFound: 视频元素未找到
     controlsBarNotFound: 控制栏未找到
     aiRateLimited: 请求过于频繁，请稍后再试
@@ -2018,7 +2019,7 @@ translationHub:
   searchLanguages: 搜索语言...
   noLanguagesFound: 未找到语言
   exchangeLanguages: 交换语言
-  title: 多接口文本翻译
+  title: 翻译中心
   noServicesSelected: 未选择翻译服务
   noServicesDescription: 请在上方选择翻译服务以查看翻译结果。
   noProvidersConfigured: 还没有配置服务商

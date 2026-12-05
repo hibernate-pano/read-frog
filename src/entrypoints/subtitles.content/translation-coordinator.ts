@@ -16,6 +16,7 @@ import {
   TRANSLATE_LOOK_AHEAD_MS,
 } from "@/utils/constants/subtitles"
 import { DEFAULT_BATCH_CONFIG } from "@/utils/constants/translate"
+import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
@@ -471,7 +472,7 @@ export class TranslationCoordinator {
         if (retrying.length > 0) {
           this.handleFailedGroup(
             retrying,
-            new Error(`No translation came back for ${retrying.length} line(s)`),
+            new Error(i18n.t("subtitles.errors.noTranslationCameBack", [retrying.length])),
           )
         }
       }

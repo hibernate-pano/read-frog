@@ -15,7 +15,11 @@ export interface SelectionPopupError {
 }
 
 /** Why the selection popup cannot translate right now, before any request. */
-export type SelectionPopupProviderError = "providerUnavailable" | "providerDisabled"
+export type SelectionPopupProviderError =
+  | "providerUnavailable"
+  | "providerDisabled"
+  | "noProvider"
+  | "keyMissing"
 
 const UNEXPECTED_ERROR_MESSAGE = "Unexpected error occurred"
 
@@ -36,15 +40,28 @@ export function isAbortError(error: unknown) {
 }
 
 export function getSelectionPopupProviderErrorDetail(error: SelectionPopupProviderError) {
-  return error === "providerUnavailable"
-    ? {
-        title: i18n.t("selectionPopup.providerUnavailable.title"),
-        description: i18n.t("selectionPopup.providerUnavailable.description"),
-      }
-    : {
-        title: i18n.t("selectionPopup.providerDisabled.title"),
-        description: i18n.t("selectionPopup.providerDisabled.description"),
-      }
+  if (error === "providerUnavailable") {
+    return {
+      title: i18n.t("selectionPopup.providerUnavailable.title"),
+      description: i18n.t("selectionPopup.providerUnavailable.description"),
+    }
+  }
+  if (error === "providerDisabled") {
+    return {
+      title: i18n.t("selectionPopup.providerDisabled.title"),
+      description: i18n.t("selectionPopup.providerDisabled.description"),
+    }
+  }
+  if (error === "noProvider") {
+    return {
+      title: i18n.t("selectionPopup.providerUnavailable.title"),
+      description: i18n.t("popupSetup.noProvider"),
+    }
+  }
+  return {
+    title: i18n.t("selectionPopup.providerUnavailable.title"),
+    description: i18n.t("popupSetup.keyMissing"),
+  }
 }
 
 // The provider is passed in because only the caller knows which one ran: the

@@ -37,11 +37,14 @@ function walkSourceFiles(dir: string): string[] {
  * that ends up on an `<Icon>`. An `<Icon>` whose `icon` prop is a bare variable
  * is reported separately so it cannot silently escape the scan.
  */
-function scanIconProps(files: string[]) {
+function scanIconProps(
+  files: string[],
+  readSource: (file: string) => string = (file) => readFileSync(file, "utf8"),
+) {
   const names = new Map<string, string>()
   const dynamicFiles = new Set<string>()
   for (const file of files) {
-    const source = readFileSync(file, "utf8")
+    const source = readSource(file)
     const relativePath = relative(SRC_DIR, file)
     for (const match of source.matchAll(/\bicon=(\{[^}]*\}|"[^"]*"|'[^']*')/g)) {
       const value = match[1]!
@@ -81,6 +84,23 @@ describe("bundled icons", () => {
     for (const [name] of names) {
       expect(BUNDLED_ICON_NAMES).toContain(name)
     }
+  })
+
+  // The allowlist is empty, so the guard below asserts nothing when the scan
+  // finds no dynamic icon at all. Synthetic source proves the scan can still
+  // find one, without adding a fake file to the repository.
+  it("detects a dynamically named icon (positive control for the scan)", () => {
+    const syntheticPath = join(SRC_DIR, "synthetic-dynamic-icon.tsx")
+    const syntheticSource = `
+      export function Example({ iconName }: { iconName: string }) {
+        return <Icon icon={iconName} />
+      }
+    `
+
+    const { dynamicFiles } = scanIconProps([syntheticPath], () => syntheticSource)
+
+    expect(dynamicFiles.size).toBeGreaterThanOrEqual(1)
+    expect(dynamicFiles.has("synthetic-dynamic-icon.tsx")).toBe(true)
   })
 
   it("has no icon name that escapes the literal scan", () => {

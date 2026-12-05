@@ -42,5 +42,7 @@ export function formatHotkeyParts(hotkey: string): string[] {
 
 export function getCommandPaletteShortcutHint(): string {
   const os = detectOS()
-  return os === "MacOS" || os === "iOS" ? "⌘K" : "Ctrl+K"
+  // iOS runs no extension, so it takes the non-Mac branch; detectOS keeps iOS
+  // distinct from MacOS and only one function should classify it.
+  return os === "MacOS" ? "⌘K" : "Ctrl+K"
 }
